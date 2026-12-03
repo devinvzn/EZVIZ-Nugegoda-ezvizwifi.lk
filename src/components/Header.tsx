@@ -76,11 +76,15 @@ export function Header({
               e.preventDefault();
               onNavigateProducts();
             }}
-            aria-current={currentPage === 'products' ? 'page' : undefined}
+            aria-current={
+              currentPage === 'products' || currentPage === 'product'
+                ? 'page'
+                : undefined
+            }
             className={`transition-colors whitespace-nowrap shrink-0 ${
               overDarkHero ? 'hover:text-white' : 'hover:text-[#0F172A]'
             } ${
-              currentPage === 'products'
+              currentPage === 'products' || currentPage === 'product'
                 ? 'font-semibold text-[#0F52BA] underline decoration-2 underline-offset-8'
                 : 'hover:underline underline-offset-4'
             }`}

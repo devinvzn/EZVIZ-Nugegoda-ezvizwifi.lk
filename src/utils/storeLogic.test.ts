@@ -161,6 +161,11 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
     page: 'products',
     category: 'all',
   });
+  assert.deepEqual(parseStoreHash('#/product/ezviz-h8c-pro-4k'), {
+    page: 'product',
+    category: 'all',
+    productId: 'ezviz-h8c-pro-4k',
+  });
 
   assert.equal(buildStoreHash({ page: 'home' }), '#/');
   assert.equal(
@@ -168,4 +173,8 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
     '#/products?category=solar-battery'
   );
   assert.equal(buildStoreHash({ page: 'products', category: 'all' }), '#/products');
+  assert.equal(
+    buildStoreHash({ page: 'product', productId: 'ezviz-h8c-pro-4k' }),
+    '#/product/ezviz-h8c-pro-4k'
+  );
 });

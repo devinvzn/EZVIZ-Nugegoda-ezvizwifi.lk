@@ -38,7 +38,7 @@ import { LogoKitModal } from './components/LogoKitModal';
 import { HeroSection } from './components/HeroSection';
 import { ProductCard } from './components/ProductCard';
 import { ProductsPage } from './components/ProductsPage';
-import { ProductDetailModal } from './components/ProductDetailModal';
+import { ProductDetailPage } from './components/ProductDetailPage';
 import { CartCheckoutDrawer, DrawerStep } from './components/CartCheckoutDrawer';
 import { WhatsAppPreviewModal } from './components/WhatsAppPreviewModal';
 
@@ -66,6 +66,9 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<
     'all' | ProductCategory
   >(initialRoute.category);
+  const [activeProductId, setActiveProductId] = useState<string | null>(
+    initialRoute.productId ?? null
+  );
 
   const [cartItems, setCartItems] = useState<CartItem[]>(() =>
     loadStoredJson<CartItem[]>(CART_STORAGE_KEY, [])
@@ -75,7 +78,6 @@ export default function App() {
   );
   const [deliveryZone, setDeliveryZone] = useState<DeliveryZone>('colombo');
 
-  const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<DrawerStep>('cart');
   const [lastConfirmedOrder, setLastConfirmedOrder] =
@@ -104,7 +106,10 @@ export default function App() {
     const handleHashChange = () => {
       const next = parseStoreHash(window.location.hash);
       setCurrentPage(next.page);
-      if (next.page === 'products') {
+      if (next.page === 'product') {
+        setActiveProductId(next.productId ?? PRODUCTS[0].id);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      } else if (next.page === 'products') {
         setSelectedCategory(next.category);
         window.scrollTo({ top: 0, behavior: 'auto' });
       } else if (next.section) {
@@ -171,6 +176,16 @@ export default function App() {
     []
   );
 
+  const navigateProduct = useCallback((product: Product) => {
+    setActiveProductId(product.id);
+    setCurrentPage('product');
+    const nextHash = buildStoreHash({ page: 'product', productId: product.id });
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, '', nextHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
   const handleProductsCategoryChange = useCallback(
     (category: 'all' | ProductCategory) => {
       setSelectedCategory(category);
@@ -181,6 +196,11 @@ export default function App() {
     },
     []
   );
+
+  const activeProduct = useMemo(() => {
+    if (!activeProductId) return PRODUCTS[0];
+    return PRODUCTS.find((p) => p.id === activeProductId) ?? PRODUCTS[0];
+  }, [activeProductId]);
 
   // Curated top 3 best-sellers for the Home page spotlight
   const featuredBestSellers = useMemo(
@@ -241,6 +261,17 @@ export default function App() {
     });
 
     triggerCartNotice(`Added ${params.product.name} (${variant.label}) to cart`);
+  };
+
+  const handleBuyNow = (params: {
+    product: Product;
+    variantId: string;
+    includeInstallation: boolean;
+    quantity: number;
+  }) => {
+    addProductToCart(params);
+    setDrawerStep('checkout');
+    setDrawerOpen(true);
   };
 
   const handleQuickAdd = (product: Product) => {
@@ -329,13 +360,23 @@ export default function App() {
       ) : null}
 
       <main>
-        {currentPage === 'products' ? (
+        {currentPage === 'product' ? (
+          <ProductDetailPage
+            product={activeProduct}
+            allProducts={PRODUCTS}
+            onBackToProducts={(category) => navigateProducts(category ?? 'all')}
+            onSelectProduct={navigateProduct}
+            onAddToCart={addProductToCart}
+            onBuyNow={handleBuyNow}
+            onWhatsAppOrder={openWhatsAppPreview}
+          />
+        ) : currentPage === 'products' ? (
           <div className="pt-16">
             <ProductsPage
               selectedCategory={selectedCategory}
               onSelectCategory={handleProductsCategoryChange}
               onBackHome={() => navigateHome()}
-              onInspectProduct={setActiveProduct}
+              onInspectProduct={navigateProduct}
               onQuickAdd={handleQuickAdd}
               onWhatsAppOrder={openWhatsAppPreview}
             />
@@ -351,7 +392,7 @@ export default function App() {
                   `Hi ${STORE_INFO.brandName} (${STORE_INFO.domain}), I would like a recommendation for original EZVIZ cameras.`
                 )
               }
-              onInspectProduct={setActiveProduct}
+              onInspectProduct={navigateProduct}
               onQuickAdd={handleQuickAdd}
             />
 
@@ -454,7 +495,7 @@ export default function App() {
                   <ProductCard
                     key={product.id}
                     product={product}
-                    onInspect={setActiveProduct}
+                    onInspect={navigateProduct}
                     onQuickAdd={handleQuickAdd}
                     onWhatsAppOrder={openWhatsAppPreview}
                   />
@@ -714,7 +755,11 @@ export default function App() {
       </main>
 
       {/* QUIET FOOTER */}
-      <footer className="mt-12 border-t border-white/60 bg-[#0F172A]/92 py-10 text-slate-300 backdrop-blur-xl">
+      <footer
+        className={`${
+          currentPage === 'product' ? 'mt-0' : 'mt-12'
+        } border-t border-white/60 bg-[#0F172A]/92 py-10 text-slate-300 backdrop-blur-xl`}
+      >
         <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div>
             <BrandLogo variant="dark" className="h-9 sm:h-10 w-auto" />
@@ -794,14 +839,6 @@ export default function App() {
 
       {/* Brand Logo Kit Preview & Download Modal */}
       <LogoKitModal open={logoKitOpen} onClose={() => setLogoKitOpen(false)} />
-
-      {/* Product Detail Modal */}
-      <ProductDetailModal
-        product={activeProduct}
-        onClose={() => setActiveProduct(null)}
-        onAddToCart={addProductToCart}
-        onWhatsAppOrder={openWhatsAppPreview}
-      />
 
       {/* Slide-Over Cart & Full Checkout Drawer */}
       <CartCheckoutDrawer

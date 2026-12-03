@@ -1,10 +1,11 @@
 import { CATEGORY_OPTIONS, Product, ProductCategory, STORE_INFO } from '../data/products';
 
-export type StorePage = 'home' | 'products';
+export type StorePage = 'home' | 'products' | 'product';
 
 export interface StoreRoute {
   page: StorePage;
   category: 'all' | ProductCategory;
+  productId?: string;
   section?: string;
 }
 
@@ -14,6 +15,16 @@ export function parseStoreHash(rawHash: string): StoreRoute {
   const cleaned = rawHash.replace(/^#/, '').trim();
   if (!cleaned || cleaned === '/' || cleaned === 'top') {
     return { page: 'home', category: 'all' };
+  }
+
+  // Dedicated product detail page: #/product/<id>
+  const productMatch = cleaned.match(/^\/?product\/([^/?#]+)/i);
+  if (productMatch && productMatch[1]) {
+    return {
+      page: 'product',
+      category: 'all',
+      productId: decodeURIComponent(productMatch[1]),
+    };
   }
 
   if (cleaned.startsWith('/products') || cleaned.startsWith('products')) {
@@ -34,8 +45,12 @@ export function parseStoreHash(rawHash: string): StoreRoute {
 export function buildStoreHash(route: {
   page: StorePage;
   category?: 'all' | ProductCategory;
+  productId?: string;
   section?: string;
 }): string {
+  if (route.page === 'product' && route.productId) {
+    return `#/product/${encodeURIComponent(route.productId)}`;
+  }
   if (route.page === 'products') {
     if (route.category && route.category !== 'all') {
       return `#/products?category=${encodeURIComponent(route.category)}`;
