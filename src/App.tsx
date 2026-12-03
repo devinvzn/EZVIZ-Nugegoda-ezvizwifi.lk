@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   ArrowRight,
   Clock,
@@ -46,6 +46,15 @@ import {
   ShopifyStoreStatus,
 } from './shopify/shopifyUtils';
 import { fetchShopifyProducts } from './utils/shopifyClient';
+import {
+  EASE_CINEMATIC,
+  ParallaxImageFrame,
+  ScrollReveal,
+  SpecularGlassCard,
+  SPRING_SNAPPY,
+  StaggerGroup,
+  StaggerItem,
+} from './components/MotionPrimitives';
 
 const CART_STORAGE_KEY = 'ezviz_nugegoda_cart_v1';
 const ORDERS_STORAGE_KEY = 'ezviz_nugegoda_orders_v1';
@@ -375,7 +384,16 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div id="top" className="min-h-screen text-[#0F172A]">
+      <div id="top" className="relative min-h-screen text-[#0F172A]">
+      {/* Subtle GPU-composited ambient light orbs behind glass surfaces */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="ambient-orb-primary absolute -left-24 top-[14%] h-[420px] w-[420px] rounded-full bg-sky-300/22 blur-3xl" />
+        <div className="ambient-orb-secondary absolute -right-24 top-[48%] h-[460px] w-[460px] rounded-full bg-blue-300/20 blur-3xl" />
+      </div>
+
       <Header
         currentPage={currentPage}
         cartCount={totals.itemCount}
@@ -388,41 +406,64 @@ export default function App() {
         }}
       />
 
-      {/* Non-intrusive Liquid Glass cart feedback toast */}
-      {cartNotice ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-4 rounded-2xl border border-white/25 bg-[#0F172A]/88 px-5 py-3.5 text-sm text-white shadow-2xl backdrop-blur-xl"
-        >
-          <span>{cartNotice}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setCartNotice(null);
-              setDrawerStep('cart');
-              setDrawerOpen(true);
-            }}
-            className="font-semibold text-[#93C5FD] underline underline-offset-4 hover:text-white whitespace-nowrap"
+      {/* Animated Liquid Glass cart feedback toast */}
+      <AnimatePresence>
+        {cartNotice ? (
+          <motion.div
+            key={cartNotice}
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 24, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.95 }}
+            transition={SPRING_SNAPPY}
+            className="fixed bottom-5 right-5 z-40 flex items-center gap-4 rounded-2xl border border-white/25 bg-[#0F172A]/90 px-5 py-3.5 text-sm text-white shadow-2xl backdrop-blur-xl"
           >
-            View Cart
-          </button>
-        </div>
-      ) : null}
+            <span>{cartNotice}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setCartNotice(null);
+                setDrawerStep('cart');
+                setDrawerOpen(true);
+              }}
+              className="font-semibold text-[#93C5FD] underline underline-offset-4 hover:text-white whitespace-nowrap"
+            >
+              View Cart
+            </button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <main>
+        <AnimatePresence mode="wait">
         {currentPage === 'product' ? (
-          <ProductDetailPage
-            product={activeProduct}
-            allProducts={catalogProducts}
-            onBackToProducts={(category) => navigateProducts(category ?? 'all')}
-            onSelectProduct={navigateProduct}
-            onAddToCart={addProductToCart}
-            onBuyNow={handleBuyNow}
-            onWhatsAppOrder={openWhatsAppPreview}
-          />
+          <motion.div
+            key={`product-${activeProduct.id}`}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+          >
+            <ProductDetailPage
+              product={activeProduct}
+              allProducts={catalogProducts}
+              onBackToProducts={(category) => navigateProducts(category ?? 'all')}
+              onSelectProduct={navigateProduct}
+              onAddToCart={addProductToCart}
+              onBuyNow={handleBuyNow}
+              onWhatsAppOrder={openWhatsAppPreview}
+            />
+          </motion.div>
         ) : currentPage === 'products' ? (
-          <div className="pt-16">
+          <motion.div
+            key="products-catalog"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+            className="pt-16"
+          >
             <ProductsPage
               products={catalogProducts}
               selectedCategory={selectedCategory}
@@ -432,9 +473,15 @@ export default function App() {
               onQuickAdd={handleQuickAdd}
               onWhatsAppOrder={openWhatsAppPreview}
             />
-          </div>
+          </motion.div>
         ) : (
-          <>
+          <motion.div
+            key="home-storefront"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.26, ease: EASE_CINEMATIC }}
+          >
             {/* 1. FULL-BLEED CINEMATIC HERO SECTION */}
             <HeroSection
               onExploreProducts={() => navigateProducts('all')}
@@ -451,8 +498,12 @@ export default function App() {
             <div className="mx-auto max-w-[1200px] space-y-16 px-4 py-12 sm:px-6 lg:space-y-24 lg:px-8 lg:py-16">
 
             {/* 2. PRODUCT CATEGORIES */}
-            <section id="categories" aria-labelledby="categories-heading">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <section
+              id="categories"
+              aria-labelledby="categories-heading"
+              className="scroll-mt-24"
+            >
+              <ScrollReveal className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                 <div>
                   <h2
                     id="categories-heading"
@@ -468,53 +519,69 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateProducts('all')}
-                  className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-[#0F52BA] hover:underline underline-offset-4 sm:self-auto whitespace-nowrap"
+                  className="group inline-flex items-center gap-1.5 self-start text-sm font-semibold text-[#0F52BA] hover:underline underline-offset-4 sm:self-auto whitespace-nowrap"
                 >
                   <span>View all {catalogProducts.length} EZVIZ products</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
                 </button>
-              </div>
+              </ScrollReveal>
 
-              <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+              <StaggerGroup
+                stagger={0.07}
+                className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5"
+              >
                 {CATEGORY_SHOWCASES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => navigateProducts(cat.id)}
-                    aria-label={`Open Products page filtered to ${cat.name}`}
-                    className="glass-card group flex flex-col overflow-hidden rounded-2xl text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/85"
-                  >
-                    <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.98)_0%,rgba(235,243,253,0.92)_62%,rgba(220,233,249,0.85)_100%)] p-4">
-                      <img
-                        src={cat.image}
-                        alt={cat.name}
-                        referrerPolicy="no-referrer"
-                        loading="lazy"
-                        className="h-full w-full object-contain drop-shadow-[0_10px_16px_rgba(15,23,42,0.14)] transition-transform duration-300 ease-out group-hover:scale-[1.06]"
-                      />
-                    </div>
-                    <div className="flex flex-1 flex-col p-4">
-                      <p className="font-mono text-[11px] font-medium text-[#0F52BA]">
-                        {cat.modelCountLabel}
-                      </p>
-                      <h3 className="mt-1 text-sm font-bold text-[#0F172A]">
-                        {cat.name}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-[#475569]">
-                        {cat.description}
-                      </p>
-                      <p className="mt-auto pt-3 font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
-                        From {formatLKR(cat.startingPrice)}
-                      </p>
-                    </div>
-                  </button>
+                  <StaggerItem key={cat.id} className="h-full">
+                    <SpecularGlassCard
+                      liftY={-5}
+                      className="glass-card h-full overflow-hidden rounded-2xl transition-shadow duration-300 hover:bg-white/90 hover:shadow-[0_22px_44px_-22px_rgba(15,82,186,0.24)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => navigateProducts(cat.id)}
+                        aria-label={`Open Products page filtered to ${cat.name}`}
+                        className="group flex h-full w-full flex-col text-left"
+                      >
+                        <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.98)_0%,rgba(235,243,253,0.92)_62%,rgba(220,233,249,0.85)_100%)] p-4">
+                          <img
+                            src={cat.image}
+                            alt={cat.name}
+                            referrerPolicy="no-referrer"
+                            loading="lazy"
+                            className="h-full w-full object-contain drop-shadow-[0_10px_16px_rgba(15,23,42,0.14)] transition-transform duration-500 ease-out group-hover:-translate-y-1 group-hover:scale-[1.08]"
+                          />
+                        </div>
+                        <div className="relative z-20 flex flex-1 flex-col p-4">
+                          <p className="font-mono text-[11px] font-medium text-[#0F52BA]">
+                            {cat.modelCountLabel}
+                          </p>
+                          <h3 className="mt-1 text-sm font-bold text-[#0F172A] transition-colors group-hover:text-[#0F52BA]">
+                            {cat.name}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                            {cat.description}
+                          </p>
+                          <p className="mt-auto pt-3 font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
+                            From {formatLKR(cat.startingPrice)}
+                          </p>
+                        </div>
+                      </button>
+                    </SpecularGlassCard>
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerGroup>
             </section>
 
             {/* 3. FEATURED / BEST-SELLING PRODUCTS */}
-            <section id="featured" aria-labelledby="featured-heading">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <section
+              id="featured"
+              aria-labelledby="featured-heading"
+              className="scroll-mt-24"
+            >
+              <ScrollReveal className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
                   <h2
                     id="featured-heading"
@@ -529,36 +596,48 @@ export default function App() {
                   </p>
                 </div>
 
-                <button
+                <motion.button
                   type="button"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_SNAPPY}
                   onClick={() => navigateProducts('all')}
-                  className="glass-primary-btn inline-flex min-h-[42px] items-center justify-center gap-2 self-start rounded-xl px-5 py-2 text-xs font-semibold text-white transition-all sm:self-auto whitespace-nowrap"
+                  className="glass-primary-btn group inline-flex min-h-[42px] items-center justify-center gap-2 self-start rounded-xl px-5 py-2 text-xs font-semibold text-white transition-all sm:self-auto whitespace-nowrap"
                 >
                   <span>Browse All {catalogProducts.length} Products</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </button>
-              </div>
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </motion.button>
+              </ScrollReveal>
 
-              <div
-                data-testid="home-featured-grid"
+              <StaggerGroup
+                testId="home-featured-grid"
+                stagger={0.09}
                 className="mt-7 grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3"
               >
                 {featuredBestSellers.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onInspect={navigateProduct}
-                    onQuickAdd={handleQuickAdd}
-                    onWhatsAppOrder={openWhatsAppPreview}
-                  />
+                  <StaggerItem key={product.id} className="h-full">
+                    <ProductCard
+                      product={product}
+                      onInspect={navigateProduct}
+                      onQuickAdd={handleQuickAdd}
+                      onWhatsAppOrder={openWhatsAppPreview}
+                    />
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerGroup>
             </section>
 
             {/* 4. TRUST BADGES / WHY CHOOSE US */}
-            <section id="why-us" aria-labelledby="why-us-heading">
+            <section
+              id="why-us"
+              aria-labelledby="why-us-heading"
+              className="scroll-mt-24"
+            >
               <div className="glass-panel rounded-3xl p-6 sm:p-8 lg:p-10">
-                <div className="max-w-2xl">
+                <ScrollReveal className="max-w-2xl">
                   <h2
                     id="why-us-heading"
                     className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl"
@@ -570,77 +649,104 @@ export default function App() {
                     local Sri Lankan hardware warranty, verified serial
                     registration, and real walk-in technical support in Nugegoda.
                   </p>
-                </div>
+                </ScrollReveal>
 
-                <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="glass-card rounded-2xl p-5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA]">
-                      <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
-                      01. Authentic Hardware
-                    </p>
-                    <h3 className="mt-1 text-base font-bold text-[#0F172A]">
-                      2-Year Local Warranty
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-                      100% original sealed EZVIZ stock with direct replacement
-                      support at our Mirihana Road showroom.
-                    </p>
-                  </div>
+                <StaggerGroup
+                  stagger={0.08}
+                  className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
+                >
+                  <StaggerItem className="h-full">
+                    <SpecularGlassCard
+                      liftY={-4}
+                      className="glass-card group h-full rounded-2xl p-5"
+                    >
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA] transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#0F52BA] group-hover:text-white">
+                        <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
+                        01. Authentic Hardware
+                      </p>
+                      <h3 className="mt-1 text-base font-bold text-[#0F172A]">
+                        2-Year Local Warranty
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                        100% original sealed EZVIZ stock with direct replacement
+                        support at our Mirihana Road showroom.
+                      </p>
+                    </SpecularGlassCard>
+                  </StaggerItem>
 
-                  <div className="glass-card rounded-2xl p-5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA]">
-                      <Truck className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
-                      02. Fast Sri Lanka Delivery
-                    </p>
-                    <h3 className="mt-1 text-base font-bold text-[#0F172A]">
-                      Same-Day Colombo Dispatch
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-                      Free Colombo delivery on orders over{' '}
-                      {formatLKR(STORE_INFO.freeDeliveryThreshold)} and tracked
-                      1–3 day islandwide courier.
-                    </p>
-                  </div>
+                  <StaggerItem className="h-full">
+                    <SpecularGlassCard
+                      liftY={-4}
+                      className="glass-card group h-full rounded-2xl p-5"
+                    >
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA] transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#0F52BA] group-hover:text-white">
+                        <Truck className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
+                        02. Fast Sri Lanka Delivery
+                      </p>
+                      <h3 className="mt-1 text-base font-bold text-[#0F172A]">
+                        Same-Day Colombo Dispatch
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                        Free Colombo delivery on orders over{' '}
+                        {formatLKR(STORE_INFO.freeDeliveryThreshold)} and tracked
+                        1–3 day islandwide courier.
+                      </p>
+                    </SpecularGlassCard>
+                  </StaggerItem>
 
-                  <div className="glass-card rounded-2xl p-5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA]">
-                      <CreditCard className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
-                      03. Flexible Ordering
-                    </p>
-                    <h3 className="mt-1 text-base font-bold text-[#0F172A]">
-                      COD, Bank & WhatsApp
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-                      Pay Cash on Delivery, transfer to Commercial Bank, or
-                      inspect live camera feeds before pickup in Nugegoda.
-                    </p>
-                  </div>
+                  <StaggerItem className="h-full">
+                    <SpecularGlassCard
+                      liftY={-4}
+                      className="glass-card group h-full rounded-2xl p-5"
+                    >
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA] transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#0F52BA] group-hover:text-white">
+                        <CreditCard className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
+                        03. Flexible Ordering
+                      </p>
+                      <h3 className="mt-1 text-base font-bold text-[#0F172A]">
+                        COD, Bank &amp; WhatsApp
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                        Pay Cash on Delivery, transfer to Commercial Bank, or
+                        inspect live camera feeds before pickup in Nugegoda.
+                      </p>
+                    </SpecularGlassCard>
+                  </StaggerItem>
 
-                  <div className="glass-card rounded-2xl p-5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA]">
-                      <Wrench className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
-                      04. Clean Setup
-                    </p>
-                    <h3 className="mt-1 text-base font-bold text-[#0F172A]">
-                      Certified Installation
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-                      Neat wall mounting, Wi-Fi signal checks, and complimentary
-                      phone app pairing across Colombo.
-                    </p>
-                  </div>
-                </div>
+                  <StaggerItem className="h-full">
+                    <SpecularGlassCard
+                      liftY={-4}
+                      className="glass-card group h-full rounded-2xl p-5"
+                    >
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F52BA]/10 text-[#0F52BA] transition-transform duration-300 group-hover:scale-110 group-hover:bg-[#0F52BA] group-hover:text-white">
+                        <Wrench className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <p className="mt-4 text-xs font-semibold text-[#0F52BA] tabular-nums">
+                        04. Clean Setup
+                      </p>
+                      <h3 className="mt-1 text-base font-bold text-[#0F172A]">
+                        Certified Installation
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                        Neat wall mounting, Wi-Fi signal checks, and complimentary
+                        phone app pairing across Colombo.
+                      </p>
+                    </SpecularGlassCard>
+                  </StaggerItem>
+                </StaggerGroup>
 
                 {/* Nugegoda Showroom & Walk-In Trust Strip */}
-                <div className="glass-subtle mt-7 grid grid-cols-1 items-center gap-6 rounded-2xl p-5 lg:grid-cols-12">
+                <ScrollReveal
+                  delay={0.14}
+                  distance={16}
+                  className="glass-subtle mt-7 grid grid-cols-1 items-center gap-6 rounded-2xl p-5 lg:grid-cols-12"
+                >
                   <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3 lg:col-span-9">
                     <div className="flex items-start gap-2.5">
                       <MapPin
@@ -666,7 +772,7 @@ export default function App() {
                           {STORE_INFO.hoursWeekday}
                         </p>
                         <p className="text-xs text-[#475569]">
-                          Walk-in demo wall & stock pickup
+                          Walk-in demo wall &amp; stock pickup
                         </p>
                       </div>
                     </div>
@@ -693,8 +799,11 @@ export default function App() {
                   </div>
 
                   <div className="flex lg:col-span-3 lg:justify-end">
-                    <button
+                    <motion.button
                       type="button"
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.96 }}
+                      transition={SPRING_SNAPPY}
                       onClick={() =>
                         openWhatsAppPreview(
                           'Book Nugegoda Store Visit or Installation',
@@ -708,102 +817,117 @@ export default function App() {
                         aria-hidden="true"
                       />
                       <span>Message Shop Desk</span>
-                    </button>
+                    </motion.button>
                   </div>
-                </div>
+                </ScrollReveal>
               </div>
             </section>
 
             {/* 5. CUSTOMER REVIEWS & COMPLETED INSTALLATIONS */}
-            <section id="installations" aria-labelledby="installations-heading">
-              <div className="max-w-2xl">
+            <section
+              id="installations"
+              aria-labelledby="installations-heading"
+              className="scroll-mt-24"
+            >
+              <ScrollReveal className="max-w-2xl">
                 <h2
                   id="installations-heading"
                   className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl"
                 >
-                  Completed Installations & Customer Reviews
+                  Completed Installations &amp; Customer Reviews
                 </h2>
                 <p className="mt-1.5 text-sm text-[#475569]">
                   Recent residential and retail EZVIZ Wi-Fi deployments completed
                   by our Nugegoda technicians across Colombo, paired with
                   verified customer feedback.
                 </p>
-              </div>
+              </ScrollReveal>
 
-              {/* Completed Installations Visual Grid */}
-              <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {/* Completed Installations Visual Grid with Scroll-Linked Parallax */}
+              <StaggerGroup
+                stagger={0.09}
+                className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-3"
+              >
                 {COMPLETED_INSTALLATIONS.map((project) => (
-                  <article
-                    key={project.id}
-                    className="glass-card flex flex-col overflow-hidden rounded-2xl"
-                  >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#E6EDF6]">
-                      <img
+                  <StaggerItem key={project.id} className="h-full">
+                    <SpecularGlassCard
+                      as="article"
+                      liftY={-4}
+                      className="glass-card flex h-full flex-col overflow-hidden rounded-2xl"
+                    >
+                      <ParallaxImageFrame
                         src={project.image}
                         alt={`${project.projectTitle} in ${project.location}`}
-                        referrerPolicy="no-referrer"
-                        loading="lazy"
-                        className="h-full w-full object-cover"
+                        intensity={14}
+                        className="aspect-[4/3] w-full bg-[#E6EDF6]"
                       />
-                    </div>
-                    <div className="flex flex-1 flex-col p-5">
-                      <p className="text-xs font-medium text-[#475569]">
-                        <span>{project.propertyType}</span>
-                        <span className="mx-1.5" aria-hidden="true">
-                          ·
-                        </span>
-                        <span>{project.location}</span>
-                      </p>
-                      <h3 className="mt-1.5 text-base font-bold text-[#0F172A]">
-                        {project.projectTitle}
-                      </h3>
-                      <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-                        {project.summary}
-                      </p>
-                      <p className="mt-auto border-t border-[#0F172A]/8 pt-3.5 font-mono text-[11px] font-semibold text-[#0F52BA]">
-                        {project.modelsUsed}
-                      </p>
-                    </div>
-                  </article>
+                      <div className="relative z-20 flex flex-1 flex-col p-5">
+                        <p className="text-xs font-medium text-[#475569]">
+                          <span>{project.propertyType}</span>
+                          <span className="mx-1.5" aria-hidden="true">
+                            ·
+                          </span>
+                          <span>{project.location}</span>
+                        </p>
+                        <h3 className="mt-1.5 text-base font-bold text-[#0F172A]">
+                          {project.projectTitle}
+                        </h3>
+                        <p className="mt-2 text-xs leading-relaxed text-[#475569]">
+                          {project.summary}
+                        </p>
+                        <p className="mt-auto border-t border-[#0F172A]/8 pt-3.5 font-mono text-[11px] font-semibold text-[#0F52BA]">
+                          {project.modelsUsed}
+                        </p>
+                      </div>
+                    </SpecularGlassCard>
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerGroup>
 
               {/* Customer Reviews Grid */}
-              <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <StaggerGroup
+                stagger={0.09}
+                className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3"
+              >
                 {CUSTOMER_REVIEWS.map((review) => (
-                  <figure
-                    key={review.id}
-                    className="glass-panel flex flex-col justify-between rounded-2xl p-6"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mono font-semibold text-[#0F52BA] tabular-nums">
-                          Rating {review.rating}
-                        </span>
-                        <span className="text-[#475569]">
-                          {review.productPurchased}
-                        </span>
-                      </div>
-                      <blockquote className="mt-3.5 text-sm leading-relaxed text-[#0F172A]">
-                        “{review.quote}”
-                      </blockquote>
-                    </div>
+                  <StaggerItem key={review.id} className="h-full">
+                    <SpecularGlassCard
+                      liftY={-4}
+                      className="glass-panel flex h-full flex-col justify-between rounded-2xl p-6"
+                    >
+                      <figure className="relative z-20 flex h-full flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-mono font-semibold text-[#0F52BA] tabular-nums">
+                              Rating {review.rating}
+                            </span>
+                            <span className="text-[#475569]">
+                              {review.productPurchased}
+                            </span>
+                          </div>
+                          <blockquote className="mt-3.5 text-sm leading-relaxed text-[#0F172A]">
+                            “{review.quote}”
+                          </blockquote>
+                        </div>
 
-                    <figcaption className="mt-5 border-t border-[#0F172A]/8 pt-4">
-                      <p className="text-sm font-bold text-[#0F172A]">
-                        {review.customerName}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#475569]">
-                        {review.roleLocation}
-                      </p>
-                    </figcaption>
-                  </figure>
+                        <figcaption className="mt-5 border-t border-[#0F172A]/8 pt-4">
+                          <p className="text-sm font-bold text-[#0F172A]">
+                            {review.customerName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[#475569]">
+                            {review.roleLocation}
+                          </p>
+                        </figcaption>
+                      </figure>
+                    </SpecularGlassCard>
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerGroup>
             </section>
           </div>
-          </>
+          </motion.div>
         )}
+        </AnimatePresence>
       </main>
 
       {/* QUIET FOOTER */}

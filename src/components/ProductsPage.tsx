@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ChevronRight,
@@ -19,6 +20,11 @@ import {
   SortOption,
 } from '../utils/storeLogic';
 import { ProductCard } from './ProductCard';
+import {
+  EASE_CINEMATIC,
+  ScrollReveal,
+  SPRING_SNAPPY,
+} from './MotionPrimitives';
 
 interface ProductsPageProps {
   products?: Product[];
@@ -80,7 +86,12 @@ export function ProductsPage({
     <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6 lg:space-y-10 lg:px-8 lg:py-10">
       {/* Dedicated Products Page Header Banner */}
       <section aria-labelledby="products-page-heading">
-        <div className="glass-panel rounded-3xl p-6 sm:p-8 lg:p-10">
+        <ScrollReveal
+          direction="up"
+          distance={18}
+          duration={0.5}
+          className="glass-panel rounded-3xl p-6 sm:p-8 lg:p-10"
+        >
           {/* Breadcrumb */}
           <nav
             aria-label="Breadcrumb"
@@ -214,15 +225,23 @@ export function ProductsPage({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onSelectCategory(cat.id)}
-                  className={`min-h-[40px] rounded-xl px-4 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                  className={`relative min-h-[40px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-[#0F172A] text-white shadow-sm'
+                      ? 'text-white'
                       : 'glass-subtle text-[#334155] hover:bg-white/85 hover:text-[#0F172A]'
                   }`}
                 >
-                  <span>{cat.label}</span>
+                  {active ? (
+                    <motion.span
+                      layoutId="catalog-active-category"
+                      transition={SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-[#0F172A] shadow-sm"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{cat.label}</span>
                   <span
-                    className={`ml-1.5 font-mono text-[11px] tabular-nums ${
+                    className={`relative z-10 ml-1.5 font-mono text-[11px] tabular-nums ${
                       active ? 'text-slate-300' : 'text-[#64748B]'
                     }`}
                   >
@@ -232,13 +251,13 @@ export function ProductsPage({
               );
             })}
           </div>
-        </div>
+        </ScrollReveal>
       </section>
 
       {/* Full Product Catalog Grid */}
       <section aria-label="Product results">
         {visibleProducts.length === 0 ? (
-          <div className="glass-panel rounded-3xl px-6 py-16 text-center">
+          <ScrollReveal className="glass-panel rounded-3xl px-6 py-16 text-center">
             <p className="text-base font-semibold text-[#0F172A]">
               No EZVIZ models match your current filter
             </p>
@@ -255,20 +274,33 @@ export function ProductsPage({
                 Show All {products.length} Products
               </button>
             ) : null}
-          </div>
+          </ScrollReveal>
         ) : (
           <div
+            key={`${selectedCategory}-${sortBy}-${bestSellersOnly}`}
             data-testid="products-page-grid"
             className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {visibleProducts.map((product) => (
-              <ProductCard
+            {visibleProducts.map((product, index) => (
+              <motion.div
                 key={product.id}
-                product={product}
-                onInspect={onInspectProduct}
-                onQuickAdd={onQuickAdd}
-                onWhatsAppOrder={onWhatsAppOrder}
-              />
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.08 }}
+                transition={{
+                  duration: 0.45,
+                  delay: Math.min((index % 6) * 0.045, 0.24),
+                  ease: EASE_CINEMATIC,
+                }}
+                className="h-full"
+              >
+                <ProductCard
+                  product={product}
+                  onInspect={onInspectProduct}
+                  onQuickAdd={onQuickAdd}
+                  onWhatsAppOrder={onWhatsAppOrder}
+                />
+              </motion.div>
             ))}
           </div>
         )}
@@ -276,7 +308,7 @@ export function ProductsPage({
 
       {/* Bottom Showroom & Custom Package Consultation Bar */}
       <section aria-label="Custom multi-camera package advice">
-        <div className="glass-panel flex flex-col justify-between gap-5 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8">
+        <ScrollReveal className="glass-panel flex flex-col justify-between gap-5 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8">
           <div>
             <p className="text-xs font-semibold text-[#0F52BA]">
               {STORE_INFO.brandName} · Free Colombo Delivery Over{' '}
@@ -311,7 +343,7 @@ export function ProductsPage({
               <span>Request Custom Quote</span>
             </button>
           </div>
-        </div>
+        </ScrollReveal>
       </section>
     </div>
   );

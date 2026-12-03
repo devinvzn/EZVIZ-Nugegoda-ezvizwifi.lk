@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Download, X } from 'lucide-react';
 import { BRAND_LOGO_DARK, BRAND_LOGO_LIGHT } from './BrandLogo';
+import { SPRING_SNAPPY } from './MotionPrimitives';
 
 interface LogoKitModalProps {
   open: boolean;
@@ -17,19 +19,31 @@ export function LogoKitModal({ open, onClose }: LogoKitModalProps) {
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-md"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="logo-kit-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="glass-modal relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl p-6 sm:p-8">
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="logo-kit-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logo-kit-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            key="logo-kit-card"
+            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={SPRING_SNAPPY}
+            className="glass-modal relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl p-6 sm:p-8"
+          >
         <div className="flex items-start justify-between gap-4 border-b border-[#0F172A]/8 pb-4">
           <div>
             <p className="font-mono text-xs font-medium text-[#0F52BA]">
@@ -104,7 +118,9 @@ export function LogoKitModal({ open, onClose }: LogoKitModalProps) {
             </p>
           </div>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }

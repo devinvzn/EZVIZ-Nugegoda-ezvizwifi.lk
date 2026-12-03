@@ -1,10 +1,13 @@
-import { MessageCircle, ShoppingBag } from 'lucide-react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { Check, MessageCircle, ShoppingBag } from 'lucide-react';
 import { Product } from '../data/products';
 import {
   buildWhatsAppSingleProductMessage,
   formatLKR,
 } from '../utils/storeLogic';
 import { ProductVisual } from './ProductVisual';
+import { SpecularGlassCard, SPRING_SNAPPY } from './MotionPrimitives';
 
 interface ProductCardProps {
   product: Product;
@@ -20,9 +23,20 @@ export function ProductCard({
   onWhatsAppOrder,
 }: ProductCardProps) {
   const isComingSoon = !product.inStock || product.basePrice <= 0;
+  const [justAdded, setJustAdded] = useState(false);
+
+  const handleQuickAddClick = () => {
+    onQuickAdd(product);
+    setJustAdded(true);
+    window.setTimeout(() => setJustAdded(false), 1200);
+  };
 
   return (
-    <article className="glass-card group flex flex-col overflow-hidden rounded-2xl transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-white/85">
+    <SpecularGlassCard
+      as="article"
+      liftY={-5}
+      className="glass-card group flex h-full flex-col overflow-hidden rounded-2xl transition-shadow duration-300 hover:bg-white/90 hover:shadow-[0_24px_48px_-24px_rgba(15,82,186,0.24)]"
+    >
       <button
         type="button"
         onClick={() => onInspect(product)}
@@ -37,7 +51,7 @@ export function ProductCard({
         />
       </button>
 
-      <div className="flex flex-1 flex-col p-5">
+      <div className="relative z-20 flex flex-1 flex-col p-5">
         <p className="text-xs font-medium text-[#475569]">
           <span>{product.categoryLabel}</span>
           <span className="mx-1.5" aria-hidden="true">
@@ -88,8 +102,10 @@ export function ProductCard({
 
           <div className="mt-3.5 flex items-center gap-2">
             {isComingSoon ? (
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_SNAPPY}
                 onClick={() => {
                   const msg = buildWhatsAppSingleProductMessage({
                     productName: product.name,
@@ -105,31 +121,49 @@ export function ProductCard({
               >
                 <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Notify on WhatsApp</span>
-              </button>
+              </motion.button>
             ) : (
-              <button
+              <motion.button
                 type="button"
-                onClick={() => onQuickAdd(product)}
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_SNAPPY}
+                onClick={handleQuickAddClick}
                 aria-label={`Add ${product.name} to cart`}
-                className="glass-primary-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition-all whitespace-nowrap"
+                className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition-all whitespace-nowrap ${
+                  justAdded ? 'glass-whatsapp-btn' : 'glass-primary-btn'
+                }`}
               >
-                <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Add to Cart</span>
-              </button>
+                {justAdded ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Added</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Add to Cart</span>
+                  </>
+                )}
+              </motion.button>
             )}
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_SNAPPY}
               onClick={() => onInspect(product)}
               aria-label={`Options and specifications for ${product.name}`}
-              className="glass-subtle inline-flex min-h-[40px] items-center justify-center rounded-xl px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-white/90 whitespace-nowrap"
+              className="glass-subtle inline-flex min-h-[40px] items-center justify-center rounded-xl px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-white/95 whitespace-nowrap"
             >
               {isComingSoon ? 'Details' : 'Options'}
-            </button>
+            </motion.button>
 
             {!isComingSoon ? (
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                transition={SPRING_SNAPPY}
                 onClick={() => {
                   const msg = buildWhatsAppSingleProductMessage({
                     productName: product.name,
@@ -144,11 +178,11 @@ export function ProductCard({
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#15803D]/40 bg-white/70 text-[#15803D] transition-colors hover:bg-[#15803D] hover:text-white"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </motion.button>
             ) : null}
           </div>
         </div>
       </div>
-    </article>
+    </SpecularGlassCard>
   );
 }

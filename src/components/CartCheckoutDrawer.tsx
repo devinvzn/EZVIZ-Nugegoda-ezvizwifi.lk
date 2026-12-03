@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -137,8 +138,6 @@ export function CartCheckoutDrawer({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-
   const totals = calculateCartTotals(items, deliveryZone);
 
   const handlePaymentSelect = (method: PaymentMethod) => {
@@ -244,16 +243,30 @@ export function CartCheckoutDrawer({
     : '';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-md"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Shopping cart and checkout"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="glass-drawer flex h-full w-full max-w-lg flex-col">
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="cart-drawer-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Shopping cart and checkout"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            key="cart-drawer-panel"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 360, damping: 36, mass: 0.9 }}
+            className="glass-drawer flex h-full w-full max-w-lg flex-col"
+          >
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-white/80 bg-white/55 px-6 py-4 backdrop-blur-xl">
           <div className="flex items-center gap-3">
@@ -1121,7 +1134,9 @@ export function CartCheckoutDrawer({
             </button>
           </div>
         ) : null}
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
