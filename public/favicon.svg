@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D6CE0" />
+      <stop offset="55%" stop-color="#0F52BA" />
+      <stop offset="100%" stop-color="#0A2E73" />
+    </linearGradient>
+    <linearGradient id="glass" x1="12" y1="8" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9BE7FF" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.35" />
+    </linearGradient>
+    <linearGradient id="sheen" x1="10" y1="6" x2="38" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <!-- Shield Squircle Base -->
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#bg)" />
+  <rect x="4" y="4" width="56" height="56" rx="15" stroke="#93C5FD" stroke-opacity="0.55" stroke-width="1.5" />
+  <!-- Top Liquid Glass Specular Sheen -->
+  <path d="M19 5H45C52.732 5 59 11.268 59 19V22C47 17 25 18 5 27V19C5 11.268 11.268 5 19 5Z" fill="url(#sheen)" />
+  <!-- Integrated Wi-Fi Signal Arcs -->
+  <path d="M21.5 18.2C27.5 13.4 36.5 13.4 42.5 18.2" stroke="#E0F2FE" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M25.8 23.1C29.4 20.4 34.6 20.4 38.2 23.1" stroke="#7DD3FC" stroke-width="3" stroke-linecap="round" />
+  <!-- Optical Camera Lens Outer Ring -->
+  <circle cx="32" cy="37.5" r="14.5" fill="#081E4A" fill-opacity="0.45" stroke="url(#glass)" stroke-width="3.2" />
+  <!-- Precision Shutter Aperture Ring -->
+  <circle cx="32" cy="37.5" r="8.2" fill="#0A2558" stroke="#BAE6FD" stroke-width="2" />
+  <!-- Optical Core & Specular Dot -->
+  <circle cx="32" cy="37.5" r="3.4" fill="#38BDF8" />
+  <circle cx="29.6" cy="35.1" r="1.4" fill="#FFFFFF" />
+</svg>

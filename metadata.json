@@ -1,0 +1,6 @@
+{
+  "name": "EZVIZ Nugegoda — ezvizwifi.lk",
+  "description": "Smart Wi-Fi security cameras, solar outdoor kits, and video doorbells in Nugegoda, Sri Lanka. Order online with Cash on Delivery, Bank Transfer, Store Pickup, or direct WhatsApp checkout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

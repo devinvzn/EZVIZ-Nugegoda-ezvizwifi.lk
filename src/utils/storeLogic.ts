@@ -1,0 +1,356 @@
+import { CATEGORY_OPTIONS, Product, ProductCategory, STORE_INFO } from '../data/products';
+
+export type StorePage = 'home' | 'products';
+
+export interface StoreRoute {
+  page: StorePage;
+  category: 'all' | ProductCategory;
+  section?: string;
+}
+
+const VALID_CATEGORIES = new Set<string>(CATEGORY_OPTIONS.map((c) => c.id));
+
+export function parseStoreHash(rawHash: string): StoreRoute {
+  const cleaned = rawHash.replace(/^#/, '').trim();
+  if (!cleaned || cleaned === '/' || cleaned === 'top') {
+    return { page: 'home', category: 'all' };
+  }
+
+  if (cleaned.startsWith('/products') || cleaned.startsWith('products')) {
+    const [, queryString = ''] = cleaned.split('?');
+    const params = new URLSearchParams(queryString);
+    const catParam = params.get('category') ?? 'all';
+    const category = VALID_CATEGORIES.has(catParam)
+      ? (catParam as 'all' | ProductCategory)
+      : 'all';
+    return { page: 'products', category };
+  }
+
+  // Home page section anchor (e.g. #why-us, #installations, #categories)
+  const section = cleaned.replace(/^\//, '');
+  return { page: 'home', category: 'all', section };
+}
+
+export function buildStoreHash(route: {
+  page: StorePage;
+  category?: 'all' | ProductCategory;
+  section?: string;
+}): string {
+  if (route.page === 'products') {
+    if (route.category && route.category !== 'all') {
+      return `#/products?category=${encodeURIComponent(route.category)}`;
+    }
+    return '#/products';
+  }
+  if (route.section) {
+    return `#${route.section}`;
+  }
+  return '#/';
+}
+
+export type SortOption = 'featured' | 'price-asc' | 'price-desc';
+export type DeliveryZone = 'pickup' | 'colombo' | 'islandwide';
+export type PaymentMethod = 'cod' | 'bank-transfer' | 'store-pickup';
+
+export interface CartItem {
+  key: string;
+  productId: string;
+  sku: string;
+  name: string;
+  variantId: string;
+  variantLabel: string;
+  unitBasePrice: number;
+  variantDelta: number;
+  includeInstallation: boolean;
+  installationFeePerUnit: number;
+  quantity: number;
+  image?: string;
+}
+
+export interface CartTotals {
+  itemCount: number;
+  hardwareSubtotal: number;
+  installationSubtotal: number;
+  subtotal: number;
+  deliveryFee: number;
+  freeDeliveryQualified: boolean;
+  amountToFreeDelivery: number;
+  grandTotal: number;
+}
+
+export interface CheckoutFormValues {
+  fullName: string;
+  phone: string;
+  paymentMethod: PaymentMethod;
+  deliveryZone: DeliveryZone;
+  district: string;
+  address: string;
+  notes: string;
+}
+
+export interface CheckoutValidationErrors {
+  fullName?: string;
+  phone?: string;
+  district?: string;
+  address?: string;
+}
+
+export interface PlacedOrder {
+  orderNumber: string;
+  createdAtIso: string;
+  customer: CheckoutFormValues;
+  items: CartItem[];
+  totals: CartTotals;
+}
+
+export function formatLKR(amount: number): string {
+  const safe = Math.max(0, Math.round(amount));
+  return `LKR ${safe.toLocaleString('en-LK')}`;
+}
+
+export function getCartItemUnitPrice(item: CartItem): number {
+  const install = item.includeInstallation ? item.installationFeePerUnit : 0;
+  return item.unitBasePrice + item.variantDelta + install;
+}
+
+export function calculateCartTotals(
+  items: CartItem[],
+  deliveryZone: DeliveryZone
+): CartTotals {
+  let itemCount = 0;
+  let hardwareSubtotal = 0;
+  let installationSubtotal = 0;
+
+  for (const item of items) {
+    const qty = Math.max(0, item.quantity);
+    itemCount += qty;
+    hardwareSubtotal += (item.unitBasePrice + item.variantDelta) * qty;
+    if (item.includeInstallation) {
+      installationSubtotal += item.installationFeePerUnit * qty;
+    }
+  }
+
+  const subtotal = hardwareSubtotal + installationSubtotal;
+  const freeDeliveryQualified =
+    deliveryZone === 'pickup' ||
+    (deliveryZone === 'colombo' && subtotal >= STORE_INFO.freeDeliveryThreshold);
+
+  let deliveryFee = 0;
+  if (items.length > 0) {
+    if (deliveryZone === 'pickup') {
+      deliveryFee = 0;
+    } else if (deliveryZone === 'colombo') {
+      deliveryFee = freeDeliveryQualified ? 0 : STORE_INFO.colomboDeliveryFee;
+    } else {
+      deliveryFee = STORE_INFO.islandwideDeliveryFee;
+    }
+  }
+
+  const amountToFreeDelivery =
+    deliveryZone === 'colombo' && subtotal < STORE_INFO.freeDeliveryThreshold
+      ? STORE_INFO.freeDeliveryThreshold - subtotal
+      : 0;
+
+  return {
+    itemCount,
+    hardwareSubtotal,
+    installationSubtotal,
+    subtotal,
+    deliveryFee,
+    freeDeliveryQualified,
+    amountToFreeDelivery,
+    grandTotal: subtotal + deliveryFee,
+  };
+}
+
+export function filterAndSortProducts(
+  products: Product[],
+  options: {
+    category: 'all' | ProductCategory;
+    query: string;
+    sort: SortOption;
+  }
+): Product[] {
+  const normalizedQuery = options.query.trim().toLowerCase();
+
+  const filtered = products.filter((product) => {
+    const matchesCategory =
+      options.category === 'all' || product.category === options.category;
+    if (!matchesCategory) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    const searchable = [
+      product.name,
+      product.sku,
+      product.categoryLabel,
+      product.shortSpec,
+      product.tagline,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return searchable.includes(normalizedQuery);
+  });
+
+  const sorted = [...filtered];
+  if (options.sort === 'price-asc') {
+    sorted.sort((a, b) => a.basePrice - b.basePrice);
+  } else if (options.sort === 'price-desc') {
+    sorted.sort((a, b) => b.basePrice - a.basePrice);
+  } else {
+    sorted.sort((a, b) => a.featuredRank - b.featuredRank);
+  }
+
+  return sorted;
+}
+
+export function normalizeSriLankanPhone(raw: string): string {
+  return raw.replace(/[\s\-()]/g, '');
+}
+
+export function isValidSriLankanPhone(raw: string): boolean {
+  const normalized = normalizeSriLankanPhone(raw);
+  // Matches 07XXXXXXXX, 011XXXXXXX (10 digits starting with 0), or +947XXXXXXXX / 947XXXXXXXX
+  return /^(?:0\d{9}|(?:\+?94)\d{9})$/.test(normalized);
+}
+
+export function validateCheckoutForm(
+  form: CheckoutFormValues
+): CheckoutValidationErrors {
+  const errors: CheckoutValidationErrors = {};
+
+  if (form.fullName.trim().length < 2) {
+    errors.fullName = 'Enter customer full name (at least 2 characters).';
+  }
+
+  if (!isValidSriLankanPhone(form.phone)) {
+    errors.phone = 'Enter a valid Sri Lankan phone number (e.g. 074 285 4085).';
+  }
+
+  if (form.deliveryZone !== 'pickup') {
+    if (form.district.trim().length < 2) {
+      errors.district = 'Select or enter your city / district.';
+    }
+    if (form.address.trim().length < 6) {
+      errors.address = 'Enter full delivery street address.';
+    }
+  }
+
+  return errors;
+}
+
+export function generateOrderNumber(existingOrderCount: number, now = new Date()): string {
+  const dayCode = String(now.getDate()).padStart(2, '0');
+  const seq = String(1041 + existingOrderCount).padStart(4, '0');
+  return `EZ-${dayCode}${seq}`;
+}
+
+export function getPaymentMethodLabel(method: PaymentMethod): string {
+  switch (method) {
+    case 'cod':
+      return 'Cash on Delivery (COD)';
+    case 'bank-transfer':
+      return 'Bank Transfer (Commercial Bank)';
+    case 'store-pickup':
+      return 'Pay at Nugegoda Store Pickup';
+  }
+}
+
+export function getDeliveryZoneLabel(zone: DeliveryZone): string {
+  switch (zone) {
+    case 'pickup':
+      return 'Nugegoda Store Pickup (Free)';
+    case 'colombo':
+      return 'Colombo & Suburbs Same-Day / Next-Day';
+    case 'islandwide':
+      return 'Islandwide Courier (1–3 Working Days)';
+  }
+}
+
+export function buildWhatsAppCartMessage(params: {
+  items: CartItem[];
+  totals: CartTotals;
+  deliveryZone: DeliveryZone;
+  orderNumber?: string;
+  customer?: CheckoutFormValues;
+}): string {
+  const lines: string[] = [];
+
+  if (params.orderNumber) {
+    lines.push(`*New Order #${params.orderNumber} — ${STORE_INFO.brandName} (${STORE_INFO.domain})*`);
+  } else {
+    lines.push(`*WhatsApp Quick Order — ${STORE_INFO.brandName} (${STORE_INFO.domain})*`);
+  }
+
+  lines.push('');
+  lines.push('*Items:*');
+  params.items.forEach((item, index) => {
+    const unitPrice = getCartItemUnitPrice(item);
+    const lineTotal = unitPrice * item.quantity;
+    const installSuffix = item.includeInstallation ? ' + Nugegoda Installation' : '';
+    lines.push(
+      `${index + 1}. ${item.name} [${item.variantLabel}${installSuffix}] × ${item.quantity} — ${formatLKR(lineTotal)}`
+    );
+  });
+
+  lines.push('');
+  lines.push(`Subtotal: ${formatLKR(params.totals.subtotal)}`);
+  lines.push(
+    `Delivery (${getDeliveryZoneLabel(params.deliveryZone)}): ${
+      params.totals.deliveryFee === 0 ? 'FREE' : formatLKR(params.totals.deliveryFee)
+    }`
+  );
+  lines.push(`*Total Payable: ${formatLKR(params.totals.grandTotal)}*`);
+
+  if (params.customer) {
+    lines.push('');
+    lines.push('*Customer Details:*');
+    lines.push(`Name: ${params.customer.fullName.trim()}`);
+    lines.push(`Phone: ${params.customer.phone.trim()}`);
+    lines.push(`Payment: ${getPaymentMethodLabel(params.customer.paymentMethod)}`);
+    if (params.customer.deliveryZone === 'pickup') {
+      lines.push(`Pickup: ${STORE_INFO.addressLine1}`);
+    } else {
+      lines.push(`Area: ${params.customer.district.trim()}`);
+      lines.push(`Address: ${params.customer.address.trim()}`);
+    }
+    if (params.customer.notes.trim()) {
+      lines.push(`Notes: ${params.customer.notes.trim()}`);
+    }
+  } else {
+    lines.push('');
+    lines.push('Please confirm stock availability and delivery time.');
+  }
+
+  return lines.join('\n');
+}
+
+export function buildWhatsAppSingleProductMessage(params: {
+  productName: string;
+  sku: string;
+  variantLabel: string;
+  unitPrice: number;
+  includeInstallation: boolean;
+}): string {
+  const installNote = params.includeInstallation
+    ? 'Yes (with Nugegoda on-site installation)'
+    : 'No (hardware only)';
+
+  return [
+    `*Quick Product Inquiry — ${STORE_INFO.brandName} (${STORE_INFO.domain})*`,
+    '',
+    `Model: ${params.productName}`,
+    `SKU: ${params.sku}`,
+    `Package: ${params.variantLabel}`,
+    `Installation: ${installNote}`,
+    `Price: ${formatLKR(params.unitPrice)}`,
+    '',
+    'Hi team, is this available for Nugegoda pickup or delivery?',
+  ].join('\n');
+}
+
+export function buildWhatsAppUrl(message: string, phone: string = STORE_INFO.whatsappNumber): string {
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
