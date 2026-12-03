@@ -1,0 +1,558 @@
+import { Product, ProductCategory, StorageVariant } from '../data/products';
+
+export interface ShopifyMoney {
+  amount: string;
+  currencyCode: string;
+}
+
+export interface ShopifyRawVariantNode {
+  id: string;
+  title: string;
+  sku?: string | null;
+  availableForSale: boolean;
+  price: ShopifyMoney;
+  compareAtPrice?: ShopifyMoney | null;
+}
+
+export interface ShopifyRawProductNode {
+  id: string;
+  handle: string;
+  title: string;
+  description: string;
+  productType?: string | null;
+  tags?: string[] | null;
+  availableForSale: boolean;
+  featuredImage?: {
+    url: string;
+    altText?: string | null;
+  } | null;
+  variants: {
+    nodes: ShopifyRawVariantNode[];
+  };
+}
+
+export interface ShopifyStoreStatus {
+  configured: boolean;
+  connected: boolean;
+  storeDomain?: string;
+  shopName?: string;
+  currencyCode?: string;
+  shopUrl?: string;
+  matchedCount?: number;
+  shopifyProductCount?: number;
+  error?: string;
+}
+
+export interface ShopifyCheckoutItemInput {
+  sku: string;
+  name: string;
+  quantity: number;
+  shopifyVariantId?: string;
+  variantLabel?: string;
+  includeInstallation?: boolean;
+}
+
+export interface ShopifyCheckoutCustomerInput {
+  fullName?: string;
+  phone?: string;
+  district?: string;
+  address?: string;
+  notes?: string;
+}
+
+export interface ShopifyCheckoutRequest {
+  items: ShopifyCheckoutItemInput[];
+  deliveryZone?: 'pickup' | 'colombo' | 'islandwide';
+  customer?: ShopifyCheckoutCustomerInput;
+}
+
+export interface ShopifyCheckoutSuccess {
+  ok: true;
+  cartId: string;
+  checkoutUrl: string;
+  totalAmount: string;
+  currencyCode: string;
+  matchedItemCount: number;
+  unmatchedItems: string[];
+}
+
+export interface ShopifyCheckoutFailure {
+  ok: false;
+  code:
+    | 'SHOPIFY_NOT_CONFIGURED'
+    | 'INVALID_PAYLOAD'
+    | 'NO_MATCHING_VARIANTS'
+    | 'SHOPIFY_API_ERROR'
+    | 'UNSAFE_CHECKOUT_URL';
+  message: string;
+  unmatchedItems?: string[];
+}
+
+export type ShopifyCheckoutResponse =
+  | ShopifyCheckoutSuccess
+  | ShopifyCheckoutFailure;
+
+const DEFAULT_FALLBACK_IMAGE = '/src/assets/images/official/h8c-pro-4k.png';
+
+const PRIVATE_OR_BLOCKED_HOST_PATTERNS = [
+  /^localhost$/i,
+  /\.local$/i,
+  /\.internal$/i,
+  /\.localhost$/i,
+  /^127\./,
+  /^10\./,
+  /^0\./,
+  /^169\.254\./,
+  /^192\.168\./,
+  /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /^\d+(?:\.\d+){3}$/,
+];
+
+/**
+ * Validates and normalizes a Shopify store hostname to prevent SSRF or malformed URLs.
+ * Accepts e.g. "my-shop.myshopify.com" or "https://my-shop.myshopify.com/".
+ * Rejects loopback/private IPs, credentials, ports, paths, or invalid hostnames.
+ */
+export function normalizeShopifyDomain(raw: string | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+
+  let cleaned = raw.trim().toLowerCase();
+  if (!cleaned || cleaned.length > 253) return null;
+
+  // Allow users who pasted a full https:// URL without paths/queries
+  if (cleaned.startsWith('https://')) {
+    cleaned = cleaned.slice('https://'.length);
+  } else if (cleaned.startsWith('http://')) {
+    cleaned = cleaned.slice('http://'.length);
+  }
+
+  // Strip a single trailing slash only
+  if (cleaned.endsWith('/')) {
+    cleaned = cleaned.slice(0, -1);
+  }
+
+  // Reject path segments, credentials, ports, query strings, fragments, or whitespace
+  if (/[/?#@:\s\\]/.test(cleaned) || cleaned.includes('..')) {
+    return null;
+  }
+
+  for (const pattern of PRIVATE_OR_BLOCKED_HOST_PATTERNS) {
+    if (pattern.test(cleaned)) {
+      return null;
+    }
+  }
+
+  // Must be a valid multi-label hostname with alphabetic TLD (2+ chars)
+  const hostnameRegex =
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  if (!hostnameRegex.test(cleaned)) {
+    return null;
+  }
+
+  return cleaned;
+}
+
+/**
+ * Validates Shopify Storefront API version string (YYYY-MM).
+ */
+export function normalizeShopifyApiVersion(raw: string | undefined): string {
+  if (!raw || typeof raw !== 'string') return '2025-01';
+  const cleaned = raw.trim();
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(cleaned) ? cleaned : '2025-01';
+}
+
+/**
+ * Strictly checks Shopify Storefront ProductVariant GID format.
+ */
+export function isValidShopifyVariantGid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^gid:\/\/shopify\/ProductVariant\/\d{1,30}$/.test(value.trim())
+  );
+}
+
+/**
+ * Verifies that a checkout URL returned by Shopify uses HTTPS and belongs to
+ * Shopify checkout infrastructure or the configured store domain.
+ */
+export function isSafeCheckoutUrl(
+  rawUrl: unknown,
+  configuredDomain: string | null
+): boolean {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'shop.app' ||
+      host.endsWith('.shop.app') ||
+      host === 'checkout.shopify.com' ||
+      host.endsWith('.myshopify.com')
+    ) {
+      return true;
+    }
+    if (configuredDomain && (host === configuredDomain || host.endsWith(`.${configuredDomain}`))) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function isSafeImageUrl(url: string | undefined | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function inferEzvizCategory(
+  productType: string | null | undefined,
+  tags: string[] | null | undefined,
+  title: string
+): { category: ProductCategory; categoryLabel: string } {
+  const haystack = [productType ?? '', ...(tags ?? []), title]
+    .join(' ')
+    .toLowerCase();
+
+  if (/(solar|battery|bc1|eb3|eb8|hb8|cb3|cb8|eb5|cb5)/.test(haystack)) {
+    return { category: 'solar-battery', categoryLabel: 'Battery & Solar' };
+  }
+  if (/(lock|dl0|dl5|sensor|t1c|t2c|t3c|a3|home gateway)/.test(haystack)) {
+    return { category: 'smart-locks', categoryLabel: 'Smart Locks & Sensors' };
+  }
+  if (/(doorbell|intercom|cp4|dp2|db2|hp5|hp7|ep3x|cp7)/.test(haystack)) {
+    return { category: 'doorbell', categoryLabel: 'Doorbells & Video Phones' };
+  }
+  if (/(nvr|sd card|microsd|storage|x5s|hdd|memory)/.test(haystack)) {
+    return { category: 'nvr-storage', categoryLabel: 'NVRs & Storage' };
+  }
+  if (/(4g|poe|lte|sim|h3c poe|h8c poe|eb8 4g|h8c 4g)/.test(haystack)) {
+    return { category: 'poe-4g', categoryLabel: '4G & PoE Cameras' };
+  }
+  if (/(dual|h9c|h90|c3x|bullet|h3c|h3 |c3n|c3tn|h4)/.test(haystack)) {
+    return { category: 'dual-bullet', categoryLabel: 'Dual-Lens & Bullet' };
+  }
+  if (/(indoor|c6n|h6c|ty1|c1c|h1c|c2c|cb2|bm1|e6|h6 )/.test(haystack)) {
+    return { category: 'indoor', categoryLabel: 'Indoor & Cube' };
+  }
+  return { category: 'outdoor-ptz', categoryLabel: 'Outdoor Pan & Tilt' };
+}
+
+function parseMoneyAmount(amount: string | undefined | null): number {
+  if (!amount) return 0;
+  const parsed = Number.parseFloat(amount);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : 0;
+}
+
+export function normalizeSkuKey(raw: string | undefined | null): string {
+  if (!raw) return '';
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/**
+ * Converts a Shopify Storefront GraphQL Product node into the storefront's Product model.
+ */
+export function mapShopifyProductToStoreProduct(
+  node: ShopifyRawProductNode,
+  rank: number
+): Product {
+  const { category, categoryLabel } = inferEzvizCategory(
+    node.productType,
+    node.tags,
+    node.title
+  );
+  const rawVariants = node.variants?.nodes ?? [];
+  const prices = rawVariants
+    .map((v) => parseMoneyAmount(v.price?.amount))
+    .filter((p) => p > 0);
+  const basePrice = prices.length > 0 ? Math.min(...prices) : 0;
+
+  const firstCompare = rawVariants
+    .map((v) => parseMoneyAmount(v.compareAtPrice?.amount))
+    .find((p) => p > basePrice);
+
+  const primarySku =
+    rawVariants.find((v) => v.sku && v.sku.trim())?.sku?.trim() ||
+    `SHOP-${node.handle.toUpperCase().slice(0, 18)}`;
+
+  const variants: StorageVariant[] =
+    rawVariants.length > 0
+      ? rawVariants.map((v, idx) => {
+          const variantPrice = parseMoneyAmount(v.price?.amount);
+          const label =
+            v.title && v.title !== 'Default Title'
+              ? v.title
+              : 'Standard Unit';
+          return {
+            id: `shopify-v-${idx + 1}`,
+            label,
+            priceDelta: Math.max(0, variantPrice - basePrice),
+            note: v.availableForSale ? 'In stock on Shopify' : 'Currently out of stock',
+            shopifyVariantId: isValidShopifyVariantGid(v.id) ? v.id : undefined,
+          };
+        })
+      : [
+          {
+            id: 'standard',
+            label: 'Standard Unit',
+            priceDelta: 0,
+            note: 'Shopify store listing',
+          },
+        ];
+
+  const cleanDesc =
+    node.description?.trim() ||
+    `${node.title} — synced directly from your official Shopify store catalog.`;
+  const imageUrl = isSafeImageUrl(node.featuredImage?.url)
+    ? (node.featuredImage!.url as string)
+    : DEFAULT_FALLBACK_IMAGE;
+
+  return {
+    id: `shopify-${node.handle}`,
+    sku: primarySku,
+    name: node.title.trim(),
+    category,
+    categoryLabel,
+    shortSpec:
+      node.productType?.trim() ||
+      (node.tags && node.tags.length > 0
+        ? node.tags.slice(0, 3).join(' · ')
+        : 'Shopify Store Item'),
+    tagline:
+      cleanDesc.length > 110 ? `${cleanDesc.slice(0, 107).trim()}...` : cleanDesc,
+    description: cleanDesc,
+    basePrice,
+    compareAtPrice: firstCompare,
+    image: imageUrl,
+    inStock: node.availableForSale,
+    isBestSeller: (node.tags ?? []).some((t) =>
+      /best[\s-]?seller|featured/i.test(t)
+    ),
+    warranty: '2-Year Local Warranty (EZVIZ Nugegoda)',
+    featuredRank: rank,
+    installationEligible: category !== 'nvr-storage',
+    variants,
+    specs: [
+      { label: 'SKU', value: primarySku },
+      { label: 'Category', value: categoryLabel },
+      { label: 'Catalog Source', value: 'Shopify Store Sync' },
+      {
+        label: 'Availability',
+        value: node.availableForSale ? 'In Stock' : 'Out of Stock',
+      },
+    ],
+    shopifyProductId: node.id,
+    shopifyHandle: node.handle,
+    shopifySynced: true,
+  };
+}
+
+/**
+ * Merges live Shopify products into the local EZVIZ catalog:
+ * - Matching SKUs enrich local products with live Shopify price, stock, and variant GIDs
+ *   while preserving official local photography and technical specs.
+ * - Unmatched Shopify products are appended so the entire Shopify store inventory is shoppable.
+ */
+export function mergeCatalogWithShopify(
+  localCatalog: Product[],
+  shopifyProducts: Product[]
+): {
+  products: Product[];
+  matchedCount: number;
+  shopifyOnlyCount: number;
+} {
+  if (shopifyProducts.length === 0) {
+    return {
+      products: localCatalog,
+      matchedCount: 0,
+      shopifyOnlyCount: 0,
+    };
+  }
+
+  const bySku = new Map<string, Product>();
+  const byTitle = new Map<string, Product>();
+
+  for (const sp of shopifyProducts) {
+    const skuKey = normalizeSkuKey(sp.sku);
+    if (skuKey) bySku.set(skuKey, sp);
+    byTitle.set(normalizeSkuKey(sp.name), sp);
+  }
+
+  const consumedShopifyIds = new Set<string>();
+  let matchedCount = 0;
+
+  const mergedLocal = localCatalog.map((local) => {
+    const match =
+      bySku.get(normalizeSkuKey(local.sku)) ??
+      byTitle.get(normalizeSkuKey(local.name));
+
+    if (!match) return local;
+
+    consumedShopifyIds.add(match.id);
+    matchedCount += 1;
+
+    const primaryShopifyVariantId = match.variants[0]?.shopifyVariantId;
+
+    return {
+      ...local,
+      basePrice: match.basePrice > 0 ? match.basePrice : local.basePrice,
+      compareAtPrice: match.compareAtPrice ?? local.compareAtPrice,
+      inStock: match.inStock,
+      shopifyProductId: match.shopifyProductId,
+      shopifyHandle: match.shopifyHandle,
+      shopifySynced: true,
+      variants: local.variants.map((v, idx) => ({
+        ...v,
+        shopifyVariantId:
+          match.variants[idx]?.shopifyVariantId ?? primaryShopifyVariantId,
+      })),
+    };
+  });
+
+  const shopifyOnly = shopifyProducts
+    .filter((sp) => !consumedShopifyIds.has(sp.id))
+    .map((sp, idx) => ({
+      ...sp,
+      featuredRank: localCatalog.length + idx + 1,
+    }));
+
+  return {
+    products: [...mergedLocal, ...shopifyOnly],
+    matchedCount,
+    shopifyOnlyCount: shopifyOnly.length,
+  };
+}
+
+/**
+ * Validates and sanitizes incoming POST /api/shopify/checkout request bodies.
+ */
+export function validateCheckoutRequestBody(
+  body: unknown
+):
+  | { valid: true; data: ShopifyCheckoutRequest }
+  | { valid: false; message: string } {
+  if (!body || typeof body !== 'object') {
+    return { valid: false, message: 'Checkout payload must be a JSON object.' };
+  }
+
+  const raw = body as Record<string, unknown>;
+  if (!Array.isArray(raw.items) || raw.items.length === 0) {
+    return { valid: false, message: 'Cart must contain at least one item.' };
+  }
+  if (raw.items.length > 50) {
+    return { valid: false, message: 'Cart exceeds maximum of 50 line items.' };
+  }
+
+  const sanitizedItems: ShopifyCheckoutItemInput[] = [];
+  for (const entry of raw.items) {
+    if (!entry || typeof entry !== 'object') {
+      return { valid: false, message: 'Each cart item must be an object.' };
+    }
+    const item = entry as Record<string, unknown>;
+    const sku = typeof item.sku === 'string' ? item.sku.trim().slice(0, 100) : '';
+    const name =
+      typeof item.name === 'string' ? item.name.trim().slice(0, 160) : sku;
+    const quantity = Number(item.quantity);
+
+    if (!sku) {
+      return { valid: false, message: 'Every cart item must include a valid SKU.' };
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+      return {
+        valid: false,
+        message: `Quantity for ${name || sku} must be an integer between 1 and 20.`,
+      };
+    }
+
+    let shopifyVariantId: string | undefined;
+    if (item.shopifyVariantId !== undefined && item.shopifyVariantId !== '') {
+      if (!isValidShopifyVariantGid(item.shopifyVariantId)) {
+        return {
+          valid: false,
+          message: `Invalid Shopify variant identifier for ${name || sku}.`,
+        };
+      }
+      shopifyVariantId = item.shopifyVariantId.trim();
+    }
+
+    sanitizedItems.push({
+      sku,
+      name,
+      quantity,
+      shopifyVariantId,
+      variantLabel:
+        typeof item.variantLabel === 'string'
+          ? item.variantLabel.trim().slice(0, 120)
+          : undefined,
+      includeInstallation: Boolean(item.includeInstallation),
+    });
+  }
+
+  const allowedZones = new Set(['pickup', 'colombo', 'islandwide']);
+  const deliveryZone =
+    typeof raw.deliveryZone === 'string' && allowedZones.has(raw.deliveryZone)
+      ? (raw.deliveryZone as 'pickup' | 'colombo' | 'islandwide')
+      : undefined;
+
+  let customer: ShopifyCheckoutCustomerInput | undefined;
+  if (raw.customer && typeof raw.customer === 'object') {
+    const c = raw.customer as Record<string, unknown>;
+    customer = {
+      fullName:
+        typeof c.fullName === 'string' ? c.fullName.trim().slice(0, 120) : undefined,
+      phone:
+        typeof c.phone === 'string' ? c.phone.trim().slice(0, 40) : undefined,
+      district:
+        typeof c.district === 'string' ? c.district.trim().slice(0, 100) : undefined,
+      address:
+        typeof c.address === 'string' ? c.address.trim().slice(0, 280) : undefined,
+      notes:
+        typeof c.notes === 'string' ? c.notes.trim().slice(0, 300) : undefined,
+    };
+  }
+
+  return {
+    valid: true,
+    data: {
+      items: sanitizedItems,
+      deliveryZone,
+      customer,
+    },
+  };
+}
+
+/**
+ * Builds the Shopify cartCreate line items array from resolved variant IDs.
+ */
+export function buildShopifyCartLines(
+  items: Array<ShopifyCheckoutItemInput & { resolvedVariantId: string }>
+): Array<{
+  merchandiseId: string;
+  quantity: number;
+  attributes: Array<{ key: string; value: string }>;
+}> {
+  return items.map((item) => {
+    const attributes: Array<{ key: string; value: string }> = [];
+    if (item.variantLabel) {
+      attributes.push({ key: 'Package', value: item.variantLabel });
+    }
+    if (item.includeInstallation) {
+      attributes.push({ key: 'On-Site Installation', value: 'Requested (Nugegoda Team)' });
+    }
+    return {
+      merchandiseId: item.resolvedVariantId,
+      quantity: item.quantity,
+      attributes,
+    };
+  });
+}

@@ -36,7 +36,7 @@ export function ProductVisual({
 
   return (
     <div
-      className={`relative flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.96)_0%,rgba(235,243,253,0.92)_62%,rgba(220,233,249,0.85)_100%)] ${paddingClass} ${className}`}
+      className={`relative flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.98)_0%,rgba(235,243,253,0.92)_62%,rgba(220,233,249,0.85)_100%)] ${paddingClass} ${className}`}
     >
       <img
         src={image}

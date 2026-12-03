@@ -65,7 +65,7 @@ export function buildStoreHash(route: {
 
 export type SortOption = 'featured' | 'price-asc' | 'price-desc';
 export type DeliveryZone = 'pickup' | 'colombo' | 'islandwide';
-export type PaymentMethod = 'cod' | 'bank-transfer' | 'store-pickup';
+export type PaymentMethod = 'cod' | 'bank-transfer' | 'store-pickup' | 'shopify';
 
 export interface CartItem {
   key: string;
@@ -74,6 +74,7 @@ export interface CartItem {
   name: string;
   variantId: string;
   variantLabel: string;
+  shopifyVariantId?: string;
   unitBasePrice: number;
   variantDelta: number;
   includeInstallation: boolean;
@@ -211,7 +212,11 @@ export function filterAndSortProducts(
 
   const sorted = [...filtered];
   if (options.sort === 'price-asc') {
-    sorted.sort((a, b) => a.basePrice - b.basePrice);
+    sorted.sort((a, b) => {
+      const aPrice = a.basePrice > 0 ? a.basePrice : Number.MAX_SAFE_INTEGER;
+      const bPrice = b.basePrice > 0 ? b.basePrice : Number.MAX_SAFE_INTEGER;
+      return aPrice - bPrice;
+    });
   } else if (options.sort === 'price-desc') {
     sorted.sort((a, b) => b.basePrice - a.basePrice);
   } else {
@@ -270,6 +275,8 @@ export function getPaymentMethodLabel(method: PaymentMethod): string {
       return 'Bank Transfer (Commercial Bank)';
     case 'store-pickup':
       return 'Pay at Nugegoda Store Pickup';
+    case 'shopify':
+      return 'Shopify Online Checkout';
   }
 }
 
@@ -349,20 +356,23 @@ export function buildWhatsAppSingleProductMessage(params: {
   unitPrice: number;
   includeInstallation: boolean;
 }): string {
+  const isComingSoon = params.unitPrice <= 0;
   const installNote = params.includeInstallation
     ? 'Yes (with Nugegoda on-site installation)'
     : 'No (hardware only)';
 
   return [
-    `*Quick Product Inquiry — ${STORE_INFO.brandName} (${STORE_INFO.domain})*`,
+    `*${isComingSoon ? 'Pre-Order / Arrival Inquiry' : 'Quick Product Inquiry'} — ${STORE_INFO.brandName} (${STORE_INFO.domain})*`,
     '',
     `Model: ${params.productName}`,
     `SKU: ${params.sku}`,
     `Package: ${params.variantLabel}`,
     `Installation: ${installNote}`,
-    `Price: ${formatLKR(params.unitPrice)}`,
+    `Price: ${isComingSoon ? 'Coming Soon (Please notify when stock arrives)' : formatLKR(params.unitPrice)}`,
     '',
-    'Hi team, is this available for Nugegoda pickup or delivery?',
+    isComingSoon
+      ? 'Hi team, please notify me on WhatsApp when this model arrives in Nugegoda with final pricing.'
+      : 'Hi team, is this available for Nugegoda pickup or delivery?',
   ].join('\n');
 }
 

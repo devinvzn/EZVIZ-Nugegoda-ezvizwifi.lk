@@ -41,6 +41,11 @@ import { ProductsPage } from './components/ProductsPage';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { CartCheckoutDrawer, DrawerStep } from './components/CartCheckoutDrawer';
 import { WhatsAppPreviewModal } from './components/WhatsAppPreviewModal';
+import {
+  mergeCatalogWithShopify,
+  ShopifyStoreStatus,
+} from './shopify/shopifyUtils';
+import { fetchShopifyProducts } from './utils/shopifyClient';
 
 const CART_STORAGE_KEY = 'ezviz_nugegoda_cart_v1';
 const ORDERS_STORAGE_KEY = 'ezviz_nugegoda_orders_v1';
@@ -92,6 +97,45 @@ export default function App() {
   const [logoKitOpen, setLogoKitOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>(PRODUCTS);
+  const [shopifyStatus, setShopifyStatus] = useState<ShopifyStoreStatus>({
+    configured: false,
+    connected: false,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchShopifyProducts().then((res) => {
+      if (cancelled) return;
+      if (res.connected && res.products.length > 0) {
+        const merged = mergeCatalogWithShopify(PRODUCTS, res.products);
+        setCatalogProducts(merged.products);
+        setShopifyStatus({
+          configured: res.configured,
+          connected: res.connected,
+          storeDomain: res.storeDomain,
+          shopName: res.shopName,
+          currencyCode: res.currencyCode,
+          shopUrl: res.shopUrl,
+          matchedCount: merged.matchedCount,
+          shopifyProductCount: res.products.length,
+        });
+      } else {
+        setShopifyStatus({
+          configured: res.configured,
+          connected: res.connected,
+          storeDomain: res.storeDomain,
+          shopName: res.shopName,
+          currencyCode: res.currencyCode,
+          shopUrl: res.shopUrl,
+          error: res.error,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -198,14 +242,17 @@ export default function App() {
   );
 
   const activeProduct = useMemo(() => {
-    if (!activeProductId) return PRODUCTS[0];
-    return PRODUCTS.find((p) => p.id === activeProductId) ?? PRODUCTS[0];
-  }, [activeProductId]);
+    if (!activeProductId) return catalogProducts[0];
+    return (
+      catalogProducts.find((p) => p.id === activeProductId) ??
+      catalogProducts[0]
+    );
+  }, [activeProductId, catalogProducts]);
 
   // Curated top 3 best-sellers for the Home page spotlight
   const featuredBestSellers = useMemo(
-    () => PRODUCTS.filter((p) => p.isBestSeller).slice(0, 3),
-    []
+    () => catalogProducts.filter((p) => p.isBestSeller).slice(0, 3),
+    [catalogProducts]
   );
 
   const totals = useMemo(
@@ -226,6 +273,9 @@ export default function App() {
     includeInstallation: boolean;
     quantity: number;
   }) => {
+    if (!params.product.inStock || params.product.basePrice <= 0) {
+      return;
+    }
     const variant =
       params.product.variants.find((v) => v.id === params.variantId) ??
       params.product.variants[0];
@@ -250,6 +300,7 @@ export default function App() {
         name: params.product.name,
         variantId: variant.id,
         variantLabel: variant.label,
+        shopifyVariantId: variant.shopifyVariantId,
         unitBasePrice: params.product.basePrice,
         variantDelta: variant.priceDelta,
         includeInstallation: params.includeInstallation,
@@ -363,7 +414,7 @@ export default function App() {
         {currentPage === 'product' ? (
           <ProductDetailPage
             product={activeProduct}
-            allProducts={PRODUCTS}
+            allProducts={catalogProducts}
             onBackToProducts={(category) => navigateProducts(category ?? 'all')}
             onSelectProduct={navigateProduct}
             onAddToCart={addProductToCart}
@@ -373,6 +424,7 @@ export default function App() {
         ) : currentPage === 'products' ? (
           <div className="pt-16">
             <ProductsPage
+              products={catalogProducts}
               selectedCategory={selectedCategory}
               onSelectCategory={handleProductsCategoryChange}
               onBackHome={() => navigateHome()}
@@ -418,7 +470,7 @@ export default function App() {
                   onClick={() => navigateProducts('all')}
                   className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-[#0F52BA] hover:underline underline-offset-4 sm:self-auto whitespace-nowrap"
                 >
-                  <span>View all {PRODUCTS.length} EZVIZ products</span>
+                  <span>View all {catalogProducts.length} EZVIZ products</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
@@ -432,7 +484,7 @@ export default function App() {
                     aria-label={`Open Products page filtered to ${cat.name}`}
                     className="glass-card group flex flex-col overflow-hidden rounded-2xl text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/85"
                   >
-                    <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.96)_0%,rgba(235,243,253,0.92)_62%,rgba(220,233,249,0.85)_100%)] p-4">
+                    <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.98)_0%,rgba(235,243,253,0.92)_62%,rgba(220,233,249,0.85)_100%)] p-4">
                       <img
                         src={cat.image}
                         alt={cat.name}
@@ -472,7 +524,7 @@ export default function App() {
                   </h2>
                   <p className="mt-1.5 text-sm text-[#475569]">
                     Most-ordered EZVIZ models in Nugegoda and Colombo. Browse our
-                    dedicated Products page for all {PRODUCTS.length} models,
+                    dedicated Products page for all {catalogProducts.length} models,
                     filters, and accessories.
                   </p>
                 </div>
@@ -482,7 +534,7 @@ export default function App() {
                   onClick={() => navigateProducts('all')}
                   className="glass-primary-btn inline-flex min-h-[42px] items-center justify-center gap-2 self-start rounded-xl px-5 py-2 text-xs font-semibold text-white transition-all sm:self-auto whitespace-nowrap"
                 >
-                  <span>Browse All {PRODUCTS.length} Products</span>
+                  <span>Browse All {catalogProducts.length} Products</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
@@ -854,6 +906,7 @@ export default function App() {
         onPlaceOrder={handlePlaceOrder}
         lastConfirmedOrder={lastConfirmedOrder}
         orderHistory={orderHistory}
+        shopifyStatus={shopifyStatus}
         onQuickWhatsAppCart={(message) =>
           openWhatsAppPreview('Quick Order Full Cart on WhatsApp', message)
         }

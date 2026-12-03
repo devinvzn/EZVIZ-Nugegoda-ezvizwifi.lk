@@ -1,19 +1,27 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
   History,
+  Loader2,
   MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
+  Store,
   Trash2,
   X,
 } from 'lucide-react';
 import { STORE_INFO } from '../data/products';
+import {
+  ShopifyCheckoutSuccess,
+  ShopifyStoreStatus,
+} from '../shopify/shopifyUtils';
+import { createShopifyCheckout } from '../utils/shopifyClient';
 import {
   buildWhatsAppCartMessage,
   buildWhatsAppUrl,
@@ -46,6 +54,7 @@ interface CartCheckoutDrawerProps {
   onPlaceOrder: (form: CheckoutFormValues) => PlacedOrder;
   lastConfirmedOrder: PlacedOrder | null;
   orderHistory: PlacedOrder[];
+  shopifyStatus?: ShopifyStoreStatus;
   onQuickWhatsAppCart: (message: string) => void;
 }
 
@@ -85,6 +94,7 @@ export function CartCheckoutDrawer({
   onPlaceOrder,
   lastConfirmedOrder,
   orderHistory,
+  shopifyStatus = { configured: false, connected: false },
   onQuickWhatsAppCart,
 }: CartCheckoutDrawerProps) {
   const [form, setForm] = useState<CheckoutFormValues>({
@@ -94,6 +104,16 @@ export function CartCheckoutDrawer({
   const [errors, setErrors] = useState<CheckoutValidationErrors>({});
   const [copiedBank, setCopiedBank] = useState(false);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
+  const [copiedShopifyUrl, setCopiedShopifyUrl] = useState(false);
+  const [shopifyLoading, setShopifyLoading] = useState(false);
+  const [shopifyCheckout, setShopifyCheckout] =
+    useState<ShopifyCheckoutSuccess | null>(null);
+  const [shopifyError, setShopifyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setShopifyCheckout(null);
+    setShopifyError(null);
+  }, [items, open]);
 
   useEffect(() => {
     setForm((prev) => ({
@@ -151,8 +171,45 @@ export function CartCheckoutDrawer({
     }));
   };
 
+  const handleCreateShopifyCheckout = async () => {
+    if (items.length === 0) return;
+    setShopifyLoading(true);
+    setShopifyError(null);
+    setShopifyCheckout(null);
+
+    const response = await createShopifyCheckout({
+      items: items.map((item) => ({
+        sku: item.sku,
+        name: item.name,
+        quantity: item.quantity,
+        shopifyVariantId: item.shopifyVariantId,
+        variantLabel: item.variantLabel,
+        includeInstallation: item.includeInstallation,
+      })),
+      deliveryZone: form.deliveryZone,
+      customer: {
+        fullName: form.fullName.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+        district: form.district.trim() || undefined,
+        address: form.address.trim() || undefined,
+        notes: form.notes.trim() || undefined,
+      },
+    });
+
+    setShopifyLoading(false);
+    if (response.ok) {
+      setShopifyCheckout(response);
+    } else {
+      setShopifyError(response.message);
+    }
+  };
+
   const handleSubmitOrder = (e: FormEvent) => {
     e.preventDefault();
+    if (form.paymentMethod === 'shopify') {
+      void handleCreateShopifyCheckout();
+      return;
+    }
     const validationErrors = validateCheckoutForm(form);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -452,12 +509,13 @@ export function CartCheckoutDrawer({
                 <p className="text-xs font-semibold text-[#0F172A]">
                   Payment Method
                 </p>
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   {(
                     [
                       { id: 'cod', label: 'Cash on Delivery' },
                       { id: 'bank-transfer', label: 'Bank Transfer' },
                       { id: 'store-pickup', label: 'Store Pickup' },
+                      { id: 'shopify', label: 'Shopify Checkout' },
                     ] as const
                   ).map((method) => {
                     const active = form.paymentMethod === method.id;
@@ -465,7 +523,10 @@ export function CartCheckoutDrawer({
                       <button
                         key={method.id}
                         type="button"
-                        onClick={() => handlePaymentSelect(method.id)}
+                        onClick={() => {
+                          setShopifyError(null);
+                          handlePaymentSelect(method.id);
+                        }}
                         aria-pressed={active}
                         className={`min-h-[42px] rounded-lg border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                           active
@@ -479,6 +540,115 @@ export function CartCheckoutDrawer({
                   })}
                 </div>
               </div>
+
+              {form.paymentMethod === 'shopify' ? (
+                <div
+                  data-testid="shopify-checkout-panel"
+                  className="space-y-3 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs text-[#0F172A]"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <Store
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#0F52BA]"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-[#0F172A]">
+                        {shopifyStatus.connected
+                          ? `Connected to ${shopifyStatus.shopName || shopifyStatus.storeDomain}`
+                          : 'Shopify Storefront Checkout'}
+                      </p>
+                      {shopifyStatus.connected ? (
+                        <p className="mt-1 leading-relaxed text-[#475569]">
+                          Create a secure hosted Shopify checkout cart with your
+                          selected EZVIZ items, delivery preference, and
+                          optional installation notes.
+                        </p>
+                      ) : (
+                        <p className="mt-1 leading-relaxed text-[#475569]">
+                          Add{' '}
+                          <span className="font-mono text-[11px] font-semibold text-[#0F172A]">
+                            SHOPIFY_STORE_DOMAIN
+                          </span>{' '}
+                          and{' '}
+                          <span className="font-mono text-[11px] font-semibold text-[#0F172A]">
+                            SHOPIFY_STOREFRONT_ACCESS_TOKEN
+                          </span>{' '}
+                          in AI Studio Secrets to enable live Shopify inventory
+                          sync and hosted Shopify Checkout.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {shopifyError ? (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{shopifyError}</span>
+                    </div>
+                  ) : null}
+
+                  {shopifyCheckout ? (
+                    <div className="space-y-3 rounded-lg border border-[#15803D]/30 bg-[#15803D]/5 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#15803D]">
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          Shopify Cart Ready ({shopifyCheckout.matchedItemCount}{' '}
+                          {shopifyCheckout.matchedItemCount === 1 ? 'item' : 'items'})
+                        </span>
+                        <span className="font-mono text-xs font-bold text-[#0F172A] tabular-nums">
+                          {shopifyCheckout.currencyCode}{' '}
+                          {Number(shopifyCheckout.totalAmount).toLocaleString('en-LK')}
+                        </span>
+                      </div>
+                      {shopifyCheckout.unmatchedItems.length > 0 ? (
+                        <p className="text-[11px] text-[#475569]">
+                          Not yet matched in Shopify SKUs:{' '}
+                          {shopifyCheckout.unmatchedItems.join(', ')}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <a
+                          href={shopifyCheckout.checkoutUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] whitespace-nowrap"
+                        >
+                          <span>Open Official Shopify Checkout</span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyText(
+                              shopifyCheckout.checkoutUrl,
+                              setCopiedShopifyUrl
+                            )
+                          }
+                          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F7F8FA] whitespace-nowrap"
+                        >
+                          {copiedShopifyUrl ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5 text-[#475569]" aria-hidden="true" />
+                              <span>Copy Link</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
               {form.paymentMethod === 'bank-transfer' ? (
                 <div className="rounded-lg border border-[#E2E7EE] bg-[#F7F8FA] p-4 text-xs text-[#0F172A]">
@@ -870,6 +1040,26 @@ export function CartCheckoutDrawer({
 
             <button
               type="button"
+              data-testid="cart-shopify-checkout-btn"
+              onClick={() => {
+                setForm((prev) => ({ ...prev, paymentMethod: 'shopify' }));
+                onStepChange('checkout');
+                if (shopifyStatus.connected) {
+                  void handleCreateShopifyCheckout();
+                }
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#0F52BA]/40 bg-white/85 px-5 py-2.5 text-sm font-semibold text-[#0F52BA] transition-colors hover:bg-[#0F52BA] hover:text-white whitespace-nowrap"
+            >
+              <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {shopifyStatus.connected
+                  ? 'Checkout via Shopify Store'
+                  : 'Connect & Checkout via Shopify'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 const msg = buildWhatsAppCartMessage({
                   items,
@@ -891,9 +1081,31 @@ export function CartCheckoutDrawer({
             <button
               type="submit"
               form="checkout-form"
-              className="glass-primary-btn inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-all whitespace-nowrap"
+              disabled={
+                form.paymentMethod === 'shopify' &&
+                (shopifyLoading || !shopifyStatus.connected)
+              }
+              className="glass-primary-btn inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
             >
-              Place Order · {formatLKR(totals.grandTotal)}
+              {form.paymentMethod === 'shopify' ? (
+                shopifyLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Creating Shopify Checkout...</span>
+                  </>
+                ) : shopifyStatus.connected ? (
+                  <>
+                    <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      Generate Shopify Checkout · {formatLKR(totals.grandTotal)}
+                    </span>
+                  </>
+                ) : (
+                  <span>Add Shopify Secrets to Activate Checkout</span>
+                )
+              ) : (
+                <span>Place Order · {formatLKR(totals.grandTotal)}</span>
+              )}
             </button>
           </div>
         ) : null}

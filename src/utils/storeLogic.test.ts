@@ -64,13 +64,36 @@ test('calculateCartTotals computes delivery fees and free Colombo threshold accu
 });
 
 test('filterAndSortProducts filters by category, search query, and sorts by price', () => {
+  assert.ok(PRODUCTS.length >= 57, `Expected full price-list catalog, got ${PRODUCTS.length}`);
+
   const dualBullet = filterAndSortProducts(PRODUCTS, {
     category: 'dual-bullet',
     query: '',
     sort: 'featured',
   });
-  assert.equal(dualBullet.length, 3);
+  assert.ok(dualBullet.length >= 10);
   assert.equal(dualBullet[0].id, 'ezviz-h9c-dual-lens');
+
+  const smartLocks = filterAndSortProducts(PRODUCTS, {
+    category: 'smart-locks',
+    query: '',
+    sort: 'featured',
+  });
+  assert.ok(smartLocks.length >= 9);
+
+  const poe4g = filterAndSortProducts(PRODUCTS, {
+    category: 'poe-4g',
+    query: '',
+    sort: 'featured',
+  });
+  assert.ok(poe4g.length >= 8);
+
+  const nvrStorage = filterAndSortProducts(PRODUCTS, {
+    category: 'nvr-storage',
+    query: '',
+    sort: 'featured',
+  });
+  assert.ok(nvrStorage.length >= 7);
 
   const searchDoorbell = filterAndSortProducts(PRODUCTS, {
     category: 'all',
@@ -80,14 +103,25 @@ test('filterAndSortProducts filters by category, search query, and sorts by pric
   assert.equal(searchDoorbell.length, 1);
   assert.equal(searchDoorbell[0].id, 'ezviz-db2-2k-doorbell');
 
+  const searchDl50 = filterAndSortProducts(PRODUCTS, {
+    category: 'all',
+    query: 'DL50',
+    sort: 'featured',
+  });
+  assert.equal(searchDl50.length, 1);
+  assert.equal(searchDl50[0].id, 'ezviz-dl50fvs-smart-lock');
+
   const sortedAsc = filterAndSortProducts(PRODUCTS, {
     category: 'all',
     query: '',
     sort: 'price-asc',
   });
-  for (let i = 1; i < sortedAsc.length; i++) {
-    assert.ok(sortedAsc[i].basePrice >= sortedAsc[i - 1].basePrice);
+  const priced = sortedAsc.filter((p) => p.basePrice > 0);
+  for (let i = 1; i < priced.length; i++) {
+    assert.ok(priced[i].basePrice >= priced[i - 1].basePrice);
   }
+  // Coming Soon (basePrice === 0) items must be placed at the bottom of price-asc
+  assert.equal(sortedAsc[sortedAsc.length - 1].id, 'ezviz-h6-5mp');
 });
 
 test('Sri Lankan phone and checkout form validation catch missing/invalid inputs', () => {

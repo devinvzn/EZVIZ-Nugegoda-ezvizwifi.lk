@@ -21,6 +21,7 @@ import {
 import { ProductCard } from './ProductCard';
 
 interface ProductsPageProps {
+  products?: Product[];
   selectedCategory: 'all' | ProductCategory;
   onSelectCategory: (category: 'all' | ProductCategory) => void;
   onBackHome: () => void;
@@ -30,6 +31,7 @@ interface ProductsPageProps {
 }
 
 export function ProductsPage({
+  products = PRODUCTS,
   selectedCategory,
   onSelectCategory,
   onBackHome,
@@ -42,21 +44,21 @@ export function ProductsPage({
   const [bestSellersOnly, setBestSellersOnly] = useState(false);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: PRODUCTS.length };
-    for (const p of PRODUCTS) {
+    const counts: Record<string, number> = { all: products.length };
+    for (const p of products) {
       counts[p.category] = (counts[p.category] ?? 0) + 1;
     }
     return counts;
-  }, []);
+  }, [products]);
 
   const visibleProducts = useMemo(() => {
-    const filtered = filterAndSortProducts(PRODUCTS, {
+    const filtered = filterAndSortProducts(products, {
       category: selectedCategory,
       query: searchQuery,
       sort: sortBy,
     });
     return bestSellersOnly ? filtered.filter((p) => p.isBestSeller) : filtered;
-  }, [selectedCategory, searchQuery, sortBy, bestSellersOnly]);
+  }, [products, selectedCategory, searchQuery, sortBy, bestSellersOnly]);
 
   const activeCategoryLabel =
     CATEGORY_OPTIONS.find((c) => c.id === selectedCategory)?.label ??
@@ -148,14 +150,14 @@ export function ProductsPage({
                   aria-hidden="true"
                 />
                 <label htmlFor="products-search" className="sr-only">
-                  Search EZVIZ cameras and accessories
+                  Search EZVIZ cameras, smart locks, doorphones, and NVRs
                 </label>
                 <input
                   id="products-search"
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search H8c, 4K, H9c, Solar, C6N, MicroSD..."
+                  placeholder="Search H8c, 4G, PoE, H90, DL50 Lock, HP7, X6 NVR..."
                   className="glass-subtle min-h-[42px] w-full rounded-xl pl-10 pr-3.5 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0F52BA] focus:bg-white/90 focus:outline-none"
                 />
               </div>
@@ -177,7 +179,7 @@ export function ProductsPage({
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
               <p className="font-mono text-xs font-medium text-[#475569] tabular-nums whitespace-nowrap">
-                Showing {visibleProducts.length} of {PRODUCTS.length} models
+                Showing {visibleProducts.length} of {products.length} models
               </p>
 
               <label htmlFor="products-sort" className="sr-only">
@@ -250,7 +252,7 @@ export function ProductsPage({
                 onClick={resetAllFilters}
                 className="glass-primary-btn mt-5 inline-flex min-h-[42px] items-center justify-center rounded-xl px-5 py-2 text-sm font-semibold text-white"
               >
-                Show All {PRODUCTS.length} Products
+                Show All {products.length} Products
               </button>
             ) : null}
           </div>
