@@ -27,7 +27,12 @@ export function parseStoreHash(rawHash: string): StoreRoute {
     };
   }
 
-  if (cleaned.startsWith('/products') || cleaned.startsWith('products')) {
+  if (
+    cleaned.startsWith('/products') ||
+    cleaned.startsWith('products') ||
+    cleaned.startsWith('/shop') ||
+    cleaned.startsWith('shop')
+  ) {
     const [, queryString = ''] = cleaned.split('?');
     const params = new URLSearchParams(queryString);
     const catParam = params.get('category') ?? 'all';

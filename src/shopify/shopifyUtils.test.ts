@@ -155,8 +155,11 @@ test('mapShopifyProductToStoreProduct and mergeCatalogWithShopify enrich matchin
     merged.products[0].variants[0].shopifyVariantId,
     'gid://shopify/ProductVariant/888001'
   );
-  // Preserves official local image on matched product
-  assert.equal(merged.products[0].image, sampleTarget.image);
+  // Uses verified high-resolution Shopify CDN image when present
+  assert.equal(
+    merged.products[0].image,
+    'https://cdn.shopify.com/s/files/1/0001/camera.png'
+  );
 });
 
 test('validateCheckoutRequestBody validates quantities, SKUs, and GIDs strictly', () => {

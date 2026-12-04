@@ -19,6 +19,7 @@ export interface ShopifyRawProductNode {
   handle: string;
   title: string;
   description: string;
+  createdAt?: string | null;
   productType?: string | null;
   tags?: string[] | null;
   availableForSale: boolean;
@@ -354,6 +355,7 @@ export function mapShopifyProductToStoreProduct(
     shopifyProductId: node.id,
     shopifyHandle: node.handle,
     shopifySynced: true,
+    createdAt: node.createdAt ?? undefined,
   };
 }
 
@@ -403,14 +405,19 @@ export function mergeCatalogWithShopify(
 
     const primaryShopifyVariantId = match.variants[0]?.shopifyVariantId;
 
+    const hasLiveShopifyImage =
+      isSafeImageUrl(match.image) && match.image.startsWith('https://');
+
     return {
       ...local,
       basePrice: match.basePrice > 0 ? match.basePrice : local.basePrice,
       compareAtPrice: match.compareAtPrice ?? local.compareAtPrice,
+      image: hasLiveShopifyImage ? match.image : local.image,
       inStock: match.inStock,
       shopifyProductId: match.shopifyProductId,
       shopifyHandle: match.shopifyHandle,
       shopifySynced: true,
+      createdAt: match.createdAt ?? local.createdAt,
       variants: local.variants.map((v, idx) => ({
         ...v,
         shopifyVariantId:

@@ -43,6 +43,7 @@ export interface Product {
   shopifyProductId?: string;
   shopifyHandle?: string;
   shopifySynced?: boolean;
+  createdAt?: string;
 }
 
 export interface CategoryShowcase {

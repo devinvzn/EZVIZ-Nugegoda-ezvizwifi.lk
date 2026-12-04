@@ -103,7 +103,7 @@ const SHOP_INFO_QUERY = `#graphql
 `;
 
 const PRODUCTS_QUERY = `#graphql
-  query StorefrontProducts($first: Int!) {
+  query StorefrontProducts($first: Int!, $after: String) {
     shop {
       name
       primaryDomain {
@@ -114,12 +114,17 @@ const PRODUCTS_QUERY = `#graphql
         currencyCode
       }
     }
-    products(first: $first, sortKey: BEST_SELLING) {
+    products(first: $first, after: $after, sortKey: BEST_SELLING) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
         id
         handle
         title
         description
+        createdAt
         productType
         tags
         availableForSale
@@ -179,8 +184,59 @@ interface ShopQueryData {
 
 interface ProductsQueryData extends ShopQueryData {
   products?: {
+    pageInfo?: {
+      hasNextPage: boolean;
+      endCursor?: string | null;
+    };
     nodes: ShopifyRawProductNode[];
   };
+}
+
+const MAX_SHOPIFY_CATALOG_PAGES = 10;
+
+async function fetchAllShopifyProducts(config: ShopifyConfig): Promise<{
+  shop?: ShopQueryData['shop'];
+  nodes: ShopifyRawProductNode[];
+  error?: string;
+}> {
+  const allNodes: ShopifyRawProductNode[] = [];
+  let cursor: string | null = null;
+  let shopInfo: ShopQueryData['shop'];
+
+  for (let page = 0; page < MAX_SHOPIFY_CATALOG_PAGES; page += 1) {
+    const result: {
+      data?: ProductsQueryData;
+      errors?: Array<{ message: string }>;
+    } = await shopifyGraphql<ProductsQueryData>(config, PRODUCTS_QUERY, {
+      first: 100,
+      after: cursor,
+    });
+
+    if (result.errors && result.errors.length > 0) {
+      return {
+        shop: shopInfo,
+        nodes: allNodes,
+        error: 'Shopify Storefront API rejected the catalog query.',
+      };
+    }
+
+    if (!shopInfo && result.data?.shop) {
+      shopInfo = result.data.shop;
+    }
+
+    const batch = result.data?.products?.nodes ?? [];
+    allNodes.push(...batch);
+
+    const pageInfo:
+      | { hasNextPage: boolean; endCursor?: string | null }
+      | undefined = result.data?.products?.pageInfo;
+    if (!pageInfo?.hasNextPage || !pageInfo.endCursor || batch.length === 0) {
+      break;
+    }
+    cursor = pageInfo.endCursor;
+  }
+
+  return { shop: shopInfo, nodes: allNodes };
 }
 
 interface CartCreateData {
@@ -268,25 +324,20 @@ async function startServer() {
     }
 
     try {
-      const result = await shopifyGraphql<ProductsQueryData>(
-        config,
-        PRODUCTS_QUERY,
-        { first: 100 }
-      );
+      const catalogResult = await fetchAllShopifyProducts(config);
 
-      if (result.errors && result.errors.length > 0) {
+      if (catalogResult.error) {
         res.status(200).json({
           configured: true,
           connected: false,
           storeDomain: config.domain,
           products: [],
-          error: 'Shopify Storefront API rejected the catalog query.',
+          error: catalogResult.error,
         });
         return;
       }
 
-      const nodes = result.data?.products?.nodes ?? [];
-      const mappedProducts = nodes.map((node, idx) =>
+      const mappedProducts = catalogResult.nodes.map((node, idx) =>
         mapShopifyProductToStoreProduct(node, idx + 1)
       );
 
@@ -294,9 +345,9 @@ async function startServer() {
         configured: true,
         connected: true,
         storeDomain: config.domain,
-        shopName: result.data?.shop?.name,
-        currencyCode: result.data?.shop?.paymentSettings?.currencyCode ?? 'LKR',
-        shopUrl: result.data?.shop?.primaryDomain?.url,
+        shopName: catalogResult.shop?.name,
+        currencyCode: catalogResult.shop?.paymentSettings?.currencyCode ?? 'LKR',
+        shopUrl: catalogResult.shop?.primaryDomain?.url,
         products: mappedProducts,
       });
     } catch {

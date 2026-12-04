@@ -50,11 +50,22 @@ function loadStoredJson<T>(key: string, fallback: T): T {
   }
 }
 
+function resolveInitialRoute() {
+  if (typeof window === 'undefined') {
+    return { page: 'home' as StorePage, category: 'all' as const };
+  }
+  if (window.location.hash) {
+    return parseStoreHash(window.location.hash);
+  }
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  if (path === '/products' || path === '/shop') {
+    return parseStoreHash(`#${path}${window.location.search || ''}`);
+  }
+  return parseStoreHash('');
+}
+
 export default function App() {
-  const initialRoute =
-    typeof window !== 'undefined'
-      ? parseStoreHash(window.location.hash)
-      : { page: 'home' as StorePage, category: 'all' as const };
+  const initialRoute = resolveInitialRoute();
 
   const [currentPage, setCurrentPage] = useState<StorePage>(initialRoute.page);
   const [selectedCategory, setSelectedCategory] = useState<
@@ -87,6 +98,7 @@ export default function App() {
   const [cartNotice, setCartNotice] = useState<string | null>(null);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [catalogProducts, setCatalogProducts] = useState<Product[]>(PRODUCTS);
+  const [isCatalogLoading, setIsCatalogLoading] = useState(true);
   const [shopifyStatus, setShopifyStatus] = useState<ShopifyStoreStatus>({
     configured: false,
     connected: false,
@@ -94,33 +106,39 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchShopifyProducts().then((res) => {
-      if (cancelled) return;
-      if (res.connected && res.products.length > 0) {
-        const merged = mergeCatalogWithShopify(PRODUCTS, res.products);
-        setCatalogProducts(merged.products);
-        setShopifyStatus({
-          configured: res.configured,
-          connected: res.connected,
-          storeDomain: res.storeDomain,
-          shopName: res.shopName,
-          currencyCode: res.currencyCode,
-          shopUrl: res.shopUrl,
-          matchedCount: merged.matchedCount,
-          shopifyProductCount: res.products.length,
-        });
-      } else {
-        setShopifyStatus({
-          configured: res.configured,
-          connected: res.connected,
-          storeDomain: res.storeDomain,
-          shopName: res.shopName,
-          currencyCode: res.currencyCode,
-          shopUrl: res.shopUrl,
-          error: res.error,
-        });
-      }
-    });
+    fetchShopifyProducts()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.connected && res.products.length > 0) {
+          const merged = mergeCatalogWithShopify(PRODUCTS, res.products);
+          setCatalogProducts(merged.products);
+          setShopifyStatus({
+            configured: res.configured,
+            connected: res.connected,
+            storeDomain: res.storeDomain,
+            shopName: res.shopName,
+            currencyCode: res.currencyCode,
+            shopUrl: res.shopUrl,
+            matchedCount: merged.matchedCount,
+            shopifyProductCount: res.products.length,
+          });
+        } else {
+          setShopifyStatus({
+            configured: res.configured,
+            connected: res.connected,
+            storeDomain: res.storeDomain,
+            shopName: res.shopName,
+            currencyCode: res.currencyCode,
+            shopUrl: res.shopUrl,
+            error: res.error,
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsCatalogLoading(false);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -354,18 +372,18 @@ export default function App() {
     setWaPreview({ open: true, title, message });
   };
 
-  const isDarkLanding = currentPage === 'home';
+  const isDarkPage = currentPage === 'home' || currentPage === 'products';
 
   return (
     <MotionConfig reducedMotion="user">
       <div
         id="top"
         className={`relative min-h-screen ${
-          isDarkLanding ? 'bg-[#05080F] text-white' : 'text-[#0F172A]'
+          isDarkPage ? 'bg-[#05080F] text-white' : 'text-[#0F172A]'
         }`}
       >
-      {/* Subtle GPU-composited ambient light orbs behind glass surfaces on light catalog pages */}
-      {!isDarkLanding ? (
+      {/* Subtle GPU-composited ambient light orbs behind glass surfaces on light pages */}
+      {!isDarkPage ? (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
@@ -378,8 +396,8 @@ export default function App() {
       <Header
         currentPage={currentPage}
         cartCount={totals.itemCount}
-        overDarkHero={isDarkLanding}
-        scrolledOnDark={isDarkLanding && scrolledPastHero}
+        overDarkHero={isDarkPage}
+        scrolledOnDark={isDarkPage && scrolledPastHero}
         onNavigateHome={navigateHome}
         onNavigateProducts={() => navigateProducts('all')}
         onNavigateCameras={() => navigateProducts('outdoor-ptz')}
@@ -447,15 +465,15 @@ export default function App() {
         ) : currentPage === 'products' ? (
           <motion.div
             key="products-catalog"
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-            className="pt-16"
           >
             <ProductsPage
               products={catalogProducts}
               selectedCategory={selectedCategory}
+              isLoading={isCatalogLoading}
               onSelectCategory={handleProductsCategoryChange}
               onBackHome={() => navigateHome()}
               onInspectProduct={navigateProduct}

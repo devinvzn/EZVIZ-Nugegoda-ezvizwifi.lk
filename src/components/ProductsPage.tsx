@@ -1,34 +1,33 @@
-import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowLeft,
-  ChevronRight,
-  MessageCircle,
+  ChevronDown,
+  RotateCcw,
   Search,
-  SlidersHorizontal,
+  Sparkles,
+  X,
 } from 'lucide-react';
+import { Product, ProductCategory } from '../data/products';
 import {
-  CATEGORY_OPTIONS,
-  Product,
-  ProductCategory,
-  PRODUCTS,
-  STORE_INFO,
-} from '../data/products';
+  filterAndSortShopProducts,
+  mapProductCategoryToShopFilter,
+  mapShopFilterToProductCategory,
+  paginateShopProducts,
+  SHOP_FILTER_TABS,
+  SHOP_PAGE_SIZE,
+  ShopFilterCategory,
+  ShopSortOption,
+} from '../utils/shopLogic';
 import {
-  filterAndSortProducts,
-  formatLKR,
-  SortOption,
-} from '../utils/storeLogic';
-import { ProductCard } from './ProductCard';
-import {
-  EASE_CINEMATIC,
-  ScrollReveal,
-  SPRING_SNAPPY,
-} from './MotionPrimitives';
+  LuxuryShopProductCard,
+  LuxuryShopSkeletonCard,
+} from './shop/LuxuryShopProductCard';
+import { EASE_CINEMATIC, SPRING_SNAPPY } from './MotionPrimitives';
 
 interface ProductsPageProps {
-  products?: Product[];
+  products: Product[];
   selectedCategory: 'all' | ProductCategory;
+  isLoading?: boolean;
   onSelectCategory: (category: 'all' | ProductCategory) => void;
   onBackHome: () => void;
   onInspectProduct: (product: Product) => void;
@@ -36,315 +35,370 @@ interface ProductsPageProps {
   onWhatsAppOrder: (title: string, message: string) => void;
 }
 
+const SORT_OPTIONS: ReadonlyArray<{ value: ShopSortOption; label: string }> = [
+  { value: 'featured', label: 'Featured' },
+  { value: 'price-asc', label: 'Price: Low to High' },
+  { value: 'price-desc', label: 'Price: High to Low' },
+  { value: 'newest', label: 'Newest' },
+];
+
 export function ProductsPage({
-  products = PRODUCTS,
+  products,
   selectedCategory,
+  isLoading = false,
   onSelectCategory,
-  onBackHome,
   onInspectProduct,
   onQuickAdd,
-  onWhatsAppOrder,
 }: ProductsPageProps) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const [activeFilter, setActiveFilter] = useState<ShopFilterCategory>(() =>
+    mapProductCategoryToShopFilter(selectedCategory)
+  );
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortOption>('featured');
-  const [bestSellersOnly, setBestSellersOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<ShopSortOption>('featured');
+  const [visibleCount, setVisibleCount] = useState(SHOP_PAGE_SIZE);
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: products.length };
-    for (const p of products) {
-      counts[p.category] = (counts[p.category] ?? 0) + 1;
-    }
-    return counts;
-  }, [products]);
+  // Sync external category navigation (e.g., Navbar Cameras or Footer category links)
+  useEffect(() => {
+    setActiveFilter(mapProductCategoryToShopFilter(selectedCategory));
+  }, [selectedCategory]);
 
-  const visibleProducts = useMemo(() => {
-    const filtered = filterAndSortProducts(products, {
-      category: selectedCategory,
-      query: searchQuery,
-      sort: sortBy,
-    });
-    return bestSellersOnly ? filtered.filter((p) => p.isBestSeller) : filtered;
-  }, [products, selectedCategory, searchQuery, sortBy, bestSellersOnly]);
+  // Reset pagination batch whenever filter, search, or sort changes
+  useEffect(() => {
+    setVisibleCount(SHOP_PAGE_SIZE);
+  }, [activeFilter, searchQuery, sortBy]);
 
-  const activeCategoryLabel =
-    CATEGORY_OPTIONS.find((c) => c.id === selectedCategory)?.label ??
-    'All Products';
+  const filteredProducts = useMemo(
+    () =>
+      filterAndSortShopProducts(products, {
+        filter: activeFilter,
+        query: searchQuery,
+        sort: sortBy,
+      }),
+    [products, activeFilter, searchQuery, sortBy]
+  );
 
-  const hasActiveFilters =
-    selectedCategory !== 'all' ||
-    searchQuery.trim().length > 0 ||
-    bestSellersOnly;
+  const { visible, hasMore, remainingCount } = useMemo(
+    () => paginateShopProducts(filteredProducts, visibleCount),
+    [filteredProducts, visibleCount]
+  );
 
-  const resetAllFilters = () => {
-    onSelectCategory('all');
-    setSearchQuery('');
-    setBestSellersOnly(false);
-    setSortBy('featured');
+  const handleFilterSelect = (filterId: ShopFilterCategory) => {
+    setActiveFilter(filterId);
+    onSelectCategory(mapShopFilterToProductCategory(filterId));
   };
 
+  const handleResetFilters = () => {
+    setActiveFilter('all');
+    setSearchQuery('');
+    setSortBy('featured');
+    setVisibleCount(SHOP_PAGE_SIZE);
+    onSelectCategory('all');
+  };
+
+  const handleLoadMore = () => {
+    setVisibleCount((prev) => prev + SHOP_PAGE_SIZE);
+  };
+
+  const isFiltered =
+    activeFilter !== 'all' ||
+    searchQuery.trim().length > 0 ||
+    sortBy !== 'featured';
+
   return (
-    <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6 lg:space-y-10 lg:px-8 lg:py-10">
-      {/* Dedicated Products Page Header Banner */}
-      <section aria-labelledby="products-page-heading">
-        <ScrollReveal
-          direction="up"
-          distance={18}
-          duration={0.5}
-          className="glass-panel rounded-3xl p-6 sm:p-8 lg:p-10"
+    <section
+      aria-labelledby="shop-collection-heading"
+      className="relative min-h-screen w-full overflow-x-hidden bg-[#05080F] text-white"
+    >
+      {/* Subtle dotted-grid architectural backdrop */}
+      <div
+        aria-hidden="true"
+        className="luxury-dot-grid pointer-events-none absolute inset-0 opacity-65"
+      />
+
+      {/* Top atmospheric cyan/blue radial ambient glows */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[560px] overflow-hidden"
+      >
+        <div
+          className="absolute left-1/2 -top-44 h-[520px] w-[760px] -translate-x-1/2 rounded-full blur-3xl"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(34, 211, 238, 0.22) 0%, rgba(14, 165, 233, 0.09) 42%, transparent 74%)',
+          }}
+        />
+        <div
+          className="absolute -left-24 top-12 h-[340px] w-[340px] rounded-full blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 70%)',
+          }}
+        />
+        <div
+          className="absolute -right-24 top-20 h-[360px] w-[360px] rounded-full blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, transparent 72%)',
+          }}
+        />
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-[1240px] px-4 pb-24 pt-24 sm:px-6 sm:pt-28 lg:px-8 lg:pb-28 lg:pt-28">
+        {/* 1. COMPACT LUXURY PAGE HEADER */}
+        <motion.header
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, ease: EASE_CINEMATIC }}
+          className="mx-auto max-w-2xl text-center"
         >
-          {/* Breadcrumb */}
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs font-medium text-[#475569]"
+          <h1
+            id="shop-collection-heading"
+            className="font-serif-editorial text-5xl font-light leading-[1.02] tracking-[-0.025em] sm:text-6xl lg:text-[62px]"
           >
-            <button
-              type="button"
-              onClick={onBackHome}
-              className="inline-flex items-center gap-1 text-[#0F52BA] hover:underline underline-offset-4"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Home</span>
-            </button>
-            <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8]" aria-hidden="true" />
-            <span className="text-[#0F172A]">Products</span>
-            {selectedCategory !== 'all' ? (
-              <>
-                <ChevronRight
-                  className="h-3.5 w-3.5 text-[#94A3B8]"
-                  aria-hidden="true"
-                />
-                <span className="text-[#0F172A]">{activeCategoryLabel}</span>
-              </>
-            ) : null}
-          </nav>
+            <span className="text-white">Smart Security </span>
+            <span className="text-slate-400/75">Collection.</span>
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-[15px]">
+            Explore authentic EZVIZ Wi-Fi, 4G, and Dual-Lens cameras engineered
+            for 24/7 protection.
+          </p>
+        </motion.header>
 
-          <div className="mt-4 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div className="max-w-2xl">
-              <h1
-                id="products-page-heading"
-                className="font-display text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl"
+        {/* 2. FLOATING GLASSMORPHISM FILTER & SEARCH BAR */}
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.52, delay: 0.1, ease: EASE_CINEMATIC }}
+          className="mt-8 sm:mt-9"
+        >
+          <div className="rounded-[24px] border border-white/[0.1] bg-[#0A1120]/78 p-3.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl sm:p-4">
+            <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+              {/* Left: Category Filter Pills */}
+              <div
+                role="tablist"
+                aria-label="Filter cameras by category"
+                className="flex flex-wrap items-center gap-2"
               >
-                {selectedCategory === 'all'
-                  ? 'Original EZVIZ Products Catalog'
-                  : activeCategoryLabel}
-              </h1>
-              <p className="mt-2 text-sm leading-relaxed text-[#334155]">
-                Every model is genuine factory-sealed EZVIZ hardware stocked in
-                Nugegoda with 2-year local warranty. Open any item to bundle
-                endurance MicroSD storage or book Colombo installation.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  onWhatsAppOrder(
-                    'EZVIZ Camera Selection Help',
-                    `Hi ${STORE_INFO.brandName} (${STORE_INFO.domain}), please recommend the best EZVIZ cameras for my property.`
-                  )
-                }
-                className="glass-whatsapp-btn inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-all whitespace-nowrap"
-              >
-                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Need Model Advice? WhatsApp Us</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Search, Sort & Filter Toolbar */}
-          <div className="mt-7 flex flex-col gap-3 border-t border-[#0F172A]/8 pt-6 md:flex-row md:items-center md:justify-between">
-            <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1 sm:max-w-sm">
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
-                  aria-hidden="true"
-                />
-                <label htmlFor="products-search" className="sr-only">
-                  Search EZVIZ cameras, smart locks, doorphones, and NVRs
-                </label>
-                <input
-                  id="products-search"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search H8c, 4G, PoE, H90, DL50 Lock, HP7, X6 NVR..."
-                  className="glass-subtle min-h-[42px] w-full rounded-xl pl-10 pr-3.5 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#0F52BA] focus:bg-white/90 focus:outline-none"
-                />
+                {SHOP_FILTER_TABS.map((tab) => {
+                  const isActive = activeFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-testid={`shop-filter-${tab.id}`}
+                      onClick={() => handleFilterSelect(tab.id)}
+                      className={`inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-medium tracking-[0.01em] transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
+                        isActive
+                          ? 'border border-cyan-300/60 bg-cyan-400/14 text-white shadow-[0_0_24px_-6px_rgba(34,211,238,0.55),inset_0_1px_0_rgba(165,243,252,0.28)]'
+                          : 'border border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.07] hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setBestSellersOnly((prev) => !prev)}
-                aria-pressed={bestSellersOnly}
-                className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
-                  bestSellersOnly
-                    ? 'bg-[#0F52BA] text-white shadow-sm'
-                    : 'glass-subtle text-[#334155] hover:bg-white/85 hover:text-[#0F172A]'
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Best Sellers Only</span>
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-              <p className="font-mono text-xs font-medium text-[#475569] tabular-nums whitespace-nowrap">
-                Showing {visibleProducts.length} of {products.length} models
-              </p>
-
-              <label htmlFor="products-sort" className="sr-only">
-                Sort EZVIZ products
-              </label>
-              <select
-                id="products-sort"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="glass-subtle min-h-[42px] w-full rounded-xl pl-3.5 pr-8 text-xs font-semibold text-[#0F172A] focus:border-[#0F52BA] focus:bg-white/90 focus:outline-none sm:w-auto"
-              >
-                <option value="featured">Sort: Best-Selling</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Category Filter Tabs */}
-          <div
-            role="tablist"
-            aria-label="Filter EZVIZ catalog by category"
-            className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0"
-          >
-            {CATEGORY_OPTIONS.map((cat) => {
-              const active = selectedCategory === cat.id;
-              const count = categoryCounts[cat.id] ?? 0;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectCategory(cat.id)}
-                  className={`relative min-h-[40px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'text-white'
-                      : 'glass-subtle text-[#334155] hover:bg-white/85 hover:text-[#0F172A]'
-                  }`}
-                >
-                  {active ? (
-                    <motion.span
-                      layoutId="catalog-active-category"
-                      transition={SPRING_SNAPPY}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-[#0F172A] shadow-sm"
-                    />
+              {/* Right: Minimalist Dark Search Input + Sort Dropdown */}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <div className="relative flex-1 sm:w-64 lg:w-[250px]">
+                  <Search
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search H8c Pro, H9c, C8W..."
+                    aria-label="Search cameras by model name"
+                    data-testid="shop-search-input"
+                    className="h-10 w-full rounded-full border border-white/[0.1] bg-[#05080F]/75 pl-10 pr-9 text-xs text-white placeholder:text-slate-500 transition-colors duration-200 focus:border-cyan-300/60 focus:outline-none"
+                  />
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search query"
+                      className="absolute right-2.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-white/10 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   ) : null}
-                  <span className="relative z-10">{cat.label}</span>
-                  <span
-                    className={`relative z-10 ml-1.5 font-mono text-[11px] tabular-nums ${
-                      active ? 'text-slate-300' : 'text-[#64748B]'
-                    }`}
-                  >
-                    ({count})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </ScrollReveal>
-      </section>
+                </div>
 
-      {/* Full Product Catalog Grid */}
-      <section aria-label="Product results">
-        {visibleProducts.length === 0 ? (
-          <ScrollReveal className="glass-panel rounded-3xl px-6 py-16 text-center">
-            <p className="text-base font-semibold text-[#0F172A]">
-              No EZVIZ models match your current filter
+                <div className="relative sm:w-48">
+                  <label htmlFor="shop-sort-select" className="sr-only">
+                    Sort cameras
+                  </label>
+                  <select
+                    id="shop-sort-select"
+                    value={sortBy}
+                    onChange={(e) =>
+                      setSortBy(e.target.value as ShopSortOption)
+                    }
+                    data-testid="shop-sort-select"
+                    className="h-10 w-full appearance-none rounded-full border border-white/[0.1] bg-[#05080F]/75 pl-4 pr-9 text-xs font-medium text-slate-200 transition-colors duration-200 hover:border-white/20 focus:border-cyan-300/60 focus:outline-none"
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option
+                        key={opt.value}
+                        value={opt.value}
+                        className="bg-[#081020] text-white"
+                      >
+                        Sort: {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Subtle Product Count Indicator */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1">
+            <p
+              data-testid="shop-product-count"
+              className="text-xs text-slate-400 tabular-nums"
+            >
+              {isLoading ? (
+                'Loading collection...'
+              ) : filteredProducts.length === 0 ? (
+                'Showing 0 cameras'
+              ) : visible.length < filteredProducts.length ? (
+                <>
+                  Showing{' '}
+                  <span className="font-medium text-slate-200">
+                    {visible.length}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-medium text-slate-200">
+                    {filteredProducts.length}
+                  </span>{' '}
+                  cameras
+                </>
+              ) : (
+                <>
+                  Showing{' '}
+                  <span className="font-medium text-slate-200">
+                    {filteredProducts.length}
+                  </span>{' '}
+                  {filteredProducts.length === 1 ? 'camera' : 'cameras'}
+                </>
+              )}
             </p>
-            <p className="mt-1.5 text-sm text-[#475569]">
-              Try clearing your search term or viewing all official EZVIZ
-              categories.
-            </p>
-            {hasActiveFilters ? (
+
+            {isFiltered && !isLoading ? (
               <button
                 type="button"
-                onClick={resetAllFilters}
-                className="glass-primary-btn mt-5 inline-flex min-h-[42px] items-center justify-center rounded-xl px-5 py-2 text-sm font-semibold text-white"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-300/90 transition-colors hover:text-cyan-200"
               >
-                Show All {products.length} Products
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                Reset filters
               </button>
             ) : null}
-          </ScrollReveal>
-        ) : (
-          <div
-            key={`${selectedCategory}-${sortBy}-${bestSellersOnly}`}
-            data-testid="products-page-grid"
-            className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            {visibleProducts.map((product, index) => (
-              <motion.div
-                key={product.id}
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.08 }}
-                transition={{
-                  duration: 0.45,
-                  delay: Math.min((index % 6) * 0.045, 0.24),
-                  ease: EASE_CINEMATIC,
-                }}
-                className="h-full"
-              >
-                <ProductCard
-                  product={product}
-                  onInspect={onInspectProduct}
-                  onQuickAdd={onQuickAdd}
-                  onWhatsAppOrder={onWhatsAppOrder}
-                />
-              </motion.div>
-            ))}
           </div>
-        )}
-      </section>
+        </motion.div>
 
-      {/* Bottom Showroom & Custom Package Consultation Bar */}
-      <section aria-label="Custom multi-camera package advice">
-        <ScrollReveal className="glass-panel flex flex-col justify-between gap-5 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8">
-          <div>
-            <p className="text-xs font-semibold text-[#0F52BA]">
-              {STORE_INFO.brandName} · Free Colombo Delivery Over{' '}
-              {formatLKR(STORE_INFO.freeDeliveryThreshold)}
-            </p>
-            <h2 className="mt-1 text-lg font-bold text-[#0F172A]">
-              Planning a 3–8 camera home or commercial setup?
-            </h2>
-            <p className="mt-1 text-sm text-[#475569]">
-              Send us your gate or shop layout on WhatsApp for a tailored
-              multi-camera quotation and same-week Nugegoda installation.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={onBackHome}
-              className="glass-subtle inline-flex min-h-[42px] items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-white/90 whitespace-nowrap"
+        {/* 3. LUXURY PRODUCT GRID / LOADING SKELETONS / EMPTY STATE */}
+        <div className="mt-7">
+          {isLoading ? (
+            <div
+              data-testid="shop-loading-grid"
+              aria-busy="true"
+              aria-label="Loading EZVIZ cameras"
+              className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
             >
-              Back to Home
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                onWhatsAppOrder(
-                  'Custom Multi-Camera Quote Request',
-                  `Hi ${STORE_INFO.brandName} (${STORE_INFO.domain}), I need a custom quotation for a multi-camera EZVIZ setup with installation.`
-                )
-              }
-              className="glass-primary-btn inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-5 py-2 text-xs font-semibold text-white whitespace-nowrap"
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <LuxuryShopSkeletonCard key={`skeleton-${idx}`} />
+              ))}
+            </div>
+          ) : visible.length === 0 ? (
+            <motion.div
+              data-testid="shop-empty-state"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: EASE_CINEMATIC }}
+              className="mx-auto max-w-lg rounded-[28px] border border-white/[0.1] bg-[#0A1120]/75 px-8 py-14 text-center shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
             >
-              <span>Request Custom Quote</span>
-            </button>
-          </div>
-        </ScrollReveal>
-      </section>
-    </div>
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-400/10 text-cyan-300">
+                <Search className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h2 className="mt-5 font-serif-editorial text-3xl font-light text-white">
+                No Matching Cameras
+              </h2>
+              <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
+                We couldn&apos;t find any EZVIZ models matching your current
+                filter or search query. Clear your filters to view the full
+                collection.
+              </p>
+              <motion.button
+                type="button"
+                onClick={handleResetFilters}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_SNAPPY}
+                data-testid="shop-reset-filters-btn"
+                className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-cyan-300/55 bg-cyan-400/14 px-6 text-xs font-semibold text-white shadow-[0_0_28px_-6px_rgba(34,211,238,0.5)] transition-colors hover:bg-cyan-300 hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Reset Filters
+              </motion.button>
+            </motion.div>
+          ) : (
+            <>
+              <div
+                data-testid="shop-product-grid"
+                className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+              >
+                {visible.map((product, index) => (
+                  <LuxuryShopProductCard
+                    key={product.id}
+                    product={product}
+                    index={index}
+                    onInspect={onInspectProduct}
+                    onQuickAdd={onQuickAdd}
+                  />
+                ))}
+              </div>
+
+              {/* 4. GLOWING "LOAD MORE CAMERAS" PAGINATION */}
+              {hasMore ? (
+                <div className="mt-14 flex flex-col items-center gap-3 text-center">
+                  <motion.button
+                    type="button"
+                    onClick={handleLoadMore}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={SPRING_SNAPPY}
+                    data-testid="shop-load-more-btn"
+                    className="group relative inline-flex h-12 items-center justify-center gap-2.5 overflow-hidden rounded-full border border-cyan-300/55 bg-cyan-400/12 px-8 text-sm font-medium text-white shadow-[0_0_38px_-8px_rgba(34,211,238,0.58),inset_0_1px_0_rgba(165,243,252,0.3)] transition-all duration-300 hover:border-cyan-200 hover:bg-cyan-300 hover:text-[#05080F] hover:shadow-[0_0_46px_-4px_rgba(34,211,238,0.75)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  >
+                    <Sparkles
+                      className="h-4 w-4 text-cyan-300 transition-colors group-hover:text-[#05080F]"
+                      aria-hidden="true"
+                    />
+                    <span>Load More Cameras</span>
+                  </motion.button>
+                  <p className="text-xs text-slate-500 tabular-nums">
+                    {remainingCount} more{' '}
+                    {remainingCount === 1 ? 'model' : 'models'} available in
+                    this collection
+                  </p>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
