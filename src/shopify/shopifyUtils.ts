@@ -133,6 +133,84 @@ export type ShopifyCheckoutResponse =
   | ShopifyCheckoutSuccess
   | ShopifyCheckoutFailure;
 
+export interface ShopifyRawCartLineNode {
+  id: string;
+  quantity: number;
+  cost?: {
+    totalAmount?: ShopifyMoney | null;
+    amountPerQuantity?: ShopifyMoney | null;
+  } | null;
+  merchandise?: {
+    id?: string;
+    title?: string | null;
+    sku?: string | null;
+    availableForSale?: boolean;
+    quantityAvailable?: number | null;
+    price?: ShopifyMoney | null;
+    image?: {
+      url: string;
+      altText?: string | null;
+    } | null;
+    product?: {
+      id?: string;
+      handle?: string;
+      title?: string;
+      featuredImage?: {
+        url: string;
+        altText?: string | null;
+      } | null;
+    } | null;
+  } | null;
+}
+
+export interface ShopifyRawCart {
+  id: string;
+  checkoutUrl: string;
+  totalQuantity: number;
+  cost?: {
+    subtotalAmount?: ShopifyMoney | null;
+    totalAmount?: ShopifyMoney | null;
+  } | null;
+  lines?: {
+    nodes: ShopifyRawCartLineNode[];
+  } | null;
+}
+
+export interface ShopifyCartLineData {
+  id: string;
+  quantity: number;
+  merchandiseId: string;
+  productId: string;
+  productHandle: string;
+  title: string;
+  variantTitle: string;
+  sku: string;
+  image: string;
+  unitPrice: number;
+  linePrice: number;
+  currencyCode: string;
+  availableForSale: boolean;
+  quantityAvailable: number | null;
+}
+
+export interface ShopifyCartData {
+  id: string;
+  checkoutUrl: string;
+  totalQuantity: number;
+  subtotal: number;
+  currencyCode: string;
+  lines: ShopifyCartLineData[];
+}
+
+export interface ShopifyCartApiResponse {
+  ok: boolean;
+  configured: boolean;
+  connected: boolean;
+  cart?: ShopifyCartData | null;
+  code?: string;
+  message?: string;
+}
+
 export function isValidShopifyHandle(raw: unknown): raw is string {
   if (typeof raw !== 'string') return false;
   const cleaned = raw.trim().toLowerCase();
@@ -649,4 +727,104 @@ export function buildShopifyCartLines(
       attributes,
     };
   });
+}
+
+/**
+ * Strictly checks Shopify Storefront Cart GID format (supports Shopify's ?key=... suffix).
+ */
+export function isValidShopifyCartGid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^gid:\/\/shopify\/Cart\/[A-Za-z0-9._~:/?&=+-]{6,220}$/.test(value.trim())
+  );
+}
+
+/**
+ * Strictly checks Shopify Storefront CartLine GID format (supports Shopify's ?cart=... suffix).
+ */
+export function isValidShopifyCartLineGid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^gid:\/\/shopify\/CartLine\/[A-Za-z0-9._~:/?&=+-]{4,220}$/.test(
+      value.trim()
+    )
+  );
+}
+
+/**
+ * Safely normalizes a raw Shopify Storefront Cart response into typed frontend data,
+ * validating checkoutUrl, image URLs, prices, and inventory quantityAvailable.
+ */
+export function mapShopifyCartResponse(
+  raw: ShopifyRawCart | null | undefined,
+  configuredDomain: string | null
+): ShopifyCartData | null {
+  if (!raw || !isValidShopifyCartGid(raw.id)) return null;
+  if (!isSafeCheckoutUrl(raw.checkoutUrl, configuredDomain)) return null;
+
+  const currencyCode =
+    raw.cost?.subtotalAmount?.currencyCode ||
+    raw.cost?.totalAmount?.currencyCode ||
+    'LKR';
+
+  const lines: ShopifyCartLineData[] = [];
+  for (const node of raw.lines?.nodes ?? []) {
+    if (!node || !isValidShopifyCartLineGid(node.id)) continue;
+    const merch = node.merchandise;
+    const merchId = merch?.id ?? '';
+    const qty = Number.isFinite(node.quantity)
+      ? Math.max(1, Math.min(99, Math.round(node.quantity)))
+      : 1;
+    const unitPrice =
+      parseMoneyAmount(node.cost?.amountPerQuantity?.amount) ||
+      parseMoneyAmount(merch?.price?.amount);
+    const linePrice =
+      parseMoneyAmount(node.cost?.totalAmount?.amount) || unitPrice * qty;
+    const rawImg =
+      merch?.image?.url || merch?.product?.featuredImage?.url || '';
+    const image = isSafeImageUrl(rawImg) ? rawImg : DEFAULT_FALLBACK_IMAGE;
+
+    const quantityAvailable =
+      typeof merch?.quantityAvailable === 'number' &&
+      Number.isFinite(merch.quantityAvailable)
+        ? Math.max(0, Math.floor(merch.quantityAvailable))
+        : null;
+
+    lines.push({
+      id: node.id,
+      quantity: qty,
+      merchandiseId: merchId,
+      productId: merch?.product?.id || merchId,
+      productHandle: merch?.product?.handle || '',
+      title: merch?.product?.title?.trim() || 'EZVIZ Camera',
+      variantTitle: merch?.title?.trim() || '',
+      sku: merch?.sku?.trim() || '',
+      image,
+      unitPrice,
+      linePrice,
+      currencyCode:
+        node.cost?.totalAmount?.currencyCode ||
+        merch?.price?.currencyCode ||
+        currencyCode,
+      availableForSale: merch?.availableForSale !== false,
+      quantityAvailable,
+    });
+  }
+
+  const computedSubtotal = lines.reduce((sum, l) => sum + l.linePrice, 0);
+  const subtotal =
+    parseMoneyAmount(raw.cost?.subtotalAmount?.amount) || computedSubtotal;
+  const computedTotalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
+  const totalQuantity = Number.isFinite(raw.totalQuantity)
+    ? Math.max(0, Math.round(raw.totalQuantity))
+    : computedTotalQty;
+
+  return {
+    id: raw.id,
+    checkoutUrl: raw.checkoutUrl,
+    totalQuantity,
+    subtotal,
+    currencyCode,
+    lines,
+  };
 }

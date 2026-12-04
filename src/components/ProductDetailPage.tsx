@@ -7,17 +7,18 @@ import {
 } from 'motion/react';
 import {
   ArrowRight,
-  Award,
+  Banknote,
   Box,
   Check,
   ChevronRight,
+  CreditCard,
   Loader2,
   Minus,
   Package,
   Plus,
   ShieldCheck,
   ShoppingBag,
-  Truck,
+  Store,
 } from 'lucide-react';
 import { Product, ProductCategory } from '../data/products';
 import { getProductDetailProfile } from '../data/productDetailProfile';
@@ -30,6 +31,7 @@ import {
   fetchShopifyProductByHandle,
 } from '../utils/shopifyClient';
 import { formatShopRs, getShopCategoryTag } from '../utils/shopLogic';
+import { formatKokoInstallmentRs } from '../utils/paymentLogic';
 import {
   buildPdpMediaGallery,
   buildPdpSpecTable,
@@ -380,32 +382,60 @@ export function ProductDetailPage({
                 )}
               </div>
 
-              {/* Pricing Row: Bold LKR price + compare-at price + Save X% pill */}
+              {/* Pricing Row: Bold LKR price + compare-at price + Save X% pill + Dynamic KOKO Pill */}
               <div
                 data-testid="pdp-pricing-row"
-                className="mt-4 flex flex-wrap items-baseline gap-3 border-y border-white/[0.08] py-4"
+                className="mt-4 border-y border-white/[0.08] py-4"
               >
                 {unitPrice > 0 ? (
                   <>
-                    <motion.span
-                      key={unitPrice}
-                      initial={prefersReducedMotion ? false : { opacity: 0.6, y: 4 }}
+                    <div className="flex flex-wrap items-baseline gap-3">
+                      <motion.span
+                        key={unitPrice}
+                        initial={
+                          prefersReducedMotion ? false : { opacity: 0.6, y: 4 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.22 }}
+                        className="text-3xl font-semibold tracking-[-0.02em] text-white tabular-nums sm:text-[32px]"
+                      >
+                        {formatShopRs(unitPrice)}
+                      </motion.span>
+                      {compareAtPrice && compareAtPrice > unitPrice ? (
+                        <span className="text-base text-slate-500 line-through tabular-nums">
+                          {formatShopRs(compareAtPrice)}
+                        </span>
+                      ) : null}
+                      {savingsPct ? (
+                        <span className="inline-flex items-center rounded-full border border-cyan-300/45 bg-cyan-400/15 px-2.5 py-0.5 text-xs font-semibold text-cyan-200">
+                          Save {savingsPct}%
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {/* Dynamic KOKO 3x 0% Installment Pill */}
+                    <motion.div
+                      key={`koko-${unitPrice}`}
+                      data-testid="pdp-koko-pill"
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0.7, y: 3 }
+                      }
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.22 }}
-                      className="text-3xl font-semibold tracking-[-0.02em] text-white tabular-nums sm:text-[32px]"
+                      className="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.11] bg-[#05080F]/80 px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                     >
-                      {formatShopRs(unitPrice)}
-                    </motion.span>
-                    {compareAtPrice && compareAtPrice > unitPrice ? (
-                      <span className="text-base text-slate-500 line-through tabular-nums">
-                        {formatShopRs(compareAtPrice)}
+                      <span>or 3 ×</span>
+                      <span
+                        data-testid="pdp-koko-amount"
+                        className="font-mono font-semibold text-white tabular-nums"
+                      >
+                        {formatKokoInstallmentRs(unitPrice)}
                       </span>
-                    ) : null}
-                    {savingsPct ? (
-                      <span className="inline-flex items-center rounded-full border border-cyan-300/45 bg-cyan-400/15 px-2.5 py-0.5 text-xs font-semibold text-cyan-200">
-                        Save {savingsPct}%
+                      <span>interest-free with</span>
+                      <span className="inline-flex items-center rounded-md border border-cyan-300/40 bg-cyan-400/14 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-cyan-200">
+                        KOKO
                       </span>
-                    ) : null}
+                    </motion.div>
                   </>
                 ) : (
                   <span className="text-xl font-medium text-slate-300">
@@ -642,33 +672,44 @@ export function ProductDetailPage({
                 )}
               </div>
 
-              {/* Trust Highlights Strip: 3 Compact Dark-Glass Badges */}
-              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/[0.08] pt-4">
-                <div className="flex flex-col items-center rounded-2xl border border-white/[0.08] bg-[#05080F]/65 px-2 py-2.5 text-center">
-                  <ShieldCheck
-                    className="h-4 w-4 text-cyan-300"
-                    aria-hidden="true"
-                  />
-                  <span className="mt-1.5 text-[11px] font-medium leading-tight text-slate-200">
-                    1-Year Warranty
+              {/* Trust Highlights Strip: 4 Compact Dark-Glass Payment & Fulfillment Badges */}
+              <div
+                data-testid="pdp-trust-badges"
+                className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/[0.08] pt-4"
+              >
+                <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#05080F]/68 px-3 py-2.5 backdrop-blur-md">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
+                    <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[11.5px] font-medium leading-tight text-slate-200">
+                    Card &amp; KOKO (3x 0%)
                   </span>
                 </div>
-                <div className="flex flex-col items-center rounded-2xl border border-white/[0.08] bg-[#05080F]/65 px-2 py-2.5 text-center">
-                  <Truck
-                    className="h-4 w-4 text-cyan-300"
-                    aria-hidden="true"
-                  />
-                  <span className="mt-1.5 text-[11px] font-medium leading-tight text-slate-200">
-                    Islandwide Delivery
+
+                <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#05080F]/68 px-3 py-2.5 backdrop-blur-md">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
+                    <Banknote className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[11.5px] font-medium leading-tight text-slate-200">
+                    Cash on Delivery
                   </span>
                 </div>
-                <div className="flex flex-col items-center rounded-2xl border border-white/[0.08] bg-[#05080F]/65 px-2 py-2.5 text-center">
-                  <Award
-                    className="h-4 w-4 text-cyan-300"
-                    aria-hidden="true"
-                  />
-                  <span className="mt-1.5 text-[11px] font-medium leading-tight text-slate-200">
-                    100% Genuine EZVIZ
+
+                <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#05080F]/68 px-3 py-2.5 backdrop-blur-md">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
+                    <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[11.5px] font-medium leading-tight text-slate-200">
+                    Store Pickup Available
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#05080F]/68 px-3 py-2.5 backdrop-blur-md">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[11.5px] font-medium leading-tight text-slate-200">
+                    1-Year EZVIZ Warranty
                   </span>
                 </div>
               </div>

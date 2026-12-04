@@ -1,6 +1,6 @@
 import { CATEGORY_OPTIONS, Product, ProductCategory, STORE_INFO } from '../data/products';
 
-export type StorePage = 'home' | 'products' | 'product';
+export type StorePage = 'home' | 'products' | 'product' | 'about' | 'contact';
 
 export interface StoreRoute {
   page: StorePage;
@@ -15,6 +15,31 @@ export function parseStoreHash(rawHash: string): StoreRoute {
   const cleaned = rawHash.replace(/^#/, '').trim();
   if (!cleaned || cleaned === '/' || cleaned === 'top') {
     return { page: 'home', category: 'all' };
+  }
+
+  if (
+    cleaned === '/about' ||
+    cleaned === 'about' ||
+    cleaned.startsWith('/about?') ||
+    cleaned.startsWith('about?')
+  ) {
+    return { page: 'about', category: 'all' };
+  }
+
+  if (
+    cleaned === '/contact' ||
+    cleaned === 'contact' ||
+    cleaned.startsWith('/contact?') ||
+    cleaned.startsWith('contact?') ||
+    cleaned === '/support' ||
+    cleaned === 'support'
+  ) {
+    const [, queryString = ''] = cleaned.split('?');
+    const params = new URLSearchParams(queryString);
+    const section =
+      params.get('section') ||
+      (cleaned === '/support' || cleaned === 'support' ? 'contact-faq' : undefined);
+    return { page: 'contact', category: 'all', section };
   }
 
   // Dedicated product detail page: #/products/<handle> or #/product/<id>
@@ -63,6 +88,15 @@ export function buildStoreHash(route: {
   productId?: string;
   section?: string;
 }): string {
+  if (route.page === 'about') {
+    return '#/about';
+  }
+  if (route.page === 'contact') {
+    if (route.section) {
+      return `#/contact?section=${encodeURIComponent(route.section)}`;
+    }
+    return '#/contact';
+  }
   if (route.page === 'product' && route.productId) {
     return `#/products/${encodeURIComponent(route.productId)}`;
   }

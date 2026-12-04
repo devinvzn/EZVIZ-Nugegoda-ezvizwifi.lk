@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Check, MessageCircle, X } from 'lucide-react';
 import { ProductCategory, STORE_INFO } from '../../data/products';
 import { validateNewsletterEmail } from '../../utils/landingLogic';
+import { FOOTER_PAYMENT_BADGES } from '../../utils/paymentLogic';
 import { ScrollReveal } from '../MotionPrimitives';
 
 interface LuxuryHorizonFooterProps {
@@ -306,9 +307,9 @@ export function LuxuryHorizonFooter({
           </div>
         ) : null}
 
-        {/* THIN HORIZONTAL DIVIDER ROW: Copyright + Terms/Privacy Left, Minimal Social Icons Right */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/[0.1] py-6 text-xs text-slate-400 sm:flex-row">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:justify-start">
+        {/* THIN HORIZONTAL DIVIDER ROW: Copyright + Terms/Privacy Left, Payment Methods Center, Social Icons Right */}
+        <div className="mt-14 flex flex-col items-center justify-between gap-5 border-t border-white/[0.1] py-6 text-xs text-slate-400 lg:flex-row">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 lg:justify-start">
             <span className="text-slate-300">© 2026 EZVIZ WiFi.lk</span>
             <button
               type="button"
@@ -330,6 +331,26 @@ export function LuxuryHorizonFooter({
             >
               Privacy
             </button>
+          </div>
+
+          {/* Subtle Monochrome Glassmorphism Payment Methods Row */}
+          <div
+            data-testid="footer-payment-methods"
+            aria-label="Supported payment and fulfillment methods"
+            className="flex flex-wrap items-center justify-center gap-1.5"
+          >
+            {FOOTER_PAYMENT_BADGES.map((method) => (
+              <span
+                key={method}
+                className={`inline-flex items-center rounded-md border px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.06em] backdrop-blur-md transition-colors duration-200 ${
+                  method === 'KOKO'
+                    ? 'border-cyan-300/30 bg-cyan-400/[0.07] text-cyan-200/90 hover:border-cyan-300/50 hover:text-white'
+                    : 'border-white/[0.09] bg-white/[0.03] text-slate-300/85 hover:border-white/25 hover:text-white'
+                }`}
+              >
+                {method}
+              </span>
+            ))}
           </div>
 
           {/* Minimalist Social Media Icons */}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowUpRight, ShieldCheck, Star } from 'lucide-react';
+import { ArrowUpRight, ShieldCheck, ShoppingBag, Star } from 'lucide-react';
 import { Product, PRODUCTS } from '../data/products';
 
 /**
@@ -43,6 +43,7 @@ interface HeroSectionProps {
 
 export function HeroSection({
   onInspectProduct,
+  onQuickAdd,
 }: HeroSectionProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [hotspotFocused, setHotspotFocused] = useState(false);
@@ -425,9 +426,22 @@ export function HeroSection({
                 </div>
               </div>
 
-              <p className="mt-3 border-t border-white/[0.08] pt-2.5 text-xs leading-relaxed text-slate-300/90">
-                2K+ Smart Pan &amp; Tilt Wi-Fi Security
-              </p>
+              <div className="mt-3 flex items-center justify-between gap-2.5 border-t border-white/[0.08] pt-2.5">
+                <p className="text-[11.5px] leading-snug text-slate-300/90">
+                  2K+ Smart Pan &amp; Tilt Wi-Fi Security
+                </p>
+                <motion.button
+                  type="button"
+                  data-testid="hero-card-add-to-cart-btn"
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.04 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+                  onClick={() => onQuickAdd(heroProduct)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-300/40 bg-cyan-400/15 px-3 py-1.5 text-[11px] font-medium text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-colors hover:border-cyan-200/75 hover:bg-cyan-400/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <ShoppingBag className="h-3 w-3" aria-hidden="true" />
+                  <span>Add to Cart</span>
+                </motion.button>
+              </div>
             </motion.div>
           </div>
         </div>

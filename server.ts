@@ -6,8 +6,11 @@ import {
   buildShopifyCartLines,
   isSafeCheckoutUrl,
   isSafeImageUrl,
+  isValidShopifyCartGid,
+  isValidShopifyCartLineGid,
   isValidShopifyHandle,
   isValidShopifyVariantGid,
+  mapShopifyCartResponse,
   mapShopifyProductToStoreProduct,
   normalizeSafeVideoEmbedUrl,
   normalizeShopifyApiVersion,
@@ -15,6 +18,7 @@ import {
   normalizeSkuKey,
   ShopifyProductDetailMedia,
   ShopifyProductDetailVariant,
+  ShopifyRawCart,
   ShopifyRawProductNode,
   validateCheckoutRequestBody,
 } from './src/shopify/shopifyUtils';
@@ -817,6 +821,518 @@ async function startServer() {
         ok: false,
         code: 'SHOPIFY_API_ERROR',
         message: 'Could not reach Shopify Checkout right now. Please try again.',
+      });
+    }
+  });
+
+  // --- LIVE SHOPIFY STOREFRONT CART API PROXY ROUTES ---
+  const CART_FIELDS_FRAGMENT = /* GraphQL */ `
+    fragment LuxuryCartFields on Cart {
+      id
+      checkoutUrl
+      totalQuantity
+      cost {
+        subtotalAmount {
+          amount
+          currencyCode
+        }
+        totalAmount {
+          amount
+          currencyCode
+        }
+      }
+      lines(first: 50) {
+        nodes {
+          id
+          quantity
+          cost {
+            totalAmount {
+              amount
+              currencyCode
+            }
+            amountPerQuantity {
+              amount
+              currencyCode
+            }
+          }
+          merchandise {
+            ... on ProductVariant {
+              id
+              title
+              sku
+              availableForSale
+              quantityAvailable
+              price {
+                amount
+                currencyCode
+              }
+              image {
+                url
+                altText
+              }
+              product {
+                id
+                handle
+                title
+                featuredImage {
+                  url
+                  altText
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const CART_FETCH_QUERY = /* GraphQL */ `
+    ${CART_FIELDS_FRAGMENT}
+    query LuxuryCartFetch($cartId: ID!) {
+      cart(id: $cartId) {
+        ...LuxuryCartFields
+      }
+    }
+  `;
+
+  const CART_CREATE_FULL_MUTATION = /* GraphQL */ `
+    ${CART_FIELDS_FRAGMENT}
+    mutation LuxuryCartCreate($input: CartInput!) {
+      cartCreate(input: $input) {
+        cart {
+          ...LuxuryCartFields
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+
+  const CART_LINES_ADD_MUTATION = /* GraphQL */ `
+    ${CART_FIELDS_FRAGMENT}
+    mutation LuxuryCartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) {
+      cartLinesAdd(cartId: $cartId, lines: $lines) {
+        cart {
+          ...LuxuryCartFields
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+
+  const CART_LINES_UPDATE_MUTATION = /* GraphQL */ `
+    ${CART_FIELDS_FRAGMENT}
+    mutation LuxuryCartLinesUpdate($cartId: ID!, $lines: [CartLineUpdateInput!]!) {
+      cartLinesUpdate(cartId: $cartId, lines: $lines) {
+        cart {
+          ...LuxuryCartFields
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+
+  const CART_LINES_REMOVE_MUTATION = /* GraphQL */ `
+    ${CART_FIELDS_FRAGMENT}
+    mutation LuxuryCartLinesRemove($cartId: ID!, $lineIds: [ID!]!) {
+      cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
+        cart {
+          ...LuxuryCartFields
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+
+  const sanitizeAddLines = (
+    rawLines: unknown
+  ): Array<{ merchandiseId: string; quantity: number }> | null => {
+    if (!Array.isArray(rawLines) || rawLines.length === 0 || rawLines.length > 50) {
+      return null;
+    }
+    const clean: Array<{ merchandiseId: string; quantity: number }> = [];
+    for (const item of rawLines) {
+      if (!item || typeof item !== 'object') return null;
+      const rec = item as Record<string, unknown>;
+      const qty = Number(rec.quantity);
+      if (
+        !isValidShopifyVariantGid(rec.merchandiseId) ||
+        !Number.isInteger(qty) ||
+        qty < 1 ||
+        qty > 20
+      ) {
+        return null;
+      }
+      clean.push({ merchandiseId: rec.merchandiseId.trim(), quantity: qty });
+    }
+    return clean;
+  };
+
+  app.get('/api/shopify/cart', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.configured) {
+      res.status(200).json({ ok: false, configured: false, connected: false, cart: null });
+      return;
+    }
+    const rawCartId = typeof req.query.cartId === 'string' ? req.query.cartId.trim() : '';
+    if (!isValidShopifyCartGid(rawCartId)) {
+      res.status(400).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'INVALID_CART_ID',
+        message: 'Invalid Shopify cart identifier.',
+      });
+      return;
+    }
+    try {
+      const gqlRes = await shopifyGraphql<{ cart: ShopifyRawCart | null }>(
+        config,
+        CART_FETCH_QUERY,
+        { cartId: rawCartId }
+      );
+      if (gqlRes.errors && gqlRes.errors.length > 0) {
+        res.status(502).json({
+          ok: false,
+          configured: true,
+          connected: false,
+          code: 'SHOPIFY_API_ERROR',
+          message: 'Could not fetch cart from Shopify.',
+        });
+        return;
+      }
+      const mapped = mapShopifyCartResponse(gqlRes.data?.cart, config.domain);
+      res.status(200).json({
+        ok: true,
+        configured: true,
+        connected: true,
+        cart: mapped,
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'SHOPIFY_API_ERROR',
+        message: 'Could not reach Shopify Storefront API.',
+      });
+    }
+  });
+
+  app.post('/api/shopify/cart/create', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.configured) {
+      res.status(200).json({
+        ok: false,
+        configured: false,
+        connected: false,
+        code: 'SHOPIFY_NOT_CONFIGURED',
+      });
+      return;
+    }
+    const lines = sanitizeAddLines(req.body?.lines);
+    if (!lines) {
+      res.status(400).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'INVALID_PAYLOAD',
+        message: 'Valid Shopify variant lines are required to create a cart.',
+      });
+      return;
+    }
+    try {
+      const gqlRes = await shopifyGraphql<{
+        cartCreate: {
+          cart: ShopifyRawCart | null;
+          userErrors: Array<{ field?: string[]; message: string }>;
+        };
+      }>(config, CART_CREATE_FULL_MUTATION, {
+        input: {
+          lines,
+          attributes: [{ key: 'Storefront', value: 'ezvizwifi.lk' }],
+        },
+      });
+      const userErrors = gqlRes.data?.cartCreate?.userErrors ?? [];
+      if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
+        res.status(400).json({
+          ok: false,
+          configured: true,
+          connected: true,
+          code: 'SHOPIFY_USER_ERROR',
+          message: userErrors[0]?.message || 'Unable to create Shopify cart.',
+        });
+        return;
+      }
+      const mapped = mapShopifyCartResponse(
+        gqlRes.data?.cartCreate?.cart,
+        config.domain
+      );
+      if (!mapped) {
+        res.status(502).json({
+          ok: false,
+          configured: true,
+          connected: true,
+          code: 'UNSAFE_CHECKOUT_URL',
+          message: 'Shopify returned an invalid cart response.',
+        });
+        return;
+      }
+      res.status(200).json({
+        ok: true,
+        configured: true,
+        connected: true,
+        cart: mapped,
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'SHOPIFY_API_ERROR',
+        message: 'Could not reach Shopify Storefront API.',
+      });
+    }
+  });
+
+  app.post('/api/shopify/cart/lines/add', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.configured) {
+      res.status(200).json({
+        ok: false,
+        configured: false,
+        connected: false,
+        code: 'SHOPIFY_NOT_CONFIGURED',
+      });
+      return;
+    }
+    const cartId = typeof req.body?.cartId === 'string' ? req.body.cartId.trim() : '';
+    const lines = sanitizeAddLines(req.body?.lines);
+    if (!isValidShopifyCartGid(cartId) || !lines) {
+      res.status(400).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'INVALID_PAYLOAD',
+        message: 'Valid cartId and line items are required.',
+      });
+      return;
+    }
+    try {
+      const gqlRes = await shopifyGraphql<{
+        cartLinesAdd: {
+          cart: ShopifyRawCart | null;
+          userErrors: Array<{ field?: string[]; message: string }>;
+        };
+      }>(config, CART_LINES_ADD_MUTATION, { cartId, lines });
+      const userErrors = gqlRes.data?.cartLinesAdd?.userErrors ?? [];
+      if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
+        res.status(400).json({
+          ok: false,
+          configured: true,
+          connected: true,
+          code: 'SHOPIFY_USER_ERROR',
+          message: userErrors[0]?.message || 'Unable to add item to Shopify cart.',
+        });
+        return;
+      }
+      const mapped = mapShopifyCartResponse(
+        gqlRes.data?.cartLinesAdd?.cart,
+        config.domain
+      );
+      res.status(200).json({
+        ok: Boolean(mapped),
+        configured: true,
+        connected: true,
+        cart: mapped,
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'SHOPIFY_API_ERROR',
+        message: 'Could not reach Shopify Storefront API.',
+      });
+    }
+  });
+
+  app.post('/api/shopify/cart/lines/update', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.configured) {
+      res.status(200).json({
+        ok: false,
+        configured: false,
+        connected: false,
+        code: 'SHOPIFY_NOT_CONFIGURED',
+      });
+      return;
+    }
+    const cartId = typeof req.body?.cartId === 'string' ? req.body.cartId.trim() : '';
+    const rawLines = req.body?.lines;
+    if (
+      !isValidShopifyCartGid(cartId) ||
+      !Array.isArray(rawLines) ||
+      rawLines.length === 0 ||
+      rawLines.length > 50
+    ) {
+      res.status(400).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'INVALID_PAYLOAD',
+        message: 'Valid cartId and line updates are required.',
+      });
+      return;
+    }
+    const cleanUpdates: Array<{ id: string; quantity: number }> = [];
+    for (const entry of rawLines) {
+      if (!entry || typeof entry !== 'object') {
+        res.status(400).json({
+          ok: false,
+          configured: true,
+          connected: false,
+          code: 'INVALID_PAYLOAD',
+          message: 'Invalid cart line update entry.',
+        });
+        return;
+      }
+      const rec = entry as Record<string, unknown>;
+      const qty = Number(rec.quantity);
+      if (
+        !isValidShopifyCartLineGid(rec.id) ||
+        !Number.isInteger(qty) ||
+        qty < 1 ||
+        qty > 20
+      ) {
+        res.status(400).json({
+          ok: false,
+          configured: true,
+          connected: false,
+          code: 'INVALID_PAYLOAD',
+          message: 'Each update requires a valid CartLine ID and quantity between 1 and 20.',
+        });
+        return;
+      }
+      cleanUpdates.push({ id: rec.id.trim(), quantity: qty });
+    }
+    try {
+      const gqlRes = await shopifyGraphql<{
+        cartLinesUpdate: {
+          cart: ShopifyRawCart | null;
+          userErrors: Array<{ field?: string[]; message: string }>;
+        };
+      }>(config, CART_LINES_UPDATE_MUTATION, { cartId, lines: cleanUpdates });
+      const userErrors = gqlRes.data?.cartLinesUpdate?.userErrors ?? [];
+      if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
+        res.status(400).json({
+          ok: false,
+          configured: true,
+          connected: true,
+          code: 'SHOPIFY_USER_ERROR',
+          message: userErrors[0]?.message || 'Unable to update item quantity.',
+        });
+        return;
+      }
+      const mapped = mapShopifyCartResponse(
+        gqlRes.data?.cartLinesUpdate?.cart,
+        config.domain
+      );
+      res.status(200).json({
+        ok: Boolean(mapped),
+        configured: true,
+        connected: true,
+        cart: mapped,
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'SHOPIFY_API_ERROR',
+        message: 'Could not reach Shopify Storefront API.',
+      });
+    }
+  });
+
+  app.post('/api/shopify/cart/lines/remove', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.configured) {
+      res.status(200).json({
+        ok: false,
+        configured: false,
+        connected: false,
+        code: 'SHOPIFY_NOT_CONFIGURED',
+      });
+      return;
+    }
+    const cartId = typeof req.body?.cartId === 'string' ? req.body.cartId.trim() : '';
+    const rawIds = req.body?.lineIds;
+    if (
+      !isValidShopifyCartGid(cartId) ||
+      !Array.isArray(rawIds) ||
+      rawIds.length === 0 ||
+      rawIds.length > 50 ||
+      !rawIds.every((id) => isValidShopifyCartLineGid(id))
+    ) {
+      res.status(400).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'INVALID_PAYLOAD',
+        message: 'Valid cartId and lineIds are required.',
+      });
+      return;
+    }
+    try {
+      const gqlRes = await shopifyGraphql<{
+        cartLinesRemove: {
+          cart: ShopifyRawCart | null;
+          userErrors: Array<{ field?: string[]; message: string }>;
+        };
+      }>(config, CART_LINES_REMOVE_MUTATION, {
+        cartId,
+        lineIds: rawIds.map((id: string) => id.trim()),
+      });
+      const userErrors = gqlRes.data?.cartLinesRemove?.userErrors ?? [];
+      if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
+        res.status(400).json({
+          ok: false,
+          configured: true,
+          connected: true,
+          code: 'SHOPIFY_USER_ERROR',
+          message: userErrors[0]?.message || 'Unable to remove item from cart.',
+        });
+        return;
+      }
+      const mapped = mapShopifyCartResponse(
+        gqlRes.data?.cartLinesRemove?.cart,
+        config.domain
+      );
+      res.status(200).json({
+        ok: Boolean(mapped),
+        configured: true,
+        connected: true,
+        cart: mapped,
+      });
+    } catch {
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        connected: false,
+        code: 'SHOPIFY_API_ERROR',
+        message: 'Could not reach Shopify Storefront API.',
       });
     }
   });

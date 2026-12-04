@@ -13,6 +13,8 @@ interface HeaderProps {
   overDarkHero?: boolean;
   scrolledOnDark?: boolean;
   onNavigateHome: (section?: string) => void;
+  onNavigateAbout?: () => void;
+  onNavigateSupport?: () => void;
   onNavigateProducts: () => void;
   onNavigateCameras?: () => void;
   onOpenContact?: () => void;
@@ -25,6 +27,8 @@ export function Header({
   overDarkHero = false,
   scrolledOnDark = false,
   onNavigateHome,
+  onNavigateAbout,
+  onNavigateSupport,
   onNavigateProducts,
   onNavigateCameras,
   onOpenContact,
@@ -85,21 +89,42 @@ export function Header({
           </a>
 
           <a
-            href="#advantages"
+            href="#/about"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateHome('advantages');
+              if (onNavigateAbout) {
+                onNavigateAbout();
+              } else {
+                onNavigateHome('advantages');
+              }
             }}
-            className={`py-1.5 transition-colors whitespace-nowrap shrink-0 ${navTextClass}`}
+            aria-current={currentPage === 'about' ? 'page' : undefined}
+            className={`relative py-1.5 transition-colors whitespace-nowrap shrink-0 ${navTextClass} ${
+              currentPage === 'about' ? activeNavClass : ''
+            }`}
           >
-            About
+            <span>About</span>
+            {currentPage === 'about' ? (
+              <motion.span
+                layoutId="header-active-underline"
+                transition={SPRING_SNAPPY}
+                aria-hidden="true"
+                className={`absolute inset-x-0 -bottom-0.5 h-[1.5px] rounded-full ${
+                  overDarkHero ? 'bg-sky-300/90' : 'bg-[#0F52BA]'
+                }`}
+              />
+            ) : null}
           </a>
 
           <a
-            href="#features"
+            href="#/contact?section=contact-faq"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateHome('features');
+              if (onNavigateSupport) {
+                onNavigateSupport();
+              } else {
+                onNavigateHome('features');
+              }
             }}
             className={`py-1.5 transition-colors whitespace-nowrap shrink-0 ${navTextClass}`}
           >
@@ -213,7 +238,7 @@ export function Header({
             </a>
 
             <a
-              href="#contact"
+              href="#/contact"
               onClick={(e) => {
                 e.preventDefault();
                 if (onOpenContact) {
@@ -222,9 +247,22 @@ export function Header({
                   onNavigateHome('why-us');
                 }
               }}
-              className={`py-1.5 transition-colors whitespace-nowrap shrink-0 ${navTextClass}`}
+              aria-current={currentPage === 'contact' ? 'page' : undefined}
+              className={`relative py-1.5 transition-colors whitespace-nowrap shrink-0 ${navTextClass} ${
+                currentPage === 'contact' ? activeNavClass : ''
+              }`}
             >
-              Contact
+              <span>Contact</span>
+              {currentPage === 'contact' ? (
+                <motion.span
+                  layoutId="header-active-underline"
+                  transition={SPRING_SNAPPY}
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 -bottom-0.5 h-[1.5px] rounded-full ${
+                    overDarkHero ? 'bg-sky-300/90' : 'bg-[#0F52BA]'
+                  }`}
+                />
+              ) : null}
             </a>
           </nav>
 
@@ -248,24 +286,30 @@ export function Header({
           {/* Minimal Cart Icon Button */}
           <motion.button
             type="button"
+            data-testid="header-cart-btn"
             onClick={onOpenCart}
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.95 }}
             transition={SPRING_SNAPPY}
             aria-label={`Open shopping cart with ${cartCount} items`}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 whitespace-nowrap shrink-0 ${
               overDarkHero
-                ? 'border border-white/15 bg-white/[0.06] text-white hover:border-white/30 hover:bg-white/[0.12]'
+                ? cartCount > 0
+                  ? 'border border-cyan-300/45 bg-cyan-400/15 text-white shadow-[0_0_20px_rgba(34,211,238,0.25)] hover:border-cyan-200/70 hover:bg-cyan-400/22'
+                  : 'border border-white/15 bg-white/[0.06] text-white hover:border-white/30 hover:bg-white/[0.12]'
                 : 'glass-primary-btn text-white'
             }`}
           >
             <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <motion.span
               key={cartCount}
-              initial={{ scale: 1.3, opacity: 0.7 }}
+              data-testid="header-cart-count"
+              initial={{ scale: 1.35, opacity: 0.65 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={SPRING_SNAPPY}
-              className="font-mono tabular-nums"
+              className={`font-mono tabular-nums ${
+                overDarkHero && cartCount > 0 ? 'text-cyan-200' : ''
+              }`}
             >
               {cartCount}
             </motion.span>

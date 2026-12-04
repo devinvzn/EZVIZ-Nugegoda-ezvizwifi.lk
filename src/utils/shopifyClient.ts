@@ -1,5 +1,6 @@
 import { Product } from '../data/products';
 import {
+  ShopifyCartApiResponse,
   ShopifyCheckoutRequest,
   ShopifyCheckoutResponse,
   ShopifyProductByHandleResponse,
@@ -79,6 +80,122 @@ export async function createShopifyCheckout(
       ok: false,
       code: 'SHOPIFY_API_ERROR',
       message: 'Network error while connecting to Shopify Checkout.',
+    };
+  }
+}
+
+export async function fetchShopifyCart(
+  cartId: string
+): Promise<ShopifyCartApiResponse> {
+  try {
+    const res = await fetch(
+      `/api/shopify/cart?cartId=${encodeURIComponent(cartId)}`,
+      {
+        headers: { Accept: 'application/json' },
+      }
+    );
+    return (await res.json()) as ShopifyCartApiResponse;
+  } catch {
+    return {
+      ok: false,
+      configured: false,
+      connected: false,
+      message: 'Network error while loading Shopify cart.',
+    };
+  }
+}
+
+export async function createShopifyCart(
+  lines: Array<{ merchandiseId: string; quantity: number }>
+): Promise<ShopifyCartApiResponse> {
+  try {
+    const res = await fetch('/api/shopify/cart/create', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ lines }),
+    });
+    return (await res.json()) as ShopifyCartApiResponse;
+  } catch {
+    return {
+      ok: false,
+      configured: false,
+      connected: false,
+      message: 'Network error while creating Shopify cart.',
+    };
+  }
+}
+
+export async function addShopifyCartLines(
+  cartId: string,
+  lines: Array<{ merchandiseId: string; quantity: number }>
+): Promise<ShopifyCartApiResponse> {
+  try {
+    const res = await fetch('/api/shopify/cart/lines/add', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ cartId, lines }),
+    });
+    return (await res.json()) as ShopifyCartApiResponse;
+  } catch {
+    return {
+      ok: false,
+      configured: false,
+      connected: false,
+      message: 'Network error while adding item to Shopify cart.',
+    };
+  }
+}
+
+export async function updateShopifyCartLines(
+  cartId: string,
+  lines: Array<{ id: string; quantity: number }>
+): Promise<ShopifyCartApiResponse> {
+  try {
+    const res = await fetch('/api/shopify/cart/lines/update', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ cartId, lines }),
+    });
+    return (await res.json()) as ShopifyCartApiResponse;
+  } catch {
+    return {
+      ok: false,
+      configured: false,
+      connected: false,
+      message: 'Network error while updating Shopify cart quantity.',
+    };
+  }
+}
+
+export async function removeShopifyCartLines(
+  cartId: string,
+  lineIds: string[]
+): Promise<ShopifyCartApiResponse> {
+  try {
+    const res = await fetch('/api/shopify/cart/lines/remove', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ cartId, lineIds }),
+    });
+    return (await res.json()) as ShopifyCartApiResponse;
+  } catch {
+    return {
+      ok: false,
+      configured: false,
+      connected: false,
+      message: 'Network error while removing item from Shopify cart.',
     };
   }
 }

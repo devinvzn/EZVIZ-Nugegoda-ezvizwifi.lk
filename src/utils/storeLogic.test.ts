@@ -206,7 +206,32 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
     productId: 'ezviz-h9c-dual-lens',
   });
 
+  assert.deepEqual(parseStoreHash('#/about'), {
+    page: 'about',
+    category: 'all',
+  });
+  assert.deepEqual(parseStoreHash('about'), {
+    page: 'about',
+    category: 'all',
+  });
+  assert.deepEqual(parseStoreHash('#/contact'), {
+    page: 'contact',
+    category: 'all',
+    section: undefined,
+  });
+  assert.deepEqual(parseStoreHash('#/contact?section=contact-faq'), {
+    page: 'contact',
+    category: 'all',
+    section: 'contact-faq',
+  });
+
   assert.equal(buildStoreHash({ page: 'home' }), '#/');
+  assert.equal(buildStoreHash({ page: 'about' }), '#/about');
+  assert.equal(buildStoreHash({ page: 'contact' }), '#/contact');
+  assert.equal(
+    buildStoreHash({ page: 'contact', section: 'contact-faq' }),
+    '#/contact?section=contact-faq'
+  );
   assert.equal(
     buildStoreHash({ page: 'products', category: 'solar-battery' }),
     '#/products?category=solar-battery'
