@@ -200,6 +200,11 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
     category: 'all',
     productId: 'ezviz-h8c-pro-4k',
   });
+  assert.deepEqual(parseStoreHash('#/products/ezviz-h9c-dual-lens'), {
+    page: 'product',
+    category: 'all',
+    productId: 'ezviz-h9c-dual-lens',
+  });
 
   assert.equal(buildStoreHash({ page: 'home' }), '#/');
   assert.equal(
@@ -209,6 +214,6 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
   assert.equal(buildStoreHash({ page: 'products', category: 'all' }), '#/products');
   assert.equal(
     buildStoreHash({ page: 'product', productId: 'ezviz-h8c-pro-4k' }),
-    '#/product/ezviz-h8c-pro-4k'
+    '#/products/ezviz-h8c-pro-4k'
   );
 });

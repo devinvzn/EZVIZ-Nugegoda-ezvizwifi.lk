@@ -106,7 +106,9 @@ export function isProductAvailable(product: Product): boolean {
 export function getShopCategoryTag(product: Product): string {
   const text = `${product.name} ${product.shortSpec}`.toLowerCase();
   if (/dual[\s-]?lens|triple[\s-]?lens|h9c|h90|h7c|h80x/.test(text)) {
-    return product.category === 'indoor' ? 'DUAL-LENS INDOOR' : 'DUAL-LENS OUTDOOR';
+    return product.category === 'indoor' || /\bindoor\b/.test(text)
+      ? 'DUAL-LENS INDOOR'
+      : 'DUAL-LENS OUTDOOR';
   }
   switch (product.category) {
     case 'outdoor-ptz':

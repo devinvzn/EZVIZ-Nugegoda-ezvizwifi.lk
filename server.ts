@@ -5,11 +5,16 @@ import { fileURLToPath } from 'node:url';
 import {
   buildShopifyCartLines,
   isSafeCheckoutUrl,
+  isSafeImageUrl,
+  isValidShopifyHandle,
   isValidShopifyVariantGid,
   mapShopifyProductToStoreProduct,
+  normalizeSafeVideoEmbedUrl,
   normalizeShopifyApiVersion,
   normalizeShopifyDomain,
   normalizeSkuKey,
+  ShopifyProductDetailMedia,
+  ShopifyProductDetailVariant,
   ShopifyRawProductNode,
   validateCheckoutRequestBody,
 } from './src/shopify/shopifyUtils';
@@ -239,6 +244,140 @@ async function fetchAllShopifyProducts(config: ShopifyConfig): Promise<{
   return { shop: shopInfo, nodes: allNodes };
 }
 
+const PRODUCT_BY_HANDLE_QUERY = `#graphql
+  query StorefrontProductByHandle($handle: String!) {
+    product(handle: $handle) {
+      id
+      handle
+      title
+      vendor
+      productType
+      description
+      descriptionHtml
+      availableForSale
+      media(first: 12) {
+        nodes {
+          __typename
+          alt
+          ... on MediaImage {
+            id
+            image {
+              url
+              altText
+            }
+          }
+          ... on Video {
+            id
+            previewImage {
+              url
+            }
+            sources {
+              url
+              mimeType
+            }
+          }
+          ... on ExternalVideo {
+            id
+            embedUrl
+            previewImage {
+              url
+            }
+          }
+        }
+      }
+      variants(first: 25) {
+        nodes {
+          id
+          title
+          sku
+          availableForSale
+          price {
+            amount
+            currencyCode
+          }
+          compareAtPrice {
+            amount
+            currencyCode
+          }
+        }
+      }
+    }
+  }
+`;
+
+const PRODUCT_RECOMMENDATIONS_QUERY = `#graphql
+  query StorefrontProductRecommendations($productId: ID!) {
+    productRecommendations(productId: $productId) {
+      id
+      handle
+      title
+      description
+      createdAt
+      productType
+      tags
+      availableForSale
+      featuredImage {
+        url
+        altText
+      }
+      variants(first: 8) {
+        nodes {
+          id
+          title
+          sku
+          availableForSale
+          price {
+            amount
+            currencyCode
+          }
+          compareAtPrice {
+            amount
+            currencyCode
+          }
+        }
+      }
+    }
+  }
+`;
+
+interface RawMediaNode {
+  __typename?: string;
+  id?: string;
+  alt?: string | null;
+  image?: { url?: string; altText?: string | null } | null;
+  previewImage?: { url?: string } | null;
+  sources?: Array<{ url?: string; mimeType?: string }>;
+  embedUrl?: string | null;
+}
+
+interface ProductByHandleQueryData {
+  product?: {
+    id: string;
+    handle: string;
+    title: string;
+    vendor?: string | null;
+    productType?: string | null;
+    description: string;
+    descriptionHtml?: string | null;
+    availableForSale: boolean;
+    media?: { nodes: RawMediaNode[] };
+    variants?: {
+      nodes: Array<{
+        id: string;
+        title: string;
+        sku?: string | null;
+        availableForSale: boolean;
+        price: { amount: string; currencyCode: string };
+        compareAtPrice?: { amount: string; currencyCode: string } | null;
+      }>;
+    };
+  } | null;
+}
+
+interface ProductRecommendationsQueryData {
+  productRecommendations?: ShopifyRawProductNode[] | null;
+}
+
 interface CartCreateData {
   cartCreate?: {
     cart?: {
@@ -357,6 +496,169 @@ async function startServer() {
         storeDomain: config.domain,
         products: [],
         error: 'Unable to sync catalog from Shopify right now.',
+      });
+    }
+  });
+
+  app.get('/api/shopify/products/:handle', async (req: Request, res: Response) => {
+    const rawHandle = typeof req.params.handle === 'string' ? req.params.handle : '';
+    if (!isValidShopifyHandle(rawHandle)) {
+      res.status(400).json({
+        configured: false,
+        connected: false,
+        found: false,
+        error: 'Invalid product handle.',
+      });
+      return;
+    }
+
+    const handle = rawHandle.trim().toLowerCase();
+    const config = getShopifyConfig();
+    if (!config.configured) {
+      res.status(200).json({
+        configured: false,
+        connected: false,
+        found: false,
+      });
+      return;
+    }
+
+    try {
+      const detailRes = await shopifyGraphql<ProductByHandleQueryData>(
+        config,
+        PRODUCT_BY_HANDLE_QUERY,
+        { handle }
+      );
+
+      if (detailRes.errors && detailRes.errors.length > 0) {
+        res.status(200).json({
+          configured: true,
+          connected: false,
+          found: false,
+          error: 'Shopify Storefront API rejected the product query.',
+        });
+        return;
+      }
+
+      const node = detailRes.data?.product;
+      if (!node) {
+        res.status(200).json({
+          configured: true,
+          connected: true,
+          found: false,
+        });
+        return;
+      }
+
+      const media: ShopifyProductDetailMedia[] = [];
+      for (const item of node.media?.nodes ?? []) {
+        const alt = item.image?.altText || item.alt || node.title;
+        if (item.__typename === 'MediaImage' && isSafeImageUrl(item.image?.url)) {
+          media.push({
+            id: item.id || `img-${media.length}`,
+            kind: 'image',
+            url: item.image!.url!,
+            alt,
+          });
+        } else if (item.__typename === 'Video') {
+          const mp4Source = (item.sources ?? []).find(
+            (s) =>
+              typeof s.url === 'string' &&
+              s.url.startsWith('https://') &&
+              (!s.mimeType || /mp4|webm/i.test(s.mimeType))
+          );
+          if (mp4Source?.url) {
+            media.push({
+              id: item.id || `vid-${media.length}`,
+              kind: 'video',
+              url: mp4Source.url,
+              previewUrl: isSafeImageUrl(item.previewImage?.url)
+                ? item.previewImage!.url!
+                : undefined,
+              alt,
+            });
+          }
+        } else if (item.__typename === 'ExternalVideo') {
+          const safeEmbed = normalizeSafeVideoEmbedUrl(item.embedUrl);
+          if (safeEmbed) {
+            media.push({
+              id: item.id || `extvid-${media.length}`,
+              kind: 'external_video',
+              url: safeEmbed,
+              previewUrl: isSafeImageUrl(item.previewImage?.url)
+                ? item.previewImage!.url!
+                : undefined,
+              alt,
+            });
+          }
+        }
+      }
+
+      const variants: ShopifyProductDetailVariant[] = (
+        node.variants?.nodes ?? []
+      ).map((v, idx) => {
+        const priceNum = Number.parseFloat(v.price?.amount ?? '0');
+        const compareNum = v.compareAtPrice?.amount
+          ? Number.parseFloat(v.compareAtPrice.amount)
+          : 0;
+        const price =
+          Number.isFinite(priceNum) && priceNum >= 0 ? Math.round(priceNum) : 0;
+        const compareAtPrice =
+          Number.isFinite(compareNum) && compareNum > price
+            ? Math.round(compareNum)
+            : undefined;
+        return {
+          id: `shopify-v-${idx + 1}`,
+          title:
+            v.title && v.title !== 'Default Title' ? v.title : 'Standard Unit',
+          sku: v.sku?.trim() || `SHOP-${node.handle.toUpperCase().slice(0, 18)}`,
+          availableForSale: Boolean(v.availableForSale),
+          price,
+          compareAtPrice,
+          shopifyVariantId: isValidShopifyVariantGid(v.id) ? v.id : undefined,
+        };
+      });
+
+      let relatedProducts: ReturnType<typeof mapShopifyProductToStoreProduct>[] =
+        [];
+      try {
+        const recRes = await shopifyGraphql<ProductRecommendationsQueryData>(
+          config,
+          PRODUCT_RECOMMENDATIONS_QUERY,
+          { productId: node.id }
+        );
+        const recNodes = recRes.data?.productRecommendations ?? [];
+        relatedProducts = recNodes
+          .slice(0, 6)
+          .map((recNode, idx) => mapShopifyProductToStoreProduct(recNode, idx + 1));
+      } catch {
+        // Related recommendations are optional; proceed with primary product detail
+      }
+
+      res.status(200).json({
+        configured: true,
+        connected: true,
+        found: true,
+        product: {
+          id: node.id,
+          handle: node.handle,
+          title: node.title.trim(),
+          vendor: node.vendor?.trim() || 'EZVIZ SMART SECURITY',
+          productType: node.productType?.trim() || 'Smart Security Camera',
+          description: node.description?.trim() || '',
+          descriptionHtml: node.descriptionHtml || '',
+          availableForSale: Boolean(node.availableForSale),
+          media,
+          variants,
+          relatedProducts,
+        },
+      });
+    } catch {
+      res.status(200).json({
+        configured: true,
+        connected: false,
+        found: false,
+        error: 'Unable to fetch product details from Shopify right now.',
       });
     }
   });

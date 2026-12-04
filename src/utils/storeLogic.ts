@@ -17,21 +17,31 @@ export function parseStoreHash(rawHash: string): StoreRoute {
     return { page: 'home', category: 'all' };
   }
 
-  // Dedicated product detail page: #/product/<id>
-  const productMatch = cleaned.match(/^\/?product\/([^/?#]+)/i);
+  // Dedicated product detail page: #/products/<handle> or #/product/<id>
+  const productMatch = cleaned.match(/^\/?products?\/([^/?#]+)/i);
   if (productMatch && productMatch[1]) {
+    let decoded = productMatch[1];
+    try {
+      decoded = decodeURIComponent(productMatch[1]);
+    } catch {
+      decoded = productMatch[1];
+    }
     return {
       page: 'product',
       category: 'all',
-      productId: decodeURIComponent(productMatch[1]),
+      productId: decoded,
     };
   }
 
   if (
-    cleaned.startsWith('/products') ||
-    cleaned.startsWith('products') ||
-    cleaned.startsWith('/shop') ||
-    cleaned.startsWith('shop')
+    cleaned === '/products' ||
+    cleaned === 'products' ||
+    cleaned.startsWith('/products?') ||
+    cleaned.startsWith('products?') ||
+    cleaned === '/shop' ||
+    cleaned === 'shop' ||
+    cleaned.startsWith('/shop?') ||
+    cleaned.startsWith('shop?')
   ) {
     const [, queryString = ''] = cleaned.split('?');
     const params = new URLSearchParams(queryString);
@@ -54,7 +64,7 @@ export function buildStoreHash(route: {
   section?: string;
 }): string {
   if (route.page === 'product' && route.productId) {
-    return `#/product/${encodeURIComponent(route.productId)}`;
+    return `#/products/${encodeURIComponent(route.productId)}`;
   }
   if (route.page === 'products') {
     if (route.category && route.category !== 'all') {

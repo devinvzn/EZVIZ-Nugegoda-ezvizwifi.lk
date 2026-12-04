@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import {
+  AnimatePresence,
+  LayoutGroup,
+  motion,
+  useReducedMotion,
+} from 'motion/react';
 import {
   ChevronDown,
   RotateCcw,
@@ -116,91 +121,150 @@ export function ProductsPage({
         className="luxury-dot-grid pointer-events-none absolute inset-0 opacity-65"
       />
 
-      {/* Top atmospheric cyan/blue radial ambient glows */}
+      {/* Top atmospheric cyan/blue radial ambient glows with slow GPU breathing/drift */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[560px] overflow-hidden"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[580px] overflow-hidden"
       >
         <div
-          className="absolute left-1/2 -top-44 h-[520px] w-[760px] -translate-x-1/2 rounded-full blur-3xl"
+          className="shop-ambient-breathe absolute left-1/2 -top-44 h-[520px] w-[780px] rounded-full blur-3xl"
           style={{
             background:
-              'radial-gradient(ellipse at center, rgba(34, 211, 238, 0.22) 0%, rgba(14, 165, 233, 0.09) 42%, transparent 74%)',
+              'radial-gradient(ellipse at center, rgba(34, 211, 238, 0.24) 0%, rgba(14, 165, 233, 0.1) 42%, transparent 74%)',
           }}
         />
         <div
-          className="absolute -left-24 top-12 h-[340px] w-[340px] rounded-full blur-3xl"
+          className="shop-ambient-drift absolute -left-24 top-12 h-[340px] w-[340px] rounded-full blur-3xl"
           style={{
             background:
-              'radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 70%)',
+              'radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%)',
           }}
         />
         <div
-          className="absolute -right-24 top-20 h-[360px] w-[360px] rounded-full blur-3xl"
+          className="shop-ambient-drift absolute -right-24 top-20 h-[360px] w-[360px] rounded-full blur-3xl"
           style={{
             background:
-              'radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, transparent 72%)',
+              'radial-gradient(circle, rgba(99, 102, 241, 0.13) 0%, transparent 72%)',
+            animationDelay: '-7s',
           }}
         />
       </div>
 
       <div className="relative z-10 mx-auto max-w-[1240px] px-4 pb-24 pt-24 sm:px-6 sm:pt-28 lg:px-8 lg:pb-28 lg:pt-28">
-        {/* 1. COMPACT LUXURY PAGE HEADER */}
-        <motion.header
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: EASE_CINEMATIC }}
-          className="mx-auto max-w-2xl text-center"
-        >
+        {/* 1. COMPACT LUXURY PAGE HEADER WITH MASKED UPWARD TEXT-REVEAL */}
+        <header className="mx-auto max-w-2xl text-center">
           <h1
             id="shop-collection-heading"
-            className="font-serif-editorial text-5xl font-light leading-[1.02] tracking-[-0.025em] sm:text-6xl lg:text-[62px]"
+            className="font-serif-editorial text-5xl font-light leading-[1.06] tracking-[-0.025em] sm:text-6xl lg:text-[62px]"
           >
-            <span className="text-white">Smart Security </span>
-            <span className="text-slate-400/75">Collection.</span>
+            <span className="inline-block overflow-hidden align-bottom pb-[0.06em]">
+              <motion.span
+                initial={
+                  prefersReducedMotion ? false : { y: '108%', opacity: 0 }
+                }
+                animate={{ y: '0%', opacity: 1 }}
+                transition={{
+                  duration: 0.76,
+                  delay: 0.05,
+                  ease: EASE_CINEMATIC,
+                }}
+                className="inline-block text-white"
+              >
+                Smart Security
+              </motion.span>
+            </span>{' '}
+            <span className="inline-block overflow-hidden align-bottom pb-[0.06em]">
+              <motion.span
+                initial={
+                  prefersReducedMotion ? false : { y: '108%', opacity: 0 }
+                }
+                animate={{ y: '0%', opacity: 1 }}
+                transition={{
+                  duration: 0.78,
+                  delay: 0.16,
+                  ease: EASE_CINEMATIC,
+                }}
+                className="inline-block text-slate-400/75"
+              >
+                Collection.
+              </motion.span>
+            </span>
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-[15px]">
+          <motion.p
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.56,
+              delay: 0.28,
+              ease: EASE_CINEMATIC,
+            }}
+            className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-[15px]"
+          >
             Explore authentic EZVIZ Wi-Fi, 4G, and Dual-Lens cameras engineered
             for 24/7 protection.
-          </p>
-        </motion.header>
+          </motion.p>
+        </header>
 
-        {/* 2. FLOATING GLASSMORPHISM FILTER & SEARCH BAR */}
+        {/* 2. FLOATING GLASSMORPHISM FILTER & SEARCH BAR WITH SLIDING layoutId PILL */}
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.52, delay: 0.1, ease: EASE_CINEMATIC }}
+          transition={{ duration: 0.56, delay: 0.24, ease: EASE_CINEMATIC }}
           className="mt-8 sm:mt-9"
         >
           <div className="rounded-[24px] border border-white/[0.1] bg-[#0A1120]/78 p-3.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl sm:p-4">
             <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-              {/* Left: Category Filter Pills */}
-              <div
-                role="tablist"
-                aria-label="Filter cameras by category"
-                className="flex flex-wrap items-center gap-2"
-              >
-                {SHOP_FILTER_TABS.map((tab) => {
-                  const isActive = activeFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      data-testid={`shop-filter-${tab.id}`}
-                      onClick={() => handleFilterSelect(tab.id)}
-                      className={`inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-medium tracking-[0.01em] transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
-                        isActive
-                          ? 'border border-cyan-300/60 bg-cyan-400/14 text-white shadow-[0_0_24px_-6px_rgba(34,211,238,0.55),inset_0_1px_0_rgba(165,243,252,0.28)]'
-                          : 'border border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.07] hover:text-white'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Left: Animated Category Filter Pills with shared layoutId indicator */}
+              <LayoutGroup id="shop-filter-tabs">
+                <div
+                  role="tablist"
+                  aria-label="Filter cameras by category"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {SHOP_FILTER_TABS.map((tab) => {
+                    const isActive = activeFilter === tab.id;
+                    return (
+                      <motion.button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        data-testid={`shop-filter-${tab.id}`}
+                        onClick={() => handleFilterSelect(tab.id)}
+                        whileTap={
+                          prefersReducedMotion ? undefined : { scale: 0.96 }
+                        }
+                        transition={SPRING_SNAPPY}
+                        className={`relative inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-medium tracking-[0.01em] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
+                          isActive
+                            ? 'text-white'
+                            : 'border border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.07] hover:text-white'
+                        }`}
+                      >
+                        {isActive ? (
+                          <motion.span
+                            layoutId="shop-active-filter-pill"
+                            data-testid="shop-active-filter-indicator"
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0 }
+                                : {
+                                    type: 'spring',
+                                    stiffness: 400,
+                                    damping: 32,
+                                    mass: 0.8,
+                                  }
+                            }
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-full border border-cyan-300/65 bg-cyan-400/16 shadow-[0_0_26px_-4px_rgba(34,211,238,0.6),inset_0_1px_0_rgba(165,243,252,0.32)]"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{tab.label}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
 
               {/* Right: Minimalist Dark Search Input + Sort Dropdown */}
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -296,19 +360,21 @@ export function ProductsPage({
             </p>
 
             {isFiltered && !isLoading ? (
-              <button
+              <motion.button
                 type="button"
                 onClick={handleResetFilters}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+                transition={SPRING_SNAPPY}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-300/90 transition-colors hover:text-cyan-200"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 Reset filters
-              </button>
+              </motion.button>
             ) : null}
           </div>
         </motion.div>
 
-        {/* 3. LUXURY PRODUCT GRID / LOADING SKELETONS / EMPTY STATE */}
+        {/* 3. LUXURY PRODUCT GRID / SHIMMER SKELETONS / EMPTY STATE WITH LAYOUT TRANSITIONS */}
         <div className="mt-7">
           {isLoading ? (
             <div
@@ -318,14 +384,15 @@ export function ProductsPage({
               className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
             >
               {Array.from({ length: 6 }).map((_, idx) => (
-                <LuxuryShopSkeletonCard key={`skeleton-${idx}`} />
+                <LuxuryShopSkeletonCard key={`skeleton-${idx}`} index={idx} />
               ))}
             </div>
           ) : visible.length === 0 ? (
             <motion.div
+              key="empty-state"
               data-testid="shop-empty-state"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.4, ease: EASE_CINEMATIC }}
               className="mx-auto max-w-lg rounded-[28px] border border-white/[0.1] bg-[#0A1120]/75 px-8 py-14 text-center shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
             >
@@ -343,8 +410,8 @@ export function ProductsPage({
               <motion.button
                 type="button"
                 onClick={handleResetFilters}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.96 }}
+                whileHover={prefersReducedMotion ? undefined : { scale: 1.03 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
                 transition={SPRING_SNAPPY}
                 data-testid="shop-reset-filters-btn"
                 className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-cyan-300/55 bg-cyan-400/14 px-6 text-xs font-semibold text-white shadow-[0_0_28px_-6px_rgba(34,211,238,0.5)] transition-colors hover:bg-cyan-300 hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
@@ -355,35 +422,48 @@ export function ProductsPage({
             </motion.div>
           ) : (
             <>
-              <div
+              <motion.div
+                layout={prefersReducedMotion ? false : true}
+                transition={{
+                  layout: { type: 'spring', stiffness: 300, damping: 32 },
+                }}
                 data-testid="shop-product-grid"
                 className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
               >
-                {visible.map((product, index) => (
-                  <LuxuryShopProductCard
-                    key={product.id}
-                    product={product}
-                    index={index}
-                    onInspect={onInspectProduct}
-                    onQuickAdd={onQuickAdd}
-                  />
-                ))}
-              </div>
+                <AnimatePresence mode="popLayout">
+                  {visible.map((product, index) => (
+                    <LuxuryShopProductCard
+                      key={product.id}
+                      product={product}
+                      index={index}
+                      onInspect={onInspectProduct}
+                      onQuickAdd={onQuickAdd}
+                    />
+                  ))}
+                </AnimatePresence>
+              </motion.div>
 
-              {/* 4. GLOWING "LOAD MORE CAMERAS" PAGINATION */}
+              {/* 4. GLOWING "LOAD MORE CAMERAS" BUTTON WITH TACTILE SPRING PRESS */}
               {hasMore ? (
-                <div className="mt-14 flex flex-col items-center gap-3 text-center">
+                <motion.div
+                  layout={prefersReducedMotion ? false : 'position'}
+                  className="mt-14 flex flex-col items-center gap-3 text-center"
+                >
                   <motion.button
                     type="button"
                     onClick={handleLoadMore}
-                    whileHover={{ scale: 1.03 }}
-                    whileTap={{ scale: 0.97 }}
+                    whileHover={
+                      prefersReducedMotion ? undefined : { scale: 1.03, y: -1 }
+                    }
+                    whileTap={
+                      prefersReducedMotion ? undefined : { scale: 0.94 }
+                    }
                     transition={SPRING_SNAPPY}
                     data-testid="shop-load-more-btn"
-                    className="group relative inline-flex h-12 items-center justify-center gap-2.5 overflow-hidden rounded-full border border-cyan-300/55 bg-cyan-400/12 px-8 text-sm font-medium text-white shadow-[0_0_38px_-8px_rgba(34,211,238,0.58),inset_0_1px_0_rgba(165,243,252,0.3)] transition-all duration-300 hover:border-cyan-200 hover:bg-cyan-300 hover:text-[#05080F] hover:shadow-[0_0_46px_-4px_rgba(34,211,238,0.75)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                    className="group relative inline-flex h-12 items-center justify-center gap-2.5 overflow-hidden rounded-full border border-cyan-300/55 bg-cyan-400/12 px-8 text-sm font-medium text-white shadow-[0_0_38px_-8px_rgba(34,211,238,0.58),inset_0_1px_0_rgba(165,243,252,0.3)] transition-colors duration-300 hover:border-cyan-200 hover:bg-cyan-300 hover:text-[#05080F] hover:shadow-[0_0_46px_-4px_rgba(34,211,238,0.75)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                   >
                     <Sparkles
-                      className="h-4 w-4 text-cyan-300 transition-colors group-hover:text-[#05080F]"
+                      className="h-4 w-4 text-cyan-300 transition-transform duration-300 group-hover:rotate-12 group-hover:text-[#05080F]"
                       aria-hidden="true"
                     />
                     <span>Load More Cameras</span>
@@ -393,7 +473,7 @@ export function ProductsPage({
                     {remainingCount === 1 ? 'model' : 'models'} available in
                     this collection
                   </p>
-                </div>
+                </motion.div>
               ) : null}
             </>
           )}

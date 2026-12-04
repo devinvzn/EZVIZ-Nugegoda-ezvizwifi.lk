@@ -89,9 +89,96 @@ export interface ShopifyCheckoutFailure {
   unmatchedItems?: string[];
 }
 
+export interface ShopifyProductDetailMedia {
+  id: string;
+  kind: 'image' | 'video' | 'external_video';
+  url: string;
+  previewUrl?: string;
+  alt: string;
+}
+
+export interface ShopifyProductDetailVariant {
+  id: string;
+  title: string;
+  sku: string;
+  availableForSale: boolean;
+  price: number;
+  compareAtPrice?: number;
+  shopifyVariantId?: string;
+}
+
+export interface ShopifyProductDetailData {
+  id: string;
+  handle: string;
+  title: string;
+  vendor: string;
+  productType: string;
+  description: string;
+  descriptionHtml: string;
+  availableForSale: boolean;
+  media: ShopifyProductDetailMedia[];
+  variants: ShopifyProductDetailVariant[];
+  relatedProducts: Product[];
+}
+
+export interface ShopifyProductByHandleResponse {
+  configured: boolean;
+  connected: boolean;
+  found: boolean;
+  product?: ShopifyProductDetailData;
+  error?: string;
+}
+
 export type ShopifyCheckoutResponse =
   | ShopifyCheckoutSuccess
   | ShopifyCheckoutFailure;
+
+export function isValidShopifyHandle(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const cleaned = raw.trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9_-]{0,120}$/.test(cleaned);
+}
+
+export function normalizeSafeVideoEmbedUrl(raw: string | undefined | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    // YouTube
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.replace(/^\//, '').split('/')[0];
+      if (/^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
+        return `https://www.youtube-nocookie.com/embed/${id}`;
+      }
+      return null;
+    }
+    if (
+      host === 'youtube.com' ||
+      host === 'www.youtube.com' ||
+      host === 'www.youtube-nocookie.com'
+    ) {
+      const vParam = parsed.searchParams.get('v');
+      const embedMatch = parsed.pathname.match(/^\/embed\/([a-zA-Z0-9_-]{6,20})$/);
+      const videoId = vParam || embedMatch?.[1];
+      if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+        return `https://www.youtube-nocookie.com/embed/${videoId}`;
+      }
+      return null;
+    }
+    // Vimeo
+    if (host === 'vimeo.com' || host === 'www.vimeo.com' || host === 'player.vimeo.com') {
+      const match = parsed.pathname.match(/\/(?:video\/)?(\d{5,14})/);
+      if (match?.[1]) {
+        return `https://player.vimeo.com/video/${match[1]}`;
+      }
+      return null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_FALLBACK_IMAGE = '/src/assets/images/official/h8c-pro-4k.png';
 

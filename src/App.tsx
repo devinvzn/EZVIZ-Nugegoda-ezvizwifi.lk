@@ -34,6 +34,10 @@ import {
   ShopifyStoreStatus,
 } from './shopify/shopifyUtils';
 import { fetchShopifyProducts } from './utils/shopifyClient';
+import {
+  findProductByHandleOrId,
+  getProductHandle,
+} from './utils/pdpLogic';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from './components/MotionPrimitives';
 
 const CART_STORAGE_KEY = 'ezviz_nugegoda_cart_v1';
@@ -57,8 +61,13 @@ function resolveInitialRoute() {
   if (window.location.hash) {
     return parseStoreHash(window.location.hash);
   }
-  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-  if (path === '/products' || path === '/shop') {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const lowerPath = path.toLowerCase();
+  if (
+    lowerPath === '/products' ||
+    lowerPath === '/shop' ||
+    /^\/products?\/[^/]+$/i.test(path)
+  ) {
     return parseStoreHash(`#${path}${window.location.search || ''}`);
   }
   return parseStoreHash('');
@@ -228,9 +237,10 @@ export default function App() {
   );
 
   const navigateProduct = useCallback((product: Product) => {
-    setActiveProductId(product.id);
+    const handle = getProductHandle(product);
+    setActiveProductId(handle);
     setCurrentPage('product');
-    const nextHash = buildStoreHash({ page: 'product', productId: product.id });
+    const nextHash = buildStoreHash({ page: 'product', productId: handle });
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, '', nextHash);
     }
@@ -251,7 +261,7 @@ export default function App() {
   const activeProduct = useMemo(() => {
     if (!activeProductId) return catalogProducts[0];
     return (
-      catalogProducts.find((p) => p.id === activeProductId) ??
+      findProductByHandleOrId(catalogProducts, activeProductId) ??
       catalogProducts[0]
     );
   }, [activeProductId, catalogProducts]);
@@ -372,7 +382,10 @@ export default function App() {
     setWaPreview({ open: true, title, message });
   };
 
-  const isDarkPage = currentPage === 'home' || currentPage === 'products';
+  const isDarkPage =
+    currentPage === 'home' ||
+    currentPage === 'products' ||
+    currentPage === 'product';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -455,9 +468,12 @@ export default function App() {
             <ProductDetailPage
               product={activeProduct}
               allProducts={catalogProducts}
+              shopifyStatus={shopifyStatus}
+              onBackHome={() => navigateHome()}
               onBackToProducts={(category) => navigateProducts(category ?? 'all')}
               onSelectProduct={navigateProduct}
               onAddToCart={addProductToCart}
+              onQuickAdd={handleQuickAdd}
               onBuyNow={handleBuyNow}
               onWhatsAppOrder={openWhatsAppPreview}
             />

@@ -2,6 +2,7 @@ import { Product } from '../data/products';
 import {
   ShopifyCheckoutRequest,
   ShopifyCheckoutResponse,
+  ShopifyProductByHandleResponse,
   ShopifyStoreStatus,
 } from '../shopify/shopifyUtils';
 
@@ -34,6 +35,29 @@ export async function fetchShopifyProducts(): Promise<ShopifyCatalogResponse> {
     return (await res.json()) as ShopifyCatalogResponse;
   } catch {
     return { configured: false, connected: false, products: [] };
+  }
+}
+
+export async function fetchShopifyProductByHandle(
+  handle: string
+): Promise<ShopifyProductByHandleResponse> {
+  const cleaned = handle.trim().toLowerCase();
+  if (!cleaned) {
+    return { configured: false, connected: false, found: false };
+  }
+  try {
+    const res = await fetch(
+      `/api/shopify/products/${encodeURIComponent(cleaned)}`,
+      {
+        headers: { Accept: 'application/json' },
+      }
+    );
+    if (!res.ok) {
+      return { configured: false, connected: false, found: false };
+    }
+    return (await res.json()) as ShopifyProductByHandleResponse;
+  } catch {
+    return { configured: false, connected: false, found: false };
   }
 }
 

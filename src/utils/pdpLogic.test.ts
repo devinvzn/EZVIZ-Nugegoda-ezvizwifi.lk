@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PRODUCTS } from '../data/products';
+import { getProductDetailProfile } from '../data/productDetailProfile';
+import {
+  isValidShopifyHandle,
+  normalizeSafeVideoEmbedUrl,
+} from '../shopify/shopifyUtils';
+import {
+  buildPdpMediaGallery,
+  buildPdpSpecTable,
+  buildPdpVariants,
+  calculateSavingsPercent,
+  findProductByHandleOrId,
+  getRelatedCameras,
+  parseSafeHtmlBlocks,
+} from './pdpLogic';
+
+test('parseSafeHtmlBlocks parses Shopify HTML safely and strips scripts/iframes', () => {
+  const maliciousHtml = `
+    <h3>Dual-Lens Panoramic Guard</h3>
+    <p>Covers wide driveways with <strong>3K clarity</strong> &amp; night vision.</p>
+    <script>alert("xss")</script>
+    <iframe src="https://evil.example/payload"></iframe>
+    <ul>
+      <li onclick="steal()">360&deg; Motorized Coverage</li>
+      <li>IP67 Weatherproof Body</li>
+    </ul>
+  `;
+
+  const blocks = parseSafeHtmlBlocks(maliciousHtml);
+  assert.equal(blocks.length, 3);
+  assert.deepEqual(blocks[0], {
+    type: 'heading',
+    text: 'Dual-Lens Panoramic Guard',
+  });
+  assert.deepEqual(blocks[1], {
+    type: 'paragraph',
+    text: 'Covers wide driveways with 3K clarity & night vision.',
+  });
+  assert.deepEqual(blocks[2], {
+    type: 'list',
+    items: ['360° Motorized Coverage', 'IP67 Weatherproof Body'],
+  });
+});
+
+test('calculateSavingsPercent returns valid discount percentages or null', () => {
+  assert.equal(calculateSavingsPercent(24500, 30000), 18);
+  assert.equal(calculateSavingsPercent(24500, 24500), null);
+  assert.equal(calculateSavingsPercent(24500, undefined), null);
+  assert.equal(calculateSavingsPercent(0, 15000), null);
+});
+
+test('isValidShopifyHandle and normalizeSafeVideoEmbedUrl enforce strict validation', () => {
+  assert.equal(isValidShopifyHandle('ezviz-h9c-dual-3k'), true);
+  assert.equal(isValidShopifyHandle('../etc/passwd'), false);
+  assert.equal(isValidShopifyHandle('bad handle with spaces'), false);
+
+  assert.equal(
+    normalizeSafeVideoEmbedUrl('https://youtu.be/dQw4w9WgXcQ'),
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
+  );
+  assert.equal(
+    normalizeSafeVideoEmbedUrl('https://vimeo.com/123456789'),
+    'https://player.vimeo.com/video/123456789'
+  );
+  assert.equal(
+    normalizeSafeVideoEmbedUrl('javascript:alert(1)'),
+    null
+  );
+  assert.equal(
+    normalizeSafeVideoEmbedUrl('https://untrusted.example/embed/123'),
+    null
+  );
+});
+
+test('findProductByHandleOrId resolves catalog items by id, shopifyHandle, or SKU', () => {
+  const sample = PRODUCTS[0];
+  assert.equal(findProductByHandleOrId(PRODUCTS, sample.id)?.id, sample.id);
+  assert.equal(findProductByHandleOrId(PRODUCTS, sample.sku)?.id, sample.id);
+  assert.equal(findProductByHandleOrId(PRODUCTS, 'nonexistent-model'), undefined);
+});
+
+test('buildPdpSpecTable, buildPdpMediaGallery, buildPdpVariants, and getRelatedCameras produce complete PDP data', () => {
+  const sample = PRODUCTS[0];
+  const profile = getProductDetailProfile(sample);
+
+  const specs = buildPdpSpecTable(sample, profile);
+  const labels = specs.map((s) => s.label);
+  for (const required of [
+    'Resolution',
+    'Night Vision',
+    'Weatherproof Rating',
+    'Pan / Tilt Angle',
+    'Storage',
+    'Audio',
+    'Connectivity',
+  ]) {
+    assert.ok(labels.includes(required), `Missing spec row: ${required}`);
+  }
+
+  const gallery = buildPdpMediaGallery(sample, profile, null);
+  assert.ok(gallery.length >= 1);
+
+  const variants = buildPdpVariants(sample, null);
+  assert.ok(variants.length >= 1);
+  assert.ok(variants[0].price > 0);
+
+  const related = getRelatedCameras(sample, PRODUCTS, []);
+  assert.equal(related.length, 3);
+  assert.ok(related.every((r) => r.id !== sample.id));
+});
