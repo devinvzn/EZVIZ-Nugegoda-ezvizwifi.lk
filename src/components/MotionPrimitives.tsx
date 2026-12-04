@@ -1,6 +1,7 @@
-import { ReactNode, useRef } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   motion,
+  useInView,
   useMotionTemplate,
   useMotionValue,
   useReducedMotion,
@@ -81,12 +82,33 @@ export function ScrollReveal({
   children,
   className = '',
   direction = 'up',
-  distance = 26,
+  distance = 22,
   delay = 0,
-  duration = 0.62,
+  duration = 0.58,
   scale = 1,
 }: ScrollRevealProps) {
   const prefersReducedMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: 0.01 });
+  const [revealed, setRevealed] = useState(false);
+
+  useEffect(() => {
+    if (inView) {
+      setRevealed(true);
+      return;
+    }
+    const checkPosition = () => {
+      const el = ref.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight + 80 && rect.bottom > -80) {
+        setRevealed(true);
+      }
+    };
+    checkPosition();
+    window.addEventListener('scroll', checkPosition, { passive: true });
+    return () => window.removeEventListener('scroll', checkPosition);
+  }, [inView]);
 
   if (prefersReducedMotion) {
     return <div className={className}>{children}</div>;
@@ -102,9 +124,13 @@ export function ScrollReveal({
 
   return (
     <motion.div
+      ref={ref}
       initial={{ opacity: 0, x: offset.x, y: offset.y, scale }}
-      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-      viewport={VIEWPORT_REVEAL}
+      animate={
+        revealed
+          ? { opacity: 1, x: 0, y: 0, scale: 1 }
+          : { opacity: 0, x: offset.x, y: offset.y, scale }
+      }
       transition={{ duration, delay, ease: EASE_CINEMATIC }}
       className={className}
     >
