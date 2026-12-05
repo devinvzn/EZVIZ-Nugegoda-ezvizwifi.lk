@@ -132,9 +132,10 @@ export function Header({
           </a>
         </nav>
 
-        {/* CENTER BRAND LOGO: EZVIZ WiFi */}
+        {/* CENTER BRAND LOGO: EZVIZ WiFi Nugegoda */}
         <motion.a
           href="#/"
+          data-testid="navbar-brand-logo"
           onClick={(e) => {
             e.preventDefault();
             onNavigateHome();
@@ -142,54 +143,14 @@ export function Header({
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           transition={SPRING_SNAPPY}
-          aria-label="EZVIZ WiFi Home"
-          className="inline-flex items-center justify-center gap-2.5 rounded-xl py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400 whitespace-nowrap shrink-0 md:justify-self-center"
+          aria-label="EZVIZ WiFi Nugegoda Home"
+          className="inline-flex items-center justify-center rounded-xl py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400 shrink-0 md:justify-self-center"
         >
-          {/* Minimal geometric iris mark */}
-          <svg
-            viewBox="0 0 28 28"
-            className="h-6 w-6 shrink-0"
-            aria-hidden="true"
-          >
-            <circle
-              cx="14"
-              cy="14"
-              r="11.5"
-              fill="none"
-              stroke={overDarkHero ? 'rgba(255,255,255,0.88)' : '#0F52BA'}
-              strokeWidth="1.5"
-            />
-            <circle
-              cx="14"
-              cy="14"
-              r="5.2"
-              fill="none"
-              stroke={overDarkHero ? '#38BDF8' : '#0F52BA'}
-              strokeWidth="1.6"
-            />
-            <circle
-              cx="14"
-              cy="14"
-              r="2"
-              fill={overDarkHero ? '#E0F2FE' : '#0F52BA'}
-            />
-          </svg>
-          <span
-            className={`font-display text-base sm:text-[17px] font-semibold tracking-[0.06em] ${
-              overDarkHero ? 'text-white' : 'text-[#0F172A]'
-            }`}
-          >
-            EZVIZ{' '}
-            <span
-              className={
-                overDarkHero
-                  ? 'font-normal text-sky-300'
-                  : 'font-medium text-[#0F52BA]'
-              }
-            >
-              WiFi
-            </span>
-          </span>
+          <img
+            src="/logo.png"
+            alt="EZVIZ WiFi Nugegoda"
+            className="h-8 md:h-10 w-auto object-contain mix-blend-lighten select-none"
+          />
         </motion.a>
 
         {/* RIGHT LINKS: Shop, Cameras, Contact + Subtle Cart Trigger */}

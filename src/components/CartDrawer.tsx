@@ -331,6 +331,12 @@ export function CartDrawer({
             {/* 3. MINIMALIST DRAWER HEADER */}
             <header className="relative z-10 flex items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-5">
               <div className="flex items-center gap-3">
+                <img
+                  src="/favicon.png"
+                  alt="EZVIZ WiFi Nugegoda"
+                  data-testid="cart-drawer-brand-icon"
+                  className="h-6 w-6 shrink-0 rounded-md object-contain mix-blend-lighten select-none"
+                />
                 <h2 className="font-serif-editorial text-[34px] font-light leading-none tracking-[-0.02em]">
                   <span className="text-white">Your </span>
                   <span className="text-slate-400/90">Cart.</span>

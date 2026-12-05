@@ -69,15 +69,39 @@ export function LuxuryHorizonFooter({
       />
 
       <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        {/* TOP ROW: 3 Navigation Columns Left + Newsletter Subscribe Right */}
+        {/* TOP ROW: Brand Logo + 3 Navigation Columns Left, Newsletter Subscribe Right */}
         <ScrollReveal className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-8">
-          {/* 3 Clean Navigation Columns */}
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
-            {/* Column 1: Shop */}
-            <div>
-              <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
-                Shop
-              </h3>
+          {/* Brand Logo + 3 Clean Navigation Columns */}
+          <div className="lg:col-span-7">
+            <div className="mb-8 flex flex-col items-start">
+              <a
+                href="#/"
+                data-testid="footer-brand-logo"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigateHome();
+                }}
+                aria-label="EZVIZ WiFi Nugegoda Home"
+                className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
+              >
+                <img
+                  src="/logo.png"
+                  alt="EZVIZ WiFi Nugegoda"
+                  className="h-9 w-auto object-contain mix-blend-lighten select-none"
+                />
+              </a>
+              <p className="mt-2.5 max-w-sm text-xs leading-relaxed text-slate-400">
+                Genuine EZVIZ smart Wi-Fi, 4G, and dual-lens security cameras
+                with local warranty and islandwide Sri Lanka delivery.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+              {/* Column 1: Shop */}
+              <div>
+                <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
+                  Shop
+                </h3>
               <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
                 <li>
                   <a
@@ -219,6 +243,7 @@ export function LuxuryHorizonFooter({
                   </button>
                 </li>
               </ul>
+            </div>
             </div>
           </div>
 
