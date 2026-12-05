@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildShopifyCartLines,
+  DEFAULT_SHOPIFY_API_VERSION,
+  DEFAULT_SHOPIFY_STORE_DOMAIN,
+  isPrivateShopifyToken,
   isSafeCheckoutUrl,
+  isValidPublicStorefrontToken,
   isValidShopifyVariantGid,
   mapShopifyProductToStoreProduct,
   mergeCatalogWithShopify,
@@ -37,11 +41,29 @@ test('normalizeShopifyDomain rejects localhost, private IPs, paths, and SSRF inp
   assert.equal(normalizeShopifyDomain(''), null);
 });
 
-test('normalizeShopifyApiVersion enforces YYYY-MM format with safe fallback', () => {
-  assert.equal(normalizeShopifyApiVersion('2025-01'), '2025-01');
-  assert.equal(normalizeShopifyApiVersion('2026-04'), '2026-04');
-  assert.equal(normalizeShopifyApiVersion('2025-13'), '2025-01');
-  assert.equal(normalizeShopifyApiVersion('../admin'), '2025-01');
+test('normalizeShopifyApiVersion enforces YYYY-MM format with latest stable 2026-10 fallback', () => {
+  assert.equal(
+    DEFAULT_SHOPIFY_STORE_DOMAIN,
+    'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
+  );
+  assert.equal(DEFAULT_SHOPIFY_API_VERSION, '2026-10');
+  assert.equal(normalizeShopifyApiVersion(undefined), '2026-10');
+  assert.equal(normalizeShopifyApiVersion('2026-10'), '2026-10');
+  assert.equal(normalizeShopifyApiVersion('2025-13'), '2026-10');
+  assert.equal(normalizeShopifyApiVersion('../admin'), '2026-10');
+});
+
+test('isValidPublicStorefrontToken accepts public tokens and strictly rejects private/admin tokens', () => {
+  assert.equal(
+    isValidPublicStorefrontToken('9b2f8d4e1a7c5e3f6a8b0c2d4e6f8a1b'),
+    true
+  );
+  assert.equal(isPrivateShopifyToken('shpat_1234567890abcdef'), true);
+  assert.equal(isPrivateShopifyToken('shpss_1234567890abcdef'), true);
+  assert.equal(isValidPublicStorefrontToken('shpat_1234567890abcdef'), false);
+  assert.equal(isValidPublicStorefrontToken('shpss_1234567890abcdef'), false);
+  assert.equal(isValidPublicStorefrontToken(''), false);
+  assert.equal(isValidPublicStorefrontToken('token with spaces'), false);
 });
 
 test('isValidShopifyVariantGid accepts only strict ProductVariant GIDs', () => {
@@ -57,13 +79,13 @@ test('isValidShopifyVariantGid accepts only strict ProductVariant GIDs', () => {
 test('isSafeCheckoutUrl allows only HTTPS Shopify or configured store checkout hosts', () => {
   assert.equal(
     isSafeCheckoutUrl(
-      'https://ezviz-nugegoda.myshopify.com/cart/c/abc123',
-      'ezviz-nugegoda.myshopify.com'
+      'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/abc123',
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
     ),
     true
   );
   assert.equal(
-    isSafeCheckoutUrl('https://shop.app/checkout/123', 'ezviz-nugegoda.myshopify.com'),
+    isSafeCheckoutUrl('https://shop.app/checkout/123', 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'),
     true
   );
   assert.equal(
@@ -74,18 +96,18 @@ test('isSafeCheckoutUrl allows only HTTPS Shopify or configured store checkout h
     true
   );
   assert.equal(
-    isSafeCheckoutUrl('javascript:alert(1)', 'ezviz-nugegoda.myshopify.com'),
+    isSafeCheckoutUrl('javascript:alert(1)', 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'),
     false
   );
   assert.equal(
     isSafeCheckoutUrl(
-      'http://ezviz-nugegoda.myshopify.com/cart/c/123',
-      'ezviz-nugegoda.myshopify.com'
+      'http://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/123',
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
     ),
     false
   );
   assert.equal(
-    isSafeCheckoutUrl('https://evil.example.com/phish', 'ezviz-nugegoda.myshopify.com'),
+    isSafeCheckoutUrl('https://evil.example.com/phish', 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'),
     false
   );
 });
@@ -103,6 +125,18 @@ test('mapShopifyProductToStoreProduct and mergeCatalogWithShopify enrich matchin
     featuredImage: {
       url: 'https://cdn.shopify.com/s/files/1/0001/camera.png',
       altText: sampleTarget.name,
+    },
+    images: {
+      nodes: [
+        {
+          url: 'https://cdn.shopify.com/s/files/1/0001/camera.png',
+          altText: sampleTarget.name,
+        },
+        {
+          url: 'https://cdn.shopify.com/s/files/1/0001/camera-angle-2.png',
+          altText: `${sampleTarget.name} side view`,
+        },
+      ],
     },
     variants: {
       nodes: [
@@ -125,7 +159,7 @@ test('mapShopifyProductToStoreProduct and mergeCatalogWithShopify enrich matchin
     description: 'Weatherproof outdoor mounting junction box.',
     productType: 'Accessory',
     tags: ['Outdoor'],
-    availableForSale: true,
+    availableForSale: false,
     featuredImage: null,
     variants: {
       nodes: [
@@ -133,7 +167,7 @@ test('mapShopifyProductToStoreProduct and mergeCatalogWithShopify enrich matchin
           id: 'gid://shopify/ProductVariant/888002',
           title: 'Default Title',
           sku: 'EZ-JBOX-01',
-          availableForSale: true,
+          availableForSale: false,
           price: { amount: '2500.00', currencyCode: 'LKR' },
         },
       ],
@@ -144,6 +178,14 @@ test('mapShopifyProductToStoreProduct and mergeCatalogWithShopify enrich matchin
     mapShopifyProductToStoreProduct(rawNode, 1),
     mapShopifyProductToStoreProduct(extraNode, 2),
   ];
+
+  assert.equal(mapped[0].currencyCode, 'LKR');
+  assert.equal(mapped[0].images?.length, 2);
+  assert.equal(mapped[0].variants[0].price, 24900);
+  assert.equal(mapped[0].variants[0].availableForSale, true);
+  assert.equal(mapped[1].inStock, false);
+  assert.equal(mapped[1].image, '');
+
   const merged = mergeCatalogWithShopify(PRODUCTS.slice(0, 3), mapped);
 
   assert.equal(merged.matchedCount, 1);

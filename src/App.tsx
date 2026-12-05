@@ -3,7 +3,6 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   Product,
   ProductCategory,
-  PRODUCTS,
   STORE_INFO,
 } from './data/products';
 import {
@@ -27,7 +26,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { WhatsAppPreviewModal } from './components/WhatsAppPreviewModal';
 import { CartProvider, useCart } from './context/CartContext';
 import {
-  mergeCatalogWithShopify,
+  DEFAULT_SHOPIFY_STORE_DOMAIN,
   ShopifyStoreStatus,
 } from './shopify/shopifyUtils';
 import { fetchShopifyProducts } from './utils/shopifyClient';
@@ -63,12 +62,14 @@ interface StorefrontShellProps {
   catalogProducts: Product[];
   isCatalogLoading: boolean;
   shopifyStatus: ShopifyStoreStatus;
+  onRetrySync: () => void;
 }
 
 function StorefrontShell({
   catalogProducts,
   isCatalogLoading,
   shopifyStatus,
+  onRetrySync,
 }: StorefrontShellProps) {
   const initialRoute = resolveInitialRoute();
   const { totalQuantity, openCart, addItem } = useCart();
@@ -116,7 +117,7 @@ function StorefrontShell({
           window.scrollTo({ top: 0, behavior: 'auto' });
         }
       } else if (next.page === 'product') {
-        setActiveProductId(next.productId ?? PRODUCTS[0].id);
+        setActiveProductId(next.productId ?? null);
         window.scrollTo({ top: 0, behavior: 'auto' });
       } else if (next.page === 'products') {
         setSelectedCategory(next.category);
@@ -226,11 +227,11 @@ function StorefrontShell({
     []
   );
 
-  const activeProduct = useMemo(() => {
-    if (!activeProductId) return catalogProducts[0];
+  const activeProduct = useMemo<Product | null>(() => {
+    if (catalogProducts.length === 0) return null;
+    if (!activeProductId) return catalogProducts[0] ?? null;
     return (
-      findProductByHandleOrId(catalogProducts, activeProductId) ??
-      catalogProducts[0]
+      findProductByHandleOrId(catalogProducts, activeProductId) ?? null
     );
   }, [activeProductId, catalogProducts]);
 
@@ -238,12 +239,14 @@ function StorefrontShell({
     (params: {
       product: Product;
       variantId: string;
+      shopifyVariantId?: string;
       includeInstallation: boolean;
       quantity: number;
     }) => {
       void addItem({
         product: params.product,
         variantId: params.variantId,
+        shopifyVariantId: params.shopifyVariantId,
         quantity: params.quantity,
         openDrawer: true,
       });
@@ -253,9 +256,13 @@ function StorefrontShell({
 
   const handleQuickAdd = useCallback(
     (product: Product) => {
+      const firstVariant =
+        product.variants.find((v) => v.availableForSale !== false) ??
+        product.variants[0];
       void addItem({
         product,
-        variantId: product.variants[0]?.id,
+        variantId: firstVariant?.id,
+        shopifyVariantId: firstVariant?.shopifyVariantId,
         quantity: 1,
         openDrawer: true,
       });
@@ -267,12 +274,14 @@ function StorefrontShell({
     (params: {
       product: Product;
       variantId: string;
+      shopifyVariantId?: string;
       includeInstallation: boolean;
       quantity: number;
     }) => {
       void addItem({
         product: params.product,
         variantId: params.variantId,
+        shopifyVariantId: params.shopifyVariantId,
         quantity: params.quantity,
         openDrawer: true,
       });
@@ -336,7 +345,7 @@ function StorefrontShell({
             </motion.div>
           ) : currentPage === 'product' ? (
             <motion.div
-              key={`product-${activeProduct.id}`}
+              key={`product-${activeProductId ?? activeProduct?.id ?? 'loading'}`}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
@@ -344,6 +353,8 @@ function StorefrontShell({
             >
               <ProductDetailPage
                 product={activeProduct}
+                productHandle={activeProductId ?? undefined}
+                isCatalogLoading={isCatalogLoading}
                 allProducts={catalogProducts}
                 shopifyStatus={shopifyStatus}
                 onBackHome={() => navigateHome()}
@@ -369,6 +380,8 @@ function StorefrontShell({
                 products={catalogProducts}
                 selectedCategory={selectedCategory}
                 isLoading={isCatalogLoading}
+                shopifyStatus={shopifyStatus}
+                onRetrySync={onRetrySync}
                 onSelectCategory={handleProductsCategoryChange}
                 onBackHome={() => navigateHome()}
                 onInspectProduct={navigateProduct}
@@ -386,6 +399,8 @@ function StorefrontShell({
             >
               {/* 1. FULL-BLEED LUXURY DARK HERO SECTION */}
               <HeroSection
+                products={catalogProducts}
+                isLoading={isCatalogLoading}
                 onExploreProducts={() => navigateProducts('all')}
                 onWhatsAppInquiry={() =>
                   openWhatsAppPreview(
@@ -401,6 +416,7 @@ function StorefrontShell({
               <AdvantagesCarouselSection
                 products={catalogProducts}
                 onInspectProduct={navigateProduct}
+                onExploreProducts={() => navigateProducts('all')}
               />
 
               {/* 3. CUSTOMER REVIEWS SECTION ("Buyers On Our Products") */}
@@ -410,12 +426,14 @@ function StorefrontShell({
               <ProductSpotlightBanner
                 products={catalogProducts}
                 onInspectProduct={navigateProduct}
+                onExploreProducts={() => navigateProducts('all')}
               />
 
               {/* 5. INTERACTIVE FEATURES SECTION */}
               <InteractiveFeaturesSection
                 products={catalogProducts}
                 onInspectProduct={navigateProduct}
+                onExploreProducts={() => navigateProducts('all')}
               />
             </motion.div>
           )}
@@ -459,39 +477,43 @@ function StorefrontShell({
 }
 
 export default function App() {
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>(PRODUCTS);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
   const [isCatalogLoading, setIsCatalogLoading] = useState(true);
   const [shopifyStatus, setShopifyStatus] = useState<ShopifyStoreStatus>({
     configured: false,
     connected: false,
+    storeDomain: DEFAULT_SHOPIFY_STORE_DOMAIN,
   });
 
-  useEffect(() => {
+  const loadShopifyCatalog = useCallback(() => {
+    setIsCatalogLoading(true);
     let cancelled = false;
     fetchShopifyProducts()
       .then((res) => {
         if (cancelled) return;
-        if (res.connected && res.products.length > 0) {
-          const merged = mergeCatalogWithShopify(PRODUCTS, res.products);
-          setCatalogProducts(merged.products);
+        if (res.connected) {
+          setCatalogProducts(res.products);
           setShopifyStatus({
             configured: res.configured,
-            connected: res.connected,
-            storeDomain: res.storeDomain,
+            connected: true,
+            storeDomain: res.storeDomain ?? DEFAULT_SHOPIFY_STORE_DOMAIN,
+            apiVersion: res.apiVersion,
             shopName: res.shopName,
-            currencyCode: res.currencyCode,
+            currencyCode: res.currencyCode ?? 'LKR',
             shopUrl: res.shopUrl,
-            matchedCount: merged.matchedCount,
             shopifyProductCount: res.products.length,
           });
         } else {
+          setCatalogProducts([]);
           setShopifyStatus({
             configured: res.configured,
-            connected: res.connected,
-            storeDomain: res.storeDomain,
+            connected: false,
+            storeDomain: res.storeDomain ?? DEFAULT_SHOPIFY_STORE_DOMAIN,
+            apiVersion: res.apiVersion,
             shopName: res.shopName,
             currencyCode: res.currencyCode,
             shopUrl: res.shopUrl,
+            privateTokenRejected: res.privateTokenRejected,
             error: res.error,
           });
         }
@@ -506,6 +528,10 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    return loadShopifyCatalog();
+  }, [loadShopifyCatalog]);
+
   return (
     <MotionConfig reducedMotion="user">
       <CartProvider
@@ -516,6 +542,7 @@ export default function App() {
           catalogProducts={catalogProducts}
           isCatalogLoading={isCatalogLoading}
           shopifyStatus={shopifyStatus}
+          onRetrySync={loadShopifyCatalog}
         />
       </CartProvider>
     </MotionConfig>

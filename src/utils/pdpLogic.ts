@@ -1,6 +1,7 @@
 import { Product } from '../data/products';
 import { ProductDetailProfile } from '../data/productDetailProfile';
 import {
+  inferEzvizCategory,
   isSafeImageUrl,
   ShopifyProductDetailData,
   ShopifyProductDetailMedia,
@@ -145,6 +146,88 @@ export function findProductByHandleOrId(
   );
 }
 
+export function buildProductFromShopifyDetail(
+  detail: ShopifyProductDetailData,
+  fallback?: Product
+): Product {
+  const { category, categoryLabel } = inferEzvizCategory(
+    detail.productType,
+    [],
+    detail.title
+  );
+
+  const variantPrices = detail.variants
+    .map((v) => v.price)
+    .filter((p) => p > 0);
+  const basePrice =
+    variantPrices.length > 0
+      ? Math.min(...variantPrices)
+      : fallback?.basePrice ?? 0;
+
+  const firstCompare = detail.variants
+    .map((v) => v.compareAtPrice ?? 0)
+    .find((p) => p > basePrice);
+
+  const imageList = detail.media
+    .filter((m) => m.kind === 'image' && isSafeImageUrl(m.url))
+    .map((m) => ({ url: m.url, alt: m.alt || detail.title }));
+
+  const primaryImage = imageList[0]?.url || fallback?.image || '';
+  const primarySku =
+    detail.variants[0]?.sku ||
+    fallback?.sku ||
+    `SHOP-${detail.handle.toUpperCase().slice(0, 18)}`;
+
+  const cleanDesc = detail.description || fallback?.description || detail.title;
+
+  return {
+    id: fallback?.id || `shopify-${detail.handle}`,
+    sku: primarySku,
+    name: detail.title,
+    vendor: detail.vendor,
+    currencyCode: fallback?.currencyCode || 'LKR',
+    category: fallback?.category ?? category,
+    categoryLabel: fallback?.categoryLabel ?? categoryLabel,
+    shortSpec: detail.productType || fallback?.shortSpec || 'EZVIZ Smart Security',
+    tagline:
+      cleanDesc.length > 110 ? `${cleanDesc.slice(0, 107).trim()}...` : cleanDesc,
+    description: cleanDesc,
+    basePrice,
+    compareAtPrice: firstCompare ?? fallback?.compareAtPrice,
+    image: primaryImage,
+    images: imageList.length > 0 ? imageList : fallback?.images,
+    inStock: Boolean(detail.availableForSale),
+    warranty: fallback?.warranty || '1-Year EZVIZ Local Warranty',
+    featuredRank: fallback?.featuredRank ?? 1,
+    installationEligible: category !== 'nvr-storage',
+    variants:
+      detail.variants.length > 0
+        ? detail.variants.map((v) => ({
+            id: v.id,
+            label: v.title,
+            priceDelta: Math.max(0, v.price - basePrice),
+            price: v.price,
+            compareAtPrice: v.compareAtPrice,
+            availableForSale: Boolean(v.availableForSale && v.price > 0),
+            note: v.availableForSale ? 'In stock on Shopify' : 'Currently out of stock',
+            shopifyVariantId: v.shopifyVariantId,
+          }))
+        : fallback?.variants ?? [],
+    specs: fallback?.specs ?? [
+      { label: 'SKU', value: primarySku },
+      { label: 'Category', value: categoryLabel },
+      {
+        label: 'Availability',
+        value: detail.availableForSale ? 'In Stock' : 'Out of Stock',
+      },
+    ],
+    shopifyProductId: detail.id,
+    shopifyHandle: detail.handle,
+    shopifySynced: true,
+    createdAt: fallback?.createdAt,
+  };
+}
+
 export function buildPdpMediaGallery(
   product: Product,
   profile: ProductDetailProfile,
@@ -166,6 +249,19 @@ export function buildPdpMediaGallery(
     }
   }
 
+  if (result.length === 0 && product.images && product.images.length > 0) {
+    for (let i = 0; i < product.images.length; i += 1) {
+      const img = product.images[i];
+      if (!isSafeImageUrl(img.url)) continue;
+      pushUnique({
+        id: `shopify-img-${i}`,
+        kind: 'image',
+        url: img.url,
+        alt: img.alt || product.name,
+      });
+    }
+  }
+
   if (result.length === 0) {
     if (isSafeImageUrl(product.image)) {
       pushUnique({
@@ -175,14 +271,16 @@ export function buildPdpMediaGallery(
         alt: `${product.name} — official hardware view`,
       });
     }
-    for (const img of profile.galleryImages) {
-      if (!isSafeImageUrl(img.src)) continue;
-      pushUnique({
-        id: img.id,
-        kind: 'image',
-        url: img.src,
-        alt: img.alt || `${product.name} — ${img.label}`,
-      });
+    if (!product.shopifySynced) {
+      for (const img of profile.galleryImages) {
+        if (!isSafeImageUrl(img.src)) continue;
+        pushUnique({
+          id: img.id,
+          kind: 'image',
+          url: img.src,
+          alt: img.alt || `${product.name} — ${img.label}`,
+        });
+      }
     }
   }
 
@@ -206,17 +304,28 @@ export function buildPdpVariants(
   }
 
   return product.variants.map((v) => {
-    const unitPrice = product.basePrice > 0 ? product.basePrice + v.priceDelta : 0;
+    const unitPrice =
+      typeof v.price === 'number' && v.price > 0
+        ? v.price
+        : product.basePrice > 0
+        ? product.basePrice + v.priceDelta
+        : 0;
     const compare =
-      product.compareAtPrice && product.compareAtPrice > product.basePrice
+      v.compareAtPrice && v.compareAtPrice > unitPrice
+        ? v.compareAtPrice
+        : product.compareAtPrice && product.compareAtPrice > product.basePrice
         ? product.compareAtPrice + v.priceDelta
         : undefined;
+    const available =
+      typeof v.availableForSale === 'boolean'
+        ? v.availableForSale && unitPrice > 0
+        : Boolean(product.inStock && unitPrice > 0);
     return {
       id: v.id,
       label: v.label,
       price: unitPrice,
       compareAtPrice: compare,
-      availableForSale: Boolean(product.inStock && unitPrice > 0),
+      availableForSale: available,
       note: v.note,
       shopifyVariantId: v.shopifyVariantId,
     };

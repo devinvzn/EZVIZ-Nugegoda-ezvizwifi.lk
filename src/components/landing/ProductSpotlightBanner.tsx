@@ -15,20 +15,22 @@ export const SPOTLIGHT_CAMERA_RIGHT_URL =
 interface ProductSpotlightBannerProps {
   products: Product[];
   onInspectProduct: (product: Product) => void;
+  onExploreProducts?: () => void;
 }
 
 export function ProductSpotlightBanner({
   products,
   onInspectProduct,
+  onExploreProducts,
 }: ProductSpotlightBannerProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [leftImgError, setLeftImgError] = useState(false);
   const [rightImgError, setRightImgError] = useState(false);
 
   const dualLensProduct =
-    products.find((p) => p.id === 'ezviz-h9c-dual-3mp') ?? products[0];
+    products.find((p) => p.category === 'dual-bullet') ?? products[0];
   const panTiltProduct =
-    products.find((p) => p.id === 'ezviz-h8c-pro-4k') ?? products[0];
+    products.find((p) => p.category === 'outdoor-ptz') ?? products[0];
 
   return (
     <section
@@ -153,7 +155,11 @@ export function ProductSpotlightBanner({
             >
               <button
                 type="button"
-                onClick={() => dualLensProduct && onInspectProduct(dualLensProduct)}
+                onClick={() =>
+                  dualLensProduct
+                    ? onInspectProduct(dualLensProduct)
+                    : onExploreProducts?.()
+                }
                 className="group flex w-full items-center gap-4 rounded-2xl border border-white/[0.14] bg-[#08101E]/80 p-4 text-left backdrop-blur-2xl transition-all duration-300 hover:border-cyan-300/45 hover:bg-[#0B1628]/90 shadow-[0_24px_56px_-18px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.12)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
               >
                 <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] p-1.5">
@@ -185,7 +191,11 @@ export function ProductSpotlightBanner({
               <div className="relative rounded-2xl border border-cyan-300/45 bg-[#091426]/82 p-5 sm:p-6 backdrop-blur-2xl shadow-[0_24px_64px_-16px_rgba(34,211,238,0.28),inset_0_1px_0_rgba(165,243,252,0.22)]">
                 <button
                   type="button"
-                  onClick={() => panTiltProduct && onInspectProduct(panTiltProduct)}
+                  onClick={() =>
+                    panTiltProduct
+                      ? onInspectProduct(panTiltProduct)
+                      : onExploreProducts?.()
+                  }
                   aria-label="Inspect AI Detection 360° Pan & Tilt camera"
                   className="group absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.07] text-white transition-all duration-200 hover:border-white hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                 >

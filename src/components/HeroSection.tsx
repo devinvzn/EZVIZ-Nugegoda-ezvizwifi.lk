@@ -1,16 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowUpRight, ShieldCheck, ShoppingBag, Star } from 'lucide-react';
-import { Product, PRODUCTS } from '../data/products';
+import { Product } from '../data/products';
 
 /**
- * Easy-to-replace transparent PNG image URL for the Hero centerpiece camera.
- * Replace this path/URL anytime with your own high-resolution transparent EZVIZ camera PNG.
+ * Fallback editorial studio artwork displayed when the live Shopify catalog is loading or awaiting connection.
  */
 export const HERO_CAMERA_IMAGE_URL =
   '/src/assets/images/official/h8c-pro-4k.png';
 
-const HERO_PRODUCT_ID = 'ezviz-h8c-pro-3mp';
 const HERO_EDITORIAL_WORD = 'Protected';
 
 const REVIEWER_AVATARS = [
@@ -35,6 +33,8 @@ function formatRs(amount: number): string {
 }
 
 interface HeroSectionProps {
+  products: Product[];
+  isLoading?: boolean;
   onExploreProducts: () => void;
   onWhatsAppInquiry: () => void;
   onInspectProduct: (product: Product) => void;
@@ -42,6 +42,9 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({
+  products,
+  isLoading = false,
+  onExploreProducts,
   onInspectProduct,
   onQuickAdd,
 }: HeroSectionProps) {
@@ -49,13 +52,20 @@ export function HeroSection({
   const [hotspotFocused, setHotspotFocused] = useState(false);
   const [heroImgError, setHeroImgError] = useState(false);
 
-  const heroProduct = useMemo(() => {
+  const heroProduct = useMemo<Product | null>(() => {
+    if (products.length === 0) return null;
     return (
-      PRODUCTS.find((p) => p.id === HERO_PRODUCT_ID) ??
-      PRODUCTS.find((p) => p.id === 'ezviz-h8c-pro-4k') ??
-      PRODUCTS[0]
+      products.find((p) => p.inStock && p.isBestSeller && p.basePrice > 0) ??
+      products.find((p) => p.inStock && p.basePrice > 0) ??
+      products[0]
     );
-  }, []);
+  }, [products]);
+
+  const heroDisplayImage = heroProduct?.image || HERO_CAMERA_IMAGE_URL;
+
+  useEffect(() => {
+    setHeroImgError(false);
+  }, [heroDisplayImage]);
 
   const handleScrollToReviews = () => {
     const el = document.getElementById('reviews');
@@ -161,8 +171,12 @@ export function HeroSection({
                 >
                   {!heroImgError ? (
                     <img
-                      src={HERO_CAMERA_IMAGE_URL}
-                      alt={`${heroProduct.name} transparent studio showcase`}
+                      src={heroDisplayImage}
+                      alt={
+                        heroProduct
+                          ? `${heroProduct.name} studio showcase`
+                          : 'EZVIZ Smart Wi-Fi Security Camera studio showcase'
+                      }
                       referrerPolicy="no-referrer"
                       onError={() => setHeroImgError(true)}
                       className="h-full w-full object-contain select-none drop-shadow-[0_34px_52px_rgba(0,0,0,0.88)] drop-shadow-[0_0_38px_rgba(56,189,248,0.18)]"
@@ -184,7 +198,11 @@ export function HeroSection({
                     type="button"
                     onClick={() => {
                       setHotspotFocused((prev) => !prev);
-                      onInspectProduct(heroProduct);
+                      if (heroProduct) {
+                        onInspectProduct(heroProduct);
+                      } else {
+                        onExploreProducts();
+                      }
                     }}
                     initial={
                       prefersReducedMotion ? false : { opacity: 0, scale: 0.5 }
@@ -195,7 +213,7 @@ export function HeroSection({
                       delay: 0.72,
                       ease: CINEMATIC_EASE,
                     }}
-                    aria-label="Inspect EZVIZ 2K+ Smart Pan & Tilt lens specifications"
+                    aria-label="Inspect featured EZVIZ camera specifications"
                     className="lg:hidden absolute left-[26%] top-[61%] z-30 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
                   >
                     <span
@@ -370,7 +388,7 @@ export function HeroSection({
               </div>
             </motion.button>
 
-            {/* 4. FLOATING DARK GLASSMORPHISM PRODUCT CARD (BOTTOM RIGHT) */}
+            {/* 4. FLOATING DARK GLASSMORPHISM PRODUCT CARD (BOTTOM RIGHT — LIVE SHOPIFY PRODUCT) */}
             <motion.div
               data-testid="hero-floating-product-card"
               initial={
@@ -384,64 +402,113 @@ export function HeroSection({
                   : 'border-white/[0.14] hover:border-white/25'
               }`}
             >
-              {/* Circular top-right arrow button (↗) linking to product */}
-              <motion.button
-                type="button"
-                data-testid="hero-card-inspect-btn"
-                whileHover={prefersReducedMotion ? undefined : { scale: 1.06 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
-                onClick={() => onInspectProduct(heroProduct)}
-                aria-label={`View ${heroProduct.name} details`}
-                className="group absolute right-3.5 top-3.5 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/18 bg-white/[0.08] text-white transition-colors duration-200 hover:border-white hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
-              >
-                <ArrowUpRight
-                  className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  aria-hidden="true"
-                />
-              </motion.button>
+              {heroProduct ? (
+                <>
+                  {/* Circular top-right arrow button (↗) linking to live Shopify product */}
+                  <motion.button
+                    type="button"
+                    data-testid="hero-card-inspect-btn"
+                    whileHover={prefersReducedMotion ? undefined : { scale: 1.06 }}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+                    onClick={() => onInspectProduct(heroProduct)}
+                    aria-label={`View ${heroProduct.name} details`}
+                    className="group absolute right-3.5 top-3.5 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/18 bg-white/[0.08] text-white transition-colors duration-200 hover:border-white hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+                  >
+                    <ArrowUpRight
+                      className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      aria-hidden="true"
+                    />
+                  </motion.button>
 
-              <div className="flex items-center gap-3.5 pr-11">
-                {/* Small product thumbnail */}
-                <button
-                  type="button"
-                  onClick={() => onInspectProduct(heroProduct)}
-                  aria-label={`Inspect ${heroProduct.name}`}
-                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.09] to-white/[0.02] p-1.5 transition-colors hover:border-cyan-300/35"
-                >
-                  <img
-                    src={HERO_CAMERA_IMAGE_URL}
-                    alt={heroProduct.name}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)]"
-                  />
-                </button>
+                  <div className="flex items-center gap-3.5 pr-11">
+                    {/* Live Shopify product thumbnail */}
+                    <button
+                      type="button"
+                      onClick={() => onInspectProduct(heroProduct)}
+                      aria-label={`Inspect ${heroProduct.name}`}
+                      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.09] to-white/[0.02] p-1.5 transition-colors hover:border-cyan-300/35"
+                    >
+                      {heroProduct.image ? (
+                        <img
+                          src={heroProduct.image}
+                          alt={heroProduct.name}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)]"
+                        />
+                      ) : (
+                        <ShieldCheck
+                          className="h-7 w-7 text-cyan-300/80"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
 
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-cyan-300/90">
-                    EZVIZ H8c Pro 2K
-                  </p>
-                  <p className="mt-0.5 font-mono text-lg font-semibold tracking-tight text-white tabular-nums">
-                    {formatRs(heroProduct.basePrice)}
-                  </p>
+                    <div className="min-w-0">
+                      <p className="truncate font-mono text-[11px] font-medium tracking-[0.04em] text-cyan-300/90">
+                        {heroProduct.name}
+                      </p>
+                      <p className="mt-0.5 font-mono text-lg font-semibold tracking-tight text-white tabular-nums">
+                        {heroProduct.basePrice > 0
+                          ? formatRs(heroProduct.basePrice)
+                          : 'View Pricing'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2.5 border-t border-white/[0.08] pt-2.5">
+                    <p className="truncate text-[11.5px] leading-snug text-slate-300/90">
+                      {heroProduct.inStock ? 'In Stock — Live Shopify' : 'Currently Sold Out'}
+                    </p>
+                    {heroProduct.inStock && heroProduct.basePrice > 0 ? (
+                      <motion.button
+                        type="button"
+                        data-testid="hero-card-add-to-cart-btn"
+                        whileHover={prefersReducedMotion ? undefined : { scale: 1.04 }}
+                        whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+                        onClick={() => onQuickAdd(heroProduct)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-300/40 bg-cyan-400/15 px-3 py-1.5 text-[11px] font-medium text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-colors hover:border-cyan-200/75 hover:bg-cyan-400/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                      >
+                        <ShoppingBag className="h-3 w-3" aria-hidden="true" />
+                        <span>Add to Cart</span>
+                      </motion.button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onInspectProduct(heroProduct)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-cyan-300/60 hover:text-white"
+                      >
+                        <span>View Model</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                /* Clean editorial card while loading or before live Shopify catalog connects */
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-cyan-300/90 uppercase">
+                      {isLoading ? 'Syncing Live Catalog' : 'EZVIZ WiFi Store'}
+                    </p>
+                    <p className="mt-1 text-sm font-medium text-white">
+                      Smart Security Collection
+                    </p>
+                    <p className="mt-0.5 text-[11.5px] text-slate-400">
+                      Live inventory, LKR pricing &amp; instant checkout
+                    </p>
+                  </div>
+                  <motion.button
+                    type="button"
+                    data-testid="hero-explore-collection-btn"
+                    whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+                    onClick={onExploreProducts}
+                    aria-label="Explore live EZVIZ collection"
+                    className="group inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-300/45 bg-cyan-400/14 text-cyan-200 transition-colors hover:border-cyan-200 hover:bg-cyan-300 hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  >
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </motion.button>
                 </div>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between gap-2.5 border-t border-white/[0.08] pt-2.5">
-                <p className="text-[11.5px] leading-snug text-slate-300/90">
-                  2K+ Smart Pan &amp; Tilt Wi-Fi Security
-                </p>
-                <motion.button
-                  type="button"
-                  data-testid="hero-card-add-to-cart-btn"
-                  whileHover={prefersReducedMotion ? undefined : { scale: 1.04 }}
-                  whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
-                  onClick={() => onQuickAdd(heroProduct)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-300/40 bg-cyan-400/15 px-3 py-1.5 text-[11px] font-medium text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-colors hover:border-cyan-200/75 hover:bg-cyan-400/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-                >
-                  <ShoppingBag className="h-3 w-3" aria-hidden="true" />
-                  <span>Add to Cart</span>
-                </motion.button>
-              </div>
+              )}
             </motion.div>
           </div>
         </div>

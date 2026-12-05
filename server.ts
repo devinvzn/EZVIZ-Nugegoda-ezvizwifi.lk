@@ -4,8 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildShopifyCartLines,
+  DEFAULT_SHOPIFY_STORE_DOMAIN,
+  isPrivateShopifyToken,
   isSafeCheckoutUrl,
   isSafeImageUrl,
+  isValidPublicStorefrontToken,
   isValidShopifyCartGid,
   isValidShopifyCartLineGid,
   isValidShopifyHandle,
@@ -33,27 +36,33 @@ interface ShopifyConfig {
   apiVersion: string;
   missingKeys: string[];
   invalidDomain: boolean;
+  privateTokenRejected: boolean;
 }
 
 function getShopifyConfig(): ShopifyConfig {
-  const rawDomain = process.env.SHOPIFY_STORE_DOMAIN?.trim() ?? '';
-  const token = process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN?.trim() ?? '';
+  const envDomain = normalizeShopifyDomain(process.env.SHOPIFY_STORE_DOMAIN);
+  const domain = envDomain || normalizeShopifyDomain(DEFAULT_SHOPIFY_STORE_DOMAIN);
+  const rawToken =
+    process.env.SHOPIFY_STOREFRONT_TOKEN?.trim() ||
+    process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN?.trim() ||
+    '';
   const apiVersion = normalizeShopifyApiVersion(process.env.SHOPIFY_API_VERSION);
 
   const missingKeys: string[] = [];
-  if (!rawDomain) missingKeys.push('SHOPIFY_STORE_DOMAIN');
-  if (!token) missingKeys.push('SHOPIFY_STOREFRONT_ACCESS_TOKEN');
+  if (!rawToken) missingKeys.push('SHOPIFY_STOREFRONT_TOKEN');
 
-  const domain = rawDomain ? normalizeShopifyDomain(rawDomain) : null;
-  const invalidDomain = Boolean(rawDomain) && !domain;
+  const invalidDomain = !domain;
+  const privateTokenRejected = isPrivateShopifyToken(rawToken);
+  const token = isValidPublicStorefrontToken(rawToken) ? rawToken : null;
 
   return {
-    configured: Boolean(domain && token),
+    configured: Boolean(domain && token && !privateTokenRejected),
     domain,
-    token: token || null,
+    token,
     apiVersion,
     missingKeys,
     invalidDomain,
+    privateTokenRejected,
   };
 }
 
@@ -62,22 +71,17 @@ async function shopifyGraphql<T>(
   query: string,
   variables?: Record<string, unknown>
 ): Promise<{ data?: T; errors?: Array<{ message: string }> }> {
-  if (!config.domain || !config.token) {
-    throw new Error('Shopify configuration is incomplete.');
+  if (!config.domain || !config.token || config.privateTokenRejected) {
+    throw new Error('Shopify public Storefront API configuration is incomplete.');
   }
 
   const endpoint = `https://${config.domain}/api/${config.apiVersion}/graphql.json`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
+    // Strictly use only the public Storefront API access token header (never a private token)
+    'X-Shopify-Storefront-Access-Token': config.token,
   };
-
-  // Support standard Storefront public token or private delegate token
-  if (config.token.startsWith('shpat_') || config.token.startsWith('shpss_')) {
-    headers['Shopify-Storefront-Private-Token'] = config.token;
-  } else {
-    headers['X-Shopify-Storefront-Access-Token'] = config.token;
-  }
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -132,6 +136,7 @@ const PRODUCTS_QUERY = `#graphql
         id
         handle
         title
+        vendor
         description
         createdAt
         productType
@@ -141,7 +146,13 @@ const PRODUCTS_QUERY = `#graphql
           url
           altText
         }
-        variants(first: 10) {
+        images(first: 10) {
+          nodes {
+            url
+            altText
+          }
+        }
+        variants(first: 25) {
           nodes {
             id
             title
@@ -259,6 +270,12 @@ const PRODUCT_BY_HANDLE_QUERY = `#graphql
       description
       descriptionHtml
       availableForSale
+      images(first: 12) {
+        nodes {
+          url
+          altText
+        }
+      }
       media(first: 12) {
         nodes {
           __typename
@@ -364,6 +381,7 @@ interface ProductByHandleQueryData {
     description: string;
     descriptionHtml?: string | null;
     availableForSale: boolean;
+    images?: { nodes: Array<{ url: string; altText?: string | null }> };
     media?: { nodes: RawMediaNode[] };
     variants?: {
       nodes: Array<{
@@ -410,8 +428,22 @@ async function startServer() {
       res.status(200).json({
         configured: false,
         connected: false,
+        apiVersion: config.apiVersion,
         error:
-          'SHOPIFY_STORE_DOMAIN must be a valid Shopify domain such as your-store.myshopify.com.',
+          'SHOPIFY_STORE_DOMAIN must be a valid Shopify domain such as ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com.',
+      });
+      return;
+    }
+
+    if (config.privateTokenRejected) {
+      res.status(200).json({
+        configured: false,
+        connected: false,
+        storeDomain: config.domain,
+        apiVersion: config.apiVersion,
+        privateTokenRejected: true,
+        error:
+          'Private Shopify tokens are not permitted. Set SHOPIFY_STOREFRONT_TOKEN to your public Storefront API access token.',
       });
       return;
     }
@@ -420,6 +452,8 @@ async function startServer() {
       res.status(200).json({
         configured: false,
         connected: false,
+        storeDomain: config.domain,
+        apiVersion: config.apiVersion,
       });
       return;
     }
@@ -431,6 +465,7 @@ async function startServer() {
           configured: true,
           connected: false,
           storeDomain: config.domain,
+          apiVersion: config.apiVersion,
           error: 'Unable to authenticate with Shopify Storefront API.',
         });
         return;
@@ -441,6 +476,7 @@ async function startServer() {
         configured: true,
         connected: Boolean(shop),
         storeDomain: config.domain,
+        apiVersion: config.apiVersion,
         shopName: shop?.name,
         currencyCode: shop?.paymentSettings?.currencyCode ?? 'LKR',
         shopUrl: shop?.primaryDomain?.url,
@@ -450,17 +486,34 @@ async function startServer() {
         configured: true,
         connected: false,
         storeDomain: config.domain,
-        error: 'Could not reach Shopify Storefront API. Verify your domain and Storefront access token.',
+        apiVersion: config.apiVersion,
+        error: 'Could not reach Shopify Storefront API. Verify your SHOPIFY_STOREFRONT_TOKEN.',
       });
     }
   });
 
   app.get('/api/shopify/products', async (_req: Request, res: Response) => {
     const config = getShopifyConfig();
+    if (config.privateTokenRejected) {
+      res.status(200).json({
+        configured: false,
+        connected: false,
+        storeDomain: config.domain,
+        apiVersion: config.apiVersion,
+        privateTokenRejected: true,
+        products: [],
+        error:
+          'Private Shopify tokens are not permitted. Set SHOPIFY_STOREFRONT_TOKEN to your public Storefront API access token.',
+      });
+      return;
+    }
+
     if (!config.configured) {
       res.status(200).json({
         configured: false,
         connected: false,
+        storeDomain: config.domain,
+        apiVersion: config.apiVersion,
         products: [],
       });
       return;
@@ -474,6 +527,7 @@ async function startServer() {
           configured: true,
           connected: false,
           storeDomain: config.domain,
+          apiVersion: config.apiVersion,
           products: [],
           error: catalogResult.error,
         });
@@ -488,6 +542,7 @@ async function startServer() {
         configured: true,
         connected: true,
         storeDomain: config.domain,
+        apiVersion: config.apiVersion,
         shopName: catalogResult.shop?.name,
         currencyCode: catalogResult.shop?.paymentSettings?.currencyCode ?? 'LKR',
         shopUrl: catalogResult.shop?.primaryDomain?.url,
@@ -498,6 +553,7 @@ async function startServer() {
         configured: true,
         connected: false,
         storeDomain: config.domain,
+        apiVersion: config.apiVersion,
         products: [],
         error: 'Unable to sync catalog from Shopify right now.',
       });
@@ -555,10 +611,17 @@ async function startServer() {
       }
 
       const media: ShopifyProductDetailMedia[] = [];
+      const seenMediaUrls = new Set<string>();
+      const pushMedia = (entry: ShopifyProductDetailMedia) => {
+        if (!entry.url || seenMediaUrls.has(entry.url)) return;
+        seenMediaUrls.add(entry.url);
+        media.push(entry);
+      };
+
       for (const item of node.media?.nodes ?? []) {
         const alt = item.image?.altText || item.alt || node.title;
         if (item.__typename === 'MediaImage' && isSafeImageUrl(item.image?.url)) {
-          media.push({
+          pushMedia({
             id: item.id || `img-${media.length}`,
             kind: 'image',
             url: item.image!.url!,
@@ -572,7 +635,7 @@ async function startServer() {
               (!s.mimeType || /mp4|webm/i.test(s.mimeType))
           );
           if (mp4Source?.url) {
-            media.push({
+            pushMedia({
               id: item.id || `vid-${media.length}`,
               kind: 'video',
               url: mp4Source.url,
@@ -585,7 +648,7 @@ async function startServer() {
         } else if (item.__typename === 'ExternalVideo') {
           const safeEmbed = normalizeSafeVideoEmbedUrl(item.embedUrl);
           if (safeEmbed) {
-            media.push({
+            pushMedia({
               id: item.id || `extvid-${media.length}`,
               kind: 'external_video',
               url: safeEmbed,
@@ -595,6 +658,18 @@ async function startServer() {
               alt,
             });
           }
+        }
+      }
+
+      // Include any product images not already returned in media.nodes
+      for (const img of node.images?.nodes ?? []) {
+        if (isSafeImageUrl(img.url)) {
+          pushMedia({
+            id: `img-${media.length}`,
+            kind: 'image',
+            url: img.url,
+            alt: img.altText || node.title,
+          });
         }
       }
 
@@ -683,8 +758,9 @@ async function startServer() {
       res.status(503).json({
         ok: false,
         code: 'SHOPIFY_NOT_CONFIGURED',
-        message:
-          'Shopify store credentials are not configured yet. Add SHOPIFY_STORE_DOMAIN and SHOPIFY_STOREFRONT_ACCESS_TOKEN in Secrets.',
+        message: config.privateTokenRejected
+          ? 'Private Shopify tokens are not permitted. Set SHOPIFY_STOREFRONT_TOKEN to your public Storefront API access token.'
+          : 'Shopify Storefront API token is not configured yet. Add SHOPIFY_STOREFRONT_TOKEN in Secrets.',
       });
       return;
     }

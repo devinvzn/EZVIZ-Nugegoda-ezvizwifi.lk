@@ -18,11 +18,13 @@ import { EASE_CINEMATIC, ScrollReveal } from '../MotionPrimitives';
 interface AdvantagesCarouselSectionProps {
   products: Product[];
   onInspectProduct: (product: Product) => void;
+  onExploreProducts?: () => void;
 }
 
 export function AdvantagesCarouselSection({
   products,
   onInspectProduct,
+  onExploreProducts,
 }: AdvantagesCarouselSectionProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const totalSlides = Math.ceil(ADVANTAGE_CARDS.length / 2);
@@ -36,9 +38,12 @@ export function AdvantagesCarouselSection({
 
   const handleOpenProduct = (item: AdvantageSlideItem) => {
     const target =
-      products.find((p) => p.id === item.productId) ?? products[0];
+      products.find((p) => p.id === item.productId || p.shopifyHandle === item.productId) ??
+      products[0];
     if (target) {
       onInspectProduct(target);
+    } else {
+      onExploreProducts?.();
     }
   };
 

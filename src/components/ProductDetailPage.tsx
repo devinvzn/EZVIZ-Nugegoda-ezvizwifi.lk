@@ -26,21 +26,23 @@ import {
   ShopifyProductDetailData,
   ShopifyStoreStatus,
 } from '../shopify/shopifyUtils';
-import {
-  createShopifyCheckout,
-  fetchShopifyProductByHandle,
-} from '../utils/shopifyClient';
 import { formatShopRs, getShopCategoryTag } from '../utils/shopLogic';
 import { formatKokoInstallmentRs } from '../utils/paymentLogic';
 import {
   buildPdpMediaGallery,
   buildPdpSpecTable,
   buildPdpVariants,
+  buildProductFromShopifyDetail,
   calculateSavingsPercent,
   getProductHandle,
   getRelatedCameras,
   parseSafeHtmlBlocks,
 } from '../utils/pdpLogic';
+import {
+  createShopifyCart,
+  fetchShopifyProductByHandle,
+} from '../utils/shopifyClient';
+import { isSafeCheckoutUrl } from '../shopify/shopifyUtils';
 import { PdpVisualStage } from './pdp/PdpVisualStage';
 import { LuxuryShopProductCard } from './shop/LuxuryShopProductCard';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from './MotionPrimitives';
@@ -54,7 +56,9 @@ const DETAIL_TABS: ReadonlyArray<{ id: DetailTabId; label: string }> = [
 ];
 
 interface ProductDetailPageProps {
-  product: Product;
+  product: Product | null;
+  productHandle?: string;
+  isCatalogLoading?: boolean;
   allProducts: Product[];
   shopifyStatus?: ShopifyStoreStatus;
   onBackHome: () => void;
@@ -63,6 +67,7 @@ interface ProductDetailPageProps {
   onAddToCart: (params: {
     product: Product;
     variantId: string;
+    shopifyVariantId?: string;
     includeInstallation: boolean;
     quantity: number;
   }) => void;
@@ -70,6 +75,7 @@ interface ProductDetailPageProps {
   onBuyNow: (params: {
     product: Product;
     variantId: string;
+    shopifyVariantId?: string;
     includeInstallation: boolean;
     quantity: number;
   }) => void;
@@ -78,6 +84,8 @@ interface ProductDetailPageProps {
 
 export function ProductDetailPage({
   product,
+  productHandle,
+  isCatalogLoading = false,
   allProducts,
   shopifyStatus,
   onBackHome,
@@ -91,6 +99,7 @@ export function ProductDetailPage({
   const [liveDetail, setLiveDetail] = useState<ShopifyProductDetailData | null>(
     null
   );
+  const [isLoadingDetail, setIsLoadingDetail] = useState(true);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<DetailTabId>('overview');
@@ -99,9 +108,11 @@ export function ProductDetailPage({
   const [buyNotice, setBuyNotice] = useState<string | null>(null);
   const addedTimerRef = useRef<number | null>(null);
 
-  const handle = getProductHandle(product);
+  const handle = product
+    ? getProductHandle(product)
+    : (productHandle ?? '').trim().toLowerCase();
 
-  // Dynamically fetch live Shopify product detail by handle
+  // Dynamically fetch live Shopify product detail by handle via Storefront API
   useEffect(() => {
     let cancelled = false;
     setLiveDetail(null);
@@ -111,12 +122,22 @@ export function ProductDetailPage({
     setJustAdded(false);
     setBuyNotice(null);
 
-    fetchShopifyProductByHandle(handle).then((res) => {
-      if (cancelled) return;
-      if (res.connected && res.found && res.product) {
-        setLiveDetail(res.product);
-      }
-    });
+    if (!handle) {
+      setIsLoadingDetail(false);
+      return;
+    }
+
+    setIsLoadingDetail(true);
+    fetchShopifyProductByHandle(handle)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.connected && res.found && res.product) {
+          setLiveDetail(res.product);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingDetail(false);
+      });
 
     return () => {
       cancelled = true;
@@ -131,60 +152,133 @@ export function ProductDetailPage({
     };
   }, []);
 
-  const profile = useMemo(() => getProductDetailProfile(product), [product]);
+  const resolvedProduct = useMemo<Product | null>(() => {
+    if (liveDetail) {
+      return buildProductFromShopifyDetail(liveDetail, product ?? undefined);
+    }
+    return product;
+  }, [liveDetail, product]);
+
+  const profile = useMemo(
+    () => (resolvedProduct ? getProductDetailProfile(resolvedProduct) : null),
+    [resolvedProduct]
+  );
   const mediaGallery = useMemo(
-    () => buildPdpMediaGallery(product, profile, liveDetail),
-    [product, profile, liveDetail]
+    () =>
+      resolvedProduct && profile
+        ? buildPdpMediaGallery(resolvedProduct, profile, liveDetail)
+        : [],
+    [resolvedProduct, profile, liveDetail]
   );
   const variants = useMemo(
-    () => buildPdpVariants(product, liveDetail),
-    [product, liveDetail]
+    () => (resolvedProduct ? buildPdpVariants(resolvedProduct, liveDetail) : []),
+    [resolvedProduct, liveDetail]
   );
   const activeVariant = variants[selectedVariantIdx] ?? variants[0];
   const specRows = useMemo(
-    () => buildPdpSpecTable(product, profile),
-    [product, profile]
+    () =>
+      resolvedProduct && profile
+        ? buildPdpSpecTable(resolvedProduct, profile)
+        : [],
+    [resolvedProduct, profile]
   );
   const relatedCameras = useMemo(
     () =>
-      getRelatedCameras(
-        product,
-        allProducts,
-        liveDetail?.relatedProducts ?? []
-      ),
-    [product, allProducts, liveDetail]
+      resolvedProduct
+        ? getRelatedCameras(
+            resolvedProduct,
+            allProducts,
+            liveDetail?.relatedProducts ?? []
+          )
+        : [],
+    [resolvedProduct, allProducts, liveDetail]
   );
   const safeHtmlBlocks = useMemo(
     () => parseSafeHtmlBlocks(liveDetail?.descriptionHtml),
     [liveDetail?.descriptionHtml]
   );
 
-  const displayTitle = liveDetail?.title || product.name;
+  // Loading skeleton while fetching live Shopify product
+  if (!resolvedProduct || !profile) {
+    const waiting = isLoadingDetail || isCatalogLoading;
+    return (
+      <section className="relative min-h-screen w-full overflow-x-hidden bg-[#05080F] px-4 pb-24 pt-28 text-white sm:px-6 lg:px-8">
+        <div
+          aria-hidden="true"
+          className="luxury-dot-grid pointer-events-none absolute inset-0 opacity-60"
+        />
+        <div className="relative z-10 mx-auto max-w-[1240px]">
+          {waiting ? (
+            <div
+              data-testid="pdp-loading-skeleton"
+              aria-busy="true"
+              className="grid grid-cols-1 gap-10 lg:grid-cols-12"
+            >
+              <div className="luxury-glass-shimmer aspect-[4/3] rounded-[28px] border border-white/[0.08] bg-[#0A1120]/75 lg:col-span-7" />
+              <div className="luxury-glass-shimmer min-h-[420px] rounded-[28px] border border-white/[0.08] bg-[#0A1120]/75 lg:col-span-5" />
+            </div>
+          ) : (
+            <div
+              data-testid="pdp-not-found-state"
+              className="mx-auto mt-12 max-w-lg rounded-[28px] border border-white/[0.1] bg-[#0A1120]/80 px-8 py-14 text-center backdrop-blur-2xl"
+            >
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300/35 bg-cyan-400/10 text-cyan-300">
+                <Store className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h1 className="mt-5 font-serif-editorial text-3xl font-light text-white">
+                {shopifyStatus?.connected
+                  ? 'Product Not Found'
+                  : 'Connect Shopify Storefront'}
+              </h1>
+              <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
+                {shopifyStatus?.connected
+                  ? 'This product is not currently published in your Shopify store.'
+                  : 'Set your public SHOPIFY_STOREFRONT_TOKEN to load live product details, LKR pricing, and inventory.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => onBackToProducts('all')}
+                className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-cyan-300/55 bg-cyan-400/14 px-6 text-xs font-semibold text-white transition-colors hover:bg-cyan-300 hover:text-[#05080F]"
+              >
+                <span>Back to Shop</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const displayTitle = liveDetail?.title || resolvedProduct.name;
   const vendorTag = (
     liveDetail?.vendor ||
-    `EZVIZ · ${getShopCategoryTag(product)}`
+    resolvedProduct.vendor ||
+    `EZVIZ · ${getShopCategoryTag(resolvedProduct)}`
   ).toUpperCase();
-  const unitPrice = activeVariant?.price ?? product.basePrice;
-  const compareAtPrice = activeVariant?.compareAtPrice ?? product.compareAtPrice;
+  const unitPrice = activeVariant?.price ?? resolvedProduct.basePrice;
+  const compareAtPrice =
+    activeVariant?.compareAtPrice ?? resolvedProduct.compareAtPrice;
   const savingsPct = calculateSavingsPercent(unitPrice, compareAtPrice);
   const isAvailable = Boolean(activeVariant?.availableForSale && unitPrice > 0);
   const hasMultipleVariants = variants.length > 1;
 
   const resolveCartVariantId = () => {
-    const matched = product.variants.find(
+    const matched = resolvedProduct.variants.find(
       (v) =>
         v.id === activeVariant?.id ||
         (activeVariant?.shopifyVariantId &&
           v.shopifyVariantId === activeVariant.shopifyVariantId)
     );
-    return matched?.id ?? product.variants[0]?.id ?? 'standard';
+    return matched?.id ?? resolvedProduct.variants[0]?.id ?? 'standard';
   };
 
   const handleAddToCartClick = () => {
     if (!isAvailable) return;
     onAddToCart({
-      product,
+      product: resolvedProduct,
       variantId: resolveCartVariantId(),
+      shopifyVariantId: activeVariant?.shopifyVariantId,
       includeInstallation: false,
       quantity,
     });
@@ -201,34 +295,32 @@ export function ProductDetailPage({
     if (!isAvailable || isBuyingNow) return;
     setBuyNotice(null);
 
-    if (shopifyStatus?.connected) {
+    const variantGid = activeVariant?.shopifyVariantId;
+    if (shopifyStatus?.connected && variantGid) {
       setIsBuyingNow(true);
-      const res = await createShopifyCheckout({
-        items: [
-          {
-            sku: product.sku,
-            name: displayTitle,
-            quantity,
-            shopifyVariantId: activeVariant?.shopifyVariantId,
-            variantLabel: activeVariant?.label,
-            includeInstallation: false,
-          },
-        ],
-      });
+      const res = await createShopifyCart([
+        { merchandiseId: variantGid, quantity },
+      ]);
       setIsBuyingNow(false);
 
-      if (res.ok && res.checkoutUrl) {
-        window.location.assign(res.checkoutUrl);
+      if (
+        res.ok &&
+        res.cart?.checkoutUrl &&
+        isSafeCheckoutUrl(res.cart.checkoutUrl, shopifyStatus.storeDomain ?? null)
+      ) {
+        window.location.assign(res.cart.checkoutUrl);
         return;
       }
       setBuyNotice(
-        'Opening local checkout drawer so you can complete your order right away.'
+        res.message ||
+          'Unable to redirect to Shopify Checkout right now. Opening your cart.'
       );
     }
 
     onBuyNow({
-      product,
+      product: resolvedProduct,
       variantId: resolveCartVariantId(),
+      shopifyVariantId: activeVariant?.shopifyVariantId,
       includeInstallation: false,
       quantity,
     });
@@ -309,7 +401,7 @@ export function ProductDetailPage({
             <PdpVisualStage
               media={mediaGallery}
               productName={displayTitle}
-              sku={product.sku}
+              sku={resolvedProduct.sku}
               isAvailable={isAvailable}
             />
           </motion.div>
@@ -358,7 +450,7 @@ export function ProductDetailPage({
                 transition={{ duration: 0.48, delay: 0.14, ease: EASE_CINEMATIC }}
                 className="mt-2 text-sm leading-relaxed text-slate-400"
               >
-                {product.tagline}
+                {resolvedProduct.tagline}
               </motion.p>
 
               {/* Live Shopify Stock Badge */}
@@ -835,7 +927,7 @@ export function ProductDetailPage({
                       </div>
                     ) : (
                       <div className="space-y-4 text-sm sm:text-[15px] leading-relaxed text-slate-300">
-                        <p>{product.description}</p>
+                        <p>{resolvedProduct.description}</p>
                         <p className="text-slate-400">
                           {profile.overviewSummary}
                         </p>
@@ -875,7 +967,7 @@ export function ProductDetailPage({
                       Technical Specifications
                     </h2>
                     <span className="font-mono text-xs text-slate-400">
-                      {product.sku}
+                      {resolvedProduct.sku}
                     </span>
                   </div>
 

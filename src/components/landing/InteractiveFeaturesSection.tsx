@@ -15,11 +15,13 @@ import {
 interface InteractiveFeaturesSectionProps {
   products: Product[];
   onInspectProduct: (product: Product) => void;
+  onExploreProducts?: () => void;
 }
 
 export function InteractiveFeaturesSection({
   products,
   onInspectProduct,
+  onExploreProducts,
 }: InteractiveFeaturesSectionProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [activeId, setActiveId] =
@@ -32,9 +34,15 @@ export function InteractiveFeaturesSection({
 
   const handleExploreMatching = () => {
     const target =
-      products.find((p) => p.id === activeFeature.productId) ?? products[0];
+      products.find(
+        (p) =>
+          p.id === activeFeature.productId ||
+          p.shopifyHandle === activeFeature.productId
+      ) ?? products[0];
     if (target) {
       onInspectProduct(target);
+    } else {
+      onExploreProducts?.();
     }
   };
 

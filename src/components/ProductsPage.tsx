@@ -7,12 +7,18 @@ import {
 } from 'motion/react';
 import {
   ChevronDown,
+  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
+  Store,
   X,
 } from 'lucide-react';
 import { Product, ProductCategory } from '../data/products';
+import {
+  DEFAULT_SHOPIFY_STORE_DOMAIN,
+  ShopifyStoreStatus,
+} from '../shopify/shopifyUtils';
 import {
   filterAndSortShopProducts,
   mapProductCategoryToShopFilter,
@@ -33,6 +39,8 @@ interface ProductsPageProps {
   products: Product[];
   selectedCategory: 'all' | ProductCategory;
   isLoading?: boolean;
+  shopifyStatus?: ShopifyStoreStatus;
+  onRetrySync?: () => void;
   onSelectCategory: (category: 'all' | ProductCategory) => void;
   onBackHome: () => void;
   onInspectProduct: (product: Product) => void;
@@ -51,6 +59,8 @@ export function ProductsPage({
   products,
   selectedCategory,
   isLoading = false,
+  shopifyStatus,
+  onRetrySync,
   onSelectCategory,
   onInspectProduct,
   onQuickAdd,
@@ -387,6 +397,79 @@ export function ProductsPage({
                 <LuxuryShopSkeletonCard key={`skeleton-${idx}`} index={idx} />
               ))}
             </div>
+          ) : products.length === 0 ? (
+            <motion.div
+              key="shopify-empty-or-disconnected"
+              data-testid={
+                shopifyStatus?.connected
+                  ? 'shop-store-empty-state'
+                  : 'shop-shopify-connect-state'
+              }
+              initial={
+                prefersReducedMotion ? false : { opacity: 0, y: 16, scale: 0.98 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.4, ease: EASE_CINEMATIC }}
+              className="mx-auto max-w-xl rounded-[28px] border border-white/[0.1] bg-[#0A1120]/78 px-8 py-14 text-center shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
+            >
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-cyan-300/35 bg-cyan-400/12 text-cyan-300">
+                <Store className="h-5 w-5" aria-hidden="true" />
+              </div>
+
+              {shopifyStatus?.connected ? (
+                <>
+                  <h2 className="mt-5 font-serif-editorial text-3xl font-light text-white">
+                    No Published Products Yet
+                  </h2>
+                  <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+                    Connected live to{' '}
+                    <span className="font-medium text-white">
+                      {shopifyStatus.shopName || 'your Shopify store'}
+                    </span>{' '}
+                    (
+                    <span className="font-mono text-xs text-cyan-200">
+                      {shopifyStatus.storeDomain || DEFAULT_SHOPIFY_STORE_DOMAIN}
+                    </span>
+                    ), but Shopify returned 0 published products for this
+                    Storefront channel.
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
+                    In Shopify Admin → Products, set your products to Active and
+                    publish them to your Headless / Storefront API sales
+                    channel, then click Refresh Catalog.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="mt-5 font-serif-editorial text-3xl font-light text-white">
+                    Connect Your Shopify Storefront
+                  </h2>
+                  <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
+                    {shopifyStatus?.error
+                      ? shopifyStatus.error
+                      : `Set your public Storefront API access token in SHOPIFY_STOREFRONT_TOKEN to load live products, LKR pricing, and inventory from ${
+                          shopifyStatus?.storeDomain ||
+                          DEFAULT_SHOPIFY_STORE_DOMAIN
+                        }.`}
+                  </p>
+                </>
+              )}
+
+              {onRetrySync ? (
+                <motion.button
+                  type="button"
+                  onClick={onRetrySync}
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.03 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+                  transition={SPRING_SNAPPY}
+                  data-testid="shop-retry-sync-btn"
+                  className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-cyan-300/55 bg-cyan-400/14 px-6 text-xs font-semibold text-white shadow-[0_0_28px_-6px_rgba(34,211,238,0.5)] transition-colors hover:bg-cyan-300 hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {shopifyStatus?.connected ? 'Refresh Catalog' : 'Retry Store Sync'}
+                </motion.button>
+              ) : null}
+            </motion.div>
           ) : visible.length === 0 ? (
             <motion.div
               key="empty-state"

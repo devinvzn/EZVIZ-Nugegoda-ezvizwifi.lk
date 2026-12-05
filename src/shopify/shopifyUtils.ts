@@ -14,10 +14,15 @@ export interface ShopifyRawVariantNode {
   compareAtPrice?: ShopifyMoney | null;
 }
 
+export const DEFAULT_SHOPIFY_STORE_DOMAIN =
+  'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com';
+export const DEFAULT_SHOPIFY_API_VERSION = '2026-10';
+
 export interface ShopifyRawProductNode {
   id: string;
   handle: string;
   title: string;
+  vendor?: string | null;
   description: string;
   createdAt?: string | null;
   productType?: string | null;
@@ -26,6 +31,12 @@ export interface ShopifyRawProductNode {
   featuredImage?: {
     url: string;
     altText?: string | null;
+  } | null;
+  images?: {
+    nodes: Array<{
+      url: string;
+      altText?: string | null;
+    }>;
   } | null;
   variants: {
     nodes: ShopifyRawVariantNode[];
@@ -36,11 +47,13 @@ export interface ShopifyStoreStatus {
   configured: boolean;
   connected: boolean;
   storeDomain?: string;
+  apiVersion?: string;
   shopName?: string;
   currencyCode?: string;
   shopUrl?: string;
   matchedCount?: number;
   shopifyProductCount?: number;
+  privateTokenRejected?: boolean;
   error?: string;
 }
 
@@ -258,7 +271,6 @@ export function normalizeSafeVideoEmbedUrl(raw: string | undefined | null): stri
   }
 }
 
-const DEFAULT_FALLBACK_IMAGE = '/src/assets/images/official/h8c-pro-4k.png';
 
 const PRIVATE_OR_BLOCKED_HOST_PATTERNS = [
   /^localhost$/i,
@@ -320,11 +332,35 @@ export function normalizeShopifyDomain(raw: string | undefined): string | null {
 
 /**
  * Validates Shopify Storefront API version string (YYYY-MM).
+ * Defaults to latest stable version (2026-10).
  */
 export function normalizeShopifyApiVersion(raw: string | undefined): string {
-  if (!raw || typeof raw !== 'string') return '2025-01';
+  if (!raw || typeof raw !== 'string') return DEFAULT_SHOPIFY_API_VERSION;
   const cleaned = raw.trim();
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(cleaned) ? cleaned : '2025-01';
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(cleaned)
+    ? cleaned
+    : DEFAULT_SHOPIFY_API_VERSION;
+}
+
+/**
+ * Ensures the token is a non-empty Shopify public Storefront access token
+ * and explicitly rejects private/Admin tokens (shpat_*, shpss_*).
+ */
+export function isPrivateShopifyToken(raw: string | undefined | null): boolean {
+  if (!raw || typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  return /^shp(?:at|ss|ca)_/i.test(trimmed);
+}
+
+export function isValidPublicStorefrontToken(
+  raw: string | undefined | null
+): raw is string {
+  if (!raw || typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (trimmed.length < 8 || trimmed.length > 256) return false;
+  if (/\s/.test(trimmed)) return false;
+  if (isPrivateShopifyToken(trimmed)) return false;
+  return true;
 }
 
 /**
@@ -443,6 +479,9 @@ export function mapShopifyProductToStoreProduct(
     .filter((p) => p > 0);
   const basePrice = prices.length > 0 ? Math.min(...prices) : 0;
 
+  const currencyCode =
+    rawVariants.find((v) => v.price?.currencyCode)?.price.currencyCode || 'LKR';
+
   const firstCompare = rawVariants
     .map((v) => parseMoneyAmount(v.compareAtPrice?.amount))
     .find((p) => p > basePrice);
@@ -455,6 +494,7 @@ export function mapShopifyProductToStoreProduct(
     rawVariants.length > 0
       ? rawVariants.map((v, idx) => {
           const variantPrice = parseMoneyAmount(v.price?.amount);
+          const variantCompare = parseMoneyAmount(v.compareAtPrice?.amount);
           const label =
             v.title && v.title !== 'Default Title'
               ? v.title
@@ -463,6 +503,10 @@ export function mapShopifyProductToStoreProduct(
             id: `shopify-v-${idx + 1}`,
             label,
             priceDelta: Math.max(0, variantPrice - basePrice),
+            price: variantPrice,
+            compareAtPrice:
+              variantCompare > variantPrice ? variantCompare : undefined,
+            availableForSale: Boolean(v.availableForSale && variantPrice > 0),
             note: v.availableForSale ? 'In stock on Shopify' : 'Currently out of stock',
             shopifyVariantId: isValidShopifyVariantGid(v.id) ? v.id : undefined,
           };
@@ -472,46 +516,69 @@ export function mapShopifyProductToStoreProduct(
             id: 'standard',
             label: 'Standard Unit',
             priceDelta: 0,
-            note: 'Shopify store listing',
+            price: basePrice,
+            availableForSale: Boolean(node.availableForSale && basePrice > 0),
+            note: node.availableForSale
+              ? 'In stock on Shopify'
+              : 'Currently out of stock',
           },
         ];
 
   const cleanDesc =
     node.description?.trim() ||
-    `${node.title} — synced directly from your official Shopify store catalog.`;
-  const imageUrl = isSafeImageUrl(node.featuredImage?.url)
-    ? (node.featuredImage!.url as string)
-    : DEFAULT_FALLBACK_IMAGE;
+    `${node.title} — synced live from our Shopify store.`;
+
+  // Collect all safe Shopify images (featuredImage first, followed by images.nodes)
+  const collectedImages: Array<{ url: string; alt: string }> = [];
+  const seenImageUrls = new Set<string>();
+  const addImage = (url?: string | null, alt?: string | null) => {
+    if (!isSafeImageUrl(url) || !url) return;
+    if (seenImageUrls.has(url)) return;
+    seenImageUrls.add(url);
+    collectedImages.push({
+      url,
+      alt: alt?.trim() || node.title.trim(),
+    });
+  };
+  addImage(node.featuredImage?.url, node.featuredImage?.altText);
+  for (const img of node.images?.nodes ?? []) {
+    addImage(img.url, img.altText);
+  }
+
+  const imageUrl = collectedImages[0]?.url ?? '';
 
   return {
     id: `shopify-${node.handle}`,
     sku: primarySku,
     name: node.title.trim(),
+    vendor: node.vendor?.trim() || undefined,
+    currencyCode,
     category,
     categoryLabel,
     shortSpec:
       node.productType?.trim() ||
       (node.tags && node.tags.length > 0
         ? node.tags.slice(0, 3).join(' · ')
-        : 'Shopify Store Item'),
+        : 'EZVIZ Smart Security'),
     tagline:
       cleanDesc.length > 110 ? `${cleanDesc.slice(0, 107).trim()}...` : cleanDesc,
     description: cleanDesc,
     basePrice,
     compareAtPrice: firstCompare,
     image: imageUrl,
-    inStock: node.availableForSale,
+    images: collectedImages,
+    inStock: Boolean(node.availableForSale),
     isBestSeller: (node.tags ?? []).some((t) =>
       /best[\s-]?seller|featured/i.test(t)
     ),
-    warranty: '2-Year Local Warranty (EZVIZ Nugegoda)',
+    warranty: '1-Year EZVIZ Local Warranty',
     featuredRank: rank,
     installationEligible: category !== 'nvr-storage',
     variants,
     specs: [
       { label: 'SKU', value: primarySku },
       { label: 'Category', value: categoryLabel },
-      { label: 'Catalog Source', value: 'Shopify Store Sync' },
+      { label: 'Currency', value: currencyCode },
       {
         label: 'Availability',
         value: node.availableForSale ? 'In Stock' : 'Out of Stock',
@@ -782,7 +849,7 @@ export function mapShopifyCartResponse(
       parseMoneyAmount(node.cost?.totalAmount?.amount) || unitPrice * qty;
     const rawImg =
       merch?.image?.url || merch?.product?.featuredImage?.url || '';
-    const image = isSafeImageUrl(rawImg) ? rawImg : DEFAULT_FALLBACK_IMAGE;
+    const image = isSafeImageUrl(rawImg) ? rawImg : '';
 
     const quantityAvailable =
       typeof merch?.quantityAvailable === 'number' &&

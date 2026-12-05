@@ -14,11 +14,19 @@ export interface StorageVariant {
   priceDelta: number;
   note: string;
   shopifyVariantId?: string;
+  availableForSale?: boolean;
+  price?: number;
+  compareAtPrice?: number;
 }
 
 export interface ProductSpec {
   label: string;
   value: string;
+}
+
+export interface ProductImage {
+  url: string;
+  alt: string;
 }
 
 export interface Product {
@@ -32,7 +40,10 @@ export interface Product {
   description: string;
   basePrice: number;
   compareAtPrice?: number;
+  currencyCode?: string;
+  vendor?: string;
   image: string;
+  images?: ProductImage[];
   inStock: boolean;
   isBestSeller?: boolean;
   warranty: string;

@@ -39,6 +39,7 @@ const LOCAL_CART_LINES_KEY = 'ezviz_luxury_cart_lines_v1';
 export interface AddCartItemParams {
   product: Product;
   variantId?: string;
+  shopifyVariantId?: string;
   quantity?: number;
   openDrawer?: boolean;
 }
@@ -241,15 +242,30 @@ export function CartProvider({
     async ({
       product,
       variantId,
+      shopifyVariantId,
       quantity = 1,
       openDrawer = true,
     }: AddCartItemParams) => {
-      if (!product.inStock || product.basePrice <= 0) return;
-
       const selectedVariant =
-        product.variants.find((v) => v.id === variantId) ?? product.variants[0];
+        product.variants.find(
+          (v) =>
+            v.id === variantId ||
+            (shopifyVariantId && v.shopifyVariantId === shopifyVariantId)
+        ) ?? product.variants[0];
+      const resolvedVariantGid =
+        shopifyVariantId ?? selectedVariant?.shopifyVariantId;
+      const unitPrice =
+        typeof selectedVariant?.price === 'number' && selectedVariant.price > 0
+          ? selectedVariant.price
+          : product.basePrice + (selectedVariant?.priceDelta ?? 0);
+      const isVariantAvailable =
+        typeof selectedVariant?.availableForSale === 'boolean'
+          ? selectedVariant.availableForSale
+          : product.inStock;
+
+      if (!isVariantAvailable || unitPrice <= 0) return;
+
       const safeQty = Math.max(1, Math.min(20, Math.round(quantity)));
-      const unitPrice = product.basePrice + (selectedVariant?.priceDelta ?? 0);
       const handle = getProductHandle(product);
 
       setCartError(null);
@@ -257,38 +273,41 @@ export function CartProvider({
         setIsOpen(true);
       }
 
-      // Live Shopify Storefront API path when connected & variant has Shopify GID
-      if (shopifyConnected && selectedVariant?.shopifyVariantId) {
+      // Live Shopify Storefront API cartCreate / cartLinesAdd path
+      if (shopifyConnected && resolvedVariantGid) {
         setIsMutating(true);
         try {
-          const response =
+          const lineInput = [
+            {
+              merchandiseId: resolvedVariantGid,
+              quantity: safeQty,
+            },
+          ];
+
+          let response =
             cartId && isValidShopifyCartGid(cartId)
-              ? await addShopifyCartLines(cartId, [
-                  {
-                    merchandiseId: selectedVariant.shopifyVariantId,
-                    quantity: safeQty,
-                  },
-                ])
-              : await createShopifyCart([
-                  {
-                    merchandiseId: selectedVariant.shopifyVariantId,
-                    quantity: safeQty,
-                  },
-                ]);
+              ? await addShopifyCartLines(cartId, lineInput)
+              : await createShopifyCart(lineInput);
+
+          // If an older stored Shopify cart expired, create a fresh Shopify cart automatically
+          if ((!response.ok || !response.cart) && cartId) {
+            response = await createShopifyCart(lineInput);
+          }
 
           if (response.ok && response.cart) {
             applyShopifyCart(response.cart);
             return;
           }
-          if (response.message) {
-            setCartError(response.message);
-          }
+          setCartError(
+            response.message || 'Unable to add this item to your Shopify cart.'
+          );
+          return;
         } finally {
           setIsMutating(false);
         }
       }
 
-      // Seamless local persisted cart path (when Shopify credentials are unset in preview)
+      // Local fallback when Storefront API is not yet connected
       const localLineId = `${product.id}::${selectedVariant?.id ?? 'default'}`;
       setLines((prev) => {
         const result = upsertLocalCartLine(prev, {
@@ -298,17 +317,17 @@ export function CartProvider({
           title: product.name,
           variantId: selectedVariant?.id ?? 'default',
           variantTitle: selectedVariant?.label ?? '',
-          shopifyVariantId: selectedVariant?.shopifyVariantId,
+          shopifyVariantId: resolvedVariantGid,
           sku: product.sku,
           image: product.image,
           unitPrice,
           quantity: safeQty,
-          availableForSale: product.inStock,
+          availableForSale: isVariantAvailable,
           quantityAvailable: null,
-          currencyCode: 'LKR',
+          currencyCode: product.currencyCode || 'LKR',
         });
         if (result.cappedAtStock) {
-          setCartError('Adjusted to maximum available stock for this camera.');
+          setCartError('Adjusted to maximum available stock for this item.');
         }
         return result.lines;
       });
@@ -459,11 +478,11 @@ export function CartProvider({
       }
     }
 
-    // 3. Preview fallback when Shopify env credentials are not yet configured
+    // 3. Notice when SHOPIFY_STOREFRONT_TOKEN is not yet configured
     return {
       redirected: false,
       notice:
-        'Connect your Shopify Storefront credentials to enable hosted Shopify Checkout, or complete this order instantly via WhatsApp.',
+        'Add your public Shopify Storefront access token (SHOPIFY_STOREFRONT_TOKEN) to redirect directly to Shopify Checkout, or complete this order via WhatsApp.',
       whatsAppMessage: buildLuxuryCartWhatsAppMessage(lines, summary.subtotal),
     };
   }, [
