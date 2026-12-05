@@ -407,11 +407,17 @@ export function buildValidatedCartCreateLines(
   return validated;
 }
 
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return PRIVATE_OR_BLOCKED_HOST_PATTERNS.some((pattern) => pattern.test(lower));
+}
+
 /**
- * Normalizes a Shopify Storefront `checkoutUrl` so redirects strictly target
- * the configured Shopify store domain (defaulting to
- * `ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com`) over HTTPS and never land on
- * `lovable.app` or untrusted origins.
+ * Normalizes a Shopify Storefront `checkoutUrl` returned by `cartCreate` or `cart`.
+ * Accepts any valid public HTTPS checkout URL returned by Shopify (including custom
+ * checkout domains such as `checkout.ezvizwifi.lk` as well as `.myshopify.com`,
+ * `checkout.shopify.com`, and `shop.app`), while blocking unsafe protocols,
+ * embedded credentials, private/local hosts, and legacy `lovable.app` redirects.
  */
 export function normalizeShopifyCheckoutUrl(
   rawUrl: unknown,
@@ -432,7 +438,7 @@ export function normalizeShopifyCheckoutUrl(
 
     // Never allow redirects to legacy lovable.app domains.
     // If Shopify still returned a valid checkout path under a legacy primary domain,
-    // rewrite the origin strictly onto the target myshopify.com domain.
+    // rewrite the origin strictly onto the target store domain.
     if (isBlockedLegacyHost(host)) {
       if (!VALID_SHOPIFY_CHECKOUT_PATH_REGEX.test(parsed.pathname)) {
         return null;
@@ -440,43 +446,25 @@ export function normalizeShopifyCheckoutUrl(
       return `https://${targetDomain}${parsed.pathname}${parsed.search}${parsed.hash}`;
     }
 
-    // Direct match on the target Shopify store domain
-    if (host === targetDomain || host.endsWith(`.${targetDomain}`)) {
-      return parsed.toString();
+    // Reject loopback, private IP, or malformed hostnames
+    if (isPrivateOrLocalHostname(host) || !normalizeShopifyDomain(host)) {
+      return null;
     }
 
-    // Valid Shopify checkout path returned on another *.myshopify.com alias ->
-    // strictly target the configured store domain.
-    if (
-      host.endsWith('.myshopify.com') &&
-      VALID_SHOPIFY_CHECKOUT_PATH_REGEX.test(parsed.pathname)
-    ) {
-      return `https://${targetDomain}${parsed.pathname}${parsed.search}${parsed.hash}`;
-    }
-
-    // Native Shopify hosted checkout infrastructure
-    if (
-      host === 'checkout.shopify.com' ||
-      host === 'shop.app' ||
-      host.endsWith('.shop.app')
-    ) {
-      return parsed.toString();
-    }
-
-    return null;
+    return parsed.toString();
   } catch {
     return null;
   }
 }
 
 /**
- * Verifies that a checkout URL returned by Shopify uses HTTPS, never targets
- * blocked legacy domains (`lovable.app`), and belongs to the configured store
- * domain or Shopify checkout infrastructure.
+ * Verifies that a checkout URL returned by Shopify uses HTTPS, has no embedded
+ * credentials, targets a valid public domain (such as `checkout.ezvizwifi.lk`
+ * or `*.myshopify.com`), and never targets blocked legacy domains (`lovable.app`).
  */
 export function isSafeCheckoutUrl(
   rawUrl: unknown,
-  configuredDomain: string | null
+  _configuredDomain?: string | null
 ): boolean {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
   try {
@@ -486,26 +474,9 @@ export function isSafeCheckoutUrl(
 
     const host = parsed.hostname.toLowerCase();
     if (isBlockedLegacyHost(host)) return false;
+    if (isPrivateOrLocalHostname(host)) return false;
 
-    const normalizedConfigured = normalizeShopifyDomain(
-      configuredDomain ?? undefined
-    );
-    if (
-      host === 'shop.app' ||
-      host.endsWith('.shop.app') ||
-      host === 'checkout.shopify.com' ||
-      host.endsWith('.myshopify.com')
-    ) {
-      return true;
-    }
-    if (
-      normalizedConfigured &&
-      (host === normalizedConfigured ||
-        host.endsWith(`.${normalizedConfigured}`))
-    ) {
-      return true;
-    }
-    return false;
+    return Boolean(normalizeShopifyDomain(host));
   } catch {
     return false;
   }

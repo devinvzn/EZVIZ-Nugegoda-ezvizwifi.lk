@@ -276,6 +276,14 @@ export function CartDrawer({
           whatsAppMessage: result.whatsAppMessage,
         });
       }
+    } catch (err) {
+      console.error('[CartDrawer] Checkout handler threw an exception:', err);
+      setCheckoutNotice({
+        message:
+          err instanceof Error && err.message
+            ? err.message
+            : 'Unable to initiate Shopify Checkout right now. Please try again.',
+      });
     } finally {
       setCheckoutBusy(false);
     }

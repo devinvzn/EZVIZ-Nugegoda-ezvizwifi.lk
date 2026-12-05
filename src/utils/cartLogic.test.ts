@@ -129,11 +129,11 @@ describe('Shopify Cart GID validators and mapper', () => {
     assert.equal(isValidShopifyCartLineGid('bad-line-id'), false);
   });
 
-  it('maps raw Shopify cart payload safely and rejects unsafe checkoutUrl', () => {
+  it('maps raw Shopify cart payload with custom checkout domain safely and rejects non-HTTPS checkoutUrl', () => {
     const mapped = mapShopifyCartResponse(
       {
         id: 'gid://shopify/Cart/Z2NwLXVzLWNlbnRyYWwxOjAxSjEyMw?key=tok123',
-        checkoutUrl: 'https://ezvizwifi.myshopify.com/cart/c/tok123',
+        checkoutUrl: 'https://checkout.ezvizwifi.lk/cart/c/tok123',
         totalQuantity: 2,
         cost: {
           subtotalAmount: { amount: '49000.00', currencyCode: 'LKR' },
@@ -165,25 +165,29 @@ describe('Shopify Cart GID validators and mapper', () => {
           ],
         },
       },
-      'ezvizwifi.myshopify.com'
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
     );
 
     assert.ok(mapped);
+    assert.equal(
+      mapped.checkoutUrl,
+      'https://checkout.ezvizwifi.lk/cart/c/tok123'
+    );
     assert.equal(mapped.totalQuantity, 2);
     assert.equal(mapped.subtotal, 49000);
     assert.equal(mapped.lines.length, 1);
     assert.equal(mapped.lines[0].quantityAvailable, 5);
     assert.equal(mapped.lines[0].productHandle, 'ezviz-h9c-dual-lens');
 
-    // Rejects untrusted checkout domain
+    // Rejects unsafe non-HTTPS checkoutUrl
     const unsafe = mapShopifyCartResponse(
       {
         id: 'gid://shopify/Cart/Z2NwLXVzLWNlbnRyYWwxOjAxSjEyMw?key=tok123',
-        checkoutUrl: 'https://evil-phishing.example.com/checkout',
+        checkoutUrl: 'javascript:alert(1)',
         totalQuantity: 1,
         lines: { nodes: [] },
       },
-      'ezvizwifi.myshopify.com'
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
     );
     assert.equal(unsafe, null);
   });

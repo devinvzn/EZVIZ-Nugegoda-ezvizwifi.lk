@@ -320,23 +320,36 @@ export function ProductDetailPage({
     ]);
     if (shopifyStatus?.connected && validatedLines.length > 0) {
       setIsBuyingNow(true);
-      const res = await createShopifyCart(validatedLines);
-      setIsBuyingNow(false);
+      try {
+        const res = await createShopifyCart(validatedLines);
+        const targetDomain =
+          shopifyStatus.storeDomain || DEFAULT_SHOPIFY_STORE_DOMAIN;
+        const safeCheckoutUrl = res.ok
+          ? normalizeShopifyCheckoutUrl(res.cart?.checkoutUrl, targetDomain)
+          : null;
 
-      const targetDomain =
-        shopifyStatus.storeDomain || DEFAULT_SHOPIFY_STORE_DOMAIN;
-      const safeCheckoutUrl = res.ok
-        ? normalizeShopifyCheckoutUrl(res.cart?.checkoutUrl, targetDomain)
-        : null;
-
-      if (safeCheckoutUrl) {
-        window.location.href = safeCheckoutUrl;
-        return;
-      }
-      setBuyNotice(
-        res.message ||
+        if (safeCheckoutUrl) {
+          window.location.assign(safeCheckoutUrl);
+          return;
+        }
+        console.error('[PDP Buy Now] Failed to redirect after cartCreate:', {
+          ok: res.ok,
+          code: res.code,
+          message: res.message,
+          rawCheckoutUrl: res.cart?.checkoutUrl,
+        });
+        setBuyNotice(
+          res.message ||
+            'Unable to redirect to Shopify Checkout right now. Opening your cart.'
+        );
+      } catch (err) {
+        console.error('[PDP Buy Now] Unexpected checkout exception:', err);
+        setBuyNotice(
           'Unable to redirect to Shopify Checkout right now. Opening your cart.'
-      );
+        );
+      } finally {
+        setIsBuyingNow(false);
+      }
     }
 
     onBuyNow({

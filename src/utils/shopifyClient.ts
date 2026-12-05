@@ -1064,6 +1064,10 @@ export async function createShopifyCart(
 
     const userErrors = gqlRes.data?.cartCreate?.userErrors ?? [];
     if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
+      console.error('[Shopify Storefront] cartCreate returned errors:', {
+        graphqlErrors: gqlRes.errors,
+        userErrors,
+      });
       return {
         ok: false,
         configured: true,
@@ -1073,17 +1077,22 @@ export async function createShopifyCart(
       };
     }
 
-    const mapped = mapShopifyCartResponse(
-      gqlRes.data?.cartCreate?.cart,
-      config.domain
-    );
+    const rawCart = gqlRes.data?.cartCreate?.cart;
+    const mapped = mapShopifyCartResponse(rawCart, config.domain);
+    if (!mapped) {
+      console.error('[Shopify Storefront] cartCreate response could not be mapped:', {
+        rawCartId: rawCart?.id,
+        rawCheckoutUrl: rawCart?.checkoutUrl,
+      });
+    }
     return {
       ok: Boolean(mapped),
       configured: true,
       connected: true,
       cart: mapped,
     };
-  } catch {
+  } catch (err) {
+    console.error('[Shopify Storefront] cartCreate failed with exception:', err);
     return {
       ok: false,
       configured: true,

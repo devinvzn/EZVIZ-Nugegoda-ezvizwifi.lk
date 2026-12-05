@@ -439,61 +439,80 @@ export function CartProvider({
 
     const targetDomain = shopifyStoreDomain || DEFAULT_SHOPIFY_STORE_DOMAIN;
 
-    // Create a fresh Shopify checkout session via the Storefront API `cartCreate`
-    // mutation using strictly validated ProductVariant GIDs and integer quantities.
-    if (shopifyConnected) {
-      const validatedLines = buildValidatedCartCreateLines(
-        lines.map((l) => ({
-          merchandiseId: l.shopifyVariantId,
-          quantity: l.quantity,
-        }))
-      );
+    try {
+      // Create a fresh Shopify checkout session via the Storefront API `cartCreate`
+      // mutation using strictly validated ProductVariant GIDs and integer quantities.
+      if (shopifyConnected) {
+        const validatedLines = buildValidatedCartCreateLines(
+          lines.map((l) => ({
+            merchandiseId: l.shopifyVariantId,
+            quantity: l.quantity,
+          }))
+        );
 
-      if (validatedLines.length > 0) {
-        setIsMutating(true);
-        try {
-          const created = await createShopifyCart(validatedLines);
-          const safeCheckoutUrl = created.ok
-            ? normalizeShopifyCheckoutUrl(created.cart?.checkoutUrl, targetDomain)
-            : null;
+        if (validatedLines.length > 0) {
+          setIsMutating(true);
+          try {
+            const created = await createShopifyCart(validatedLines);
+            const safeCheckoutUrl = created.ok
+              ? normalizeShopifyCheckoutUrl(
+                  created.cart?.checkoutUrl,
+                  targetDomain
+                )
+              : null;
 
-          if (created.ok && created.cart && safeCheckoutUrl) {
-            applyShopifyCart({
-              ...created.cart,
-              checkoutUrl: safeCheckoutUrl,
+            if (created.ok && created.cart && safeCheckoutUrl) {
+              applyShopifyCart({
+                ...created.cart,
+                checkoutUrl: safeCheckoutUrl,
+              });
+              window.location.assign(safeCheckoutUrl);
+              return { redirected: true };
+            }
+
+            console.error('[Shopify Checkout] Failed to redirect after cartCreate:', {
+              ok: created.ok,
+              code: created.code,
+              message: created.message,
+              rawCheckoutUrl: created.cart?.checkoutUrl,
             });
-            window.location.href = safeCheckoutUrl;
-            return { redirected: true };
+            setCartError(
+              created.message ||
+                'Unable to initiate Shopify Checkout right now. Please try again.'
+            );
+            return { redirected: false };
+          } finally {
+            setIsMutating(false);
           }
+        }
 
-          setCartError(
-            created.message ||
-              'Unable to initiate Shopify Checkout right now. Please try again.'
-          );
-          return { redirected: false };
-        } finally {
-          setIsMutating(false);
+        // Fallback if a valid live Shopify checkoutUrl already exists on the cart
+        const existingSafeUrl = normalizeShopifyCheckoutUrl(
+          checkoutUrl,
+          targetDomain
+        );
+        if (existingSafeUrl) {
+          window.location.assign(existingSafeUrl);
+          return { redirected: true };
         }
       }
 
-      // Fallback only if a valid live Shopify checkoutUrl already exists for this cart
-      const existingSafeUrl = normalizeShopifyCheckoutUrl(
-        checkoutUrl,
-        targetDomain
+      // Notice when VITE_SHOPIFY_STOREFRONT_TOKEN is not yet configured
+      return {
+        redirected: false,
+        notice:
+          'Add your public Shopify Storefront access token (VITE_SHOPIFY_STOREFRONT_TOKEN) to redirect directly to Shopify Checkout, or complete this order via WhatsApp.',
+        whatsAppMessage: buildLuxuryCartWhatsAppMessage(lines, summary.subtotal),
+      };
+    } catch (err) {
+      console.error('[Shopify Checkout] Unexpected error during proceedToCheckout:', err);
+      setCartError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to initiate Shopify Checkout right now. Please try again.'
       );
-      if (existingSafeUrl) {
-        window.location.href = existingSafeUrl;
-        return { redirected: true };
-      }
+      return { redirected: false };
     }
-
-    // Notice when VITE_SHOPIFY_STOREFRONT_TOKEN is not yet configured
-    return {
-      redirected: false,
-      notice:
-        'Add your public Shopify Storefront access token (VITE_SHOPIFY_STOREFRONT_TOKEN) to redirect directly to Shopify Checkout, or complete this order via WhatsApp.',
-      whatsAppMessage: buildLuxuryCartWhatsAppMessage(lines, summary.subtotal),
-    };
   }, [
     lines,
     checkoutUrl,

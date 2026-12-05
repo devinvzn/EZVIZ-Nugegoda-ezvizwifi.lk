@@ -79,7 +79,14 @@ test('isValidShopifyVariantGid accepts only strict ProductVariant GIDs', () => {
   assert.equal(isValidShopifyVariantGid('javascript:alert(1)'), false);
 });
 
-test('isSafeCheckoutUrl allows only HTTPS Shopify or configured store checkout hosts', () => {
+test('isSafeCheckoutUrl allows valid public HTTPS Shopify and custom checkout hosts while blocking unsafe URLs', () => {
+  assert.equal(
+    isSafeCheckoutUrl(
+      'https://checkout.ezvizwifi.lk/cart/c/abc123?key=xyz',
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
+    ),
+    true
+  );
   assert.equal(
     isSafeCheckoutUrl(
       'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/abc123',
@@ -92,25 +99,28 @@ test('isSafeCheckoutUrl allows only HTTPS Shopify or configured store checkout h
     true
   );
   assert.equal(
-    isSafeCheckoutUrl(
-      'https://checkout.ezvizwifi.lk/cart/c/123',
-      'ezvizwifi.lk'
-    ),
-    true
-  );
-  assert.equal(
     isSafeCheckoutUrl('javascript:alert(1)', 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'),
     false
   );
   assert.equal(
     isSafeCheckoutUrl(
-      'http://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/123',
+      'http://checkout.ezvizwifi.lk/cart/c/123',
       'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
     ),
     false
   );
   assert.equal(
-    isSafeCheckoutUrl('https://evil.example.com/phish', 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'),
+    isSafeCheckoutUrl(
+      'https://localhost/cart/c/123',
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
+    ),
+    false
+  );
+  assert.equal(
+    isSafeCheckoutUrl(
+      'https://user:pass@checkout.ezvizwifi.lk/cart/c/123',
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
+    ),
     false
   );
   assert.equal(
@@ -123,7 +133,14 @@ test('isSafeCheckoutUrl allows only HTTPS Shopify or configured store checkout h
   assert.equal(normalizeShopifyDomain('ezviz-wifi.lovable.app'), null);
 });
 
-test('normalizeShopifyCheckoutUrl strictly targets store domain and rewrites or rejects lovable.app URLs', () => {
+test('normalizeShopifyCheckoutUrl allows custom checkout.ezvizwifi.lk and rewrites or rejects unsafe URLs', () => {
+  const customCheckoutUrl =
+    'https://checkout.ezvizwifi.lk/cart/c/tok123?key=abc';
+  assert.equal(
+    normalizeShopifyCheckoutUrl(customCheckoutUrl, DEFAULT_SHOPIFY_STORE_DOMAIN),
+    customCheckoutUrl
+  );
+
   const validStoreUrl =
     'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/tok123?key=abc';
   assert.equal(
@@ -132,7 +149,7 @@ test('normalizeShopifyCheckoutUrl strictly targets store domain and rewrites or 
   );
 
   // If Shopify ever returns a valid checkout path under a legacy lovable.app domain,
-  // rewrite strictly onto ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com
+  // rewrite strictly onto the target store domain
   assert.equal(
     normalizeShopifyCheckoutUrl(
       'https://ezviz-wifi-hub.lovable.app/cart/c/tok123?key=abc',
@@ -150,17 +167,24 @@ test('normalizeShopifyCheckoutUrl strictly targets store domain and rewrites or 
     null
   );
 
-  // Reject phishing or non-HTTPS URLs
+  // Reject non-HTTPS, javascript:, and local/private hosts
   assert.equal(
     normalizeShopifyCheckoutUrl(
-      'https://evil.example.com/cart/c/tok123',
+      'http://checkout.ezvizwifi.lk/cart/c/tok123',
       DEFAULT_SHOPIFY_STORE_DOMAIN
     ),
     null
   );
   assert.equal(
     normalizeShopifyCheckoutUrl(
-      'http://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/tok123',
+      'https://127.0.0.1/cart/c/tok123',
+      DEFAULT_SHOPIFY_STORE_DOMAIN
+    ),
+    null
+  );
+  assert.equal(
+    normalizeShopifyCheckoutUrl(
+      'javascript:alert(1)',
       DEFAULT_SHOPIFY_STORE_DOMAIN
     ),
     null
