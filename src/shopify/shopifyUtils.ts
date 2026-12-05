@@ -895,3 +895,48 @@ export function mapShopifyCartResponse(
     lines,
   };
 }
+
+export interface BrowserShopifyEnvInput {
+  VITE_SHOPIFY_STORE_DOMAIN?: string;
+  VITE_SHOPIFY_STOREFRONT_TOKEN?: string;
+  VITE_SHOPIFY_API_VERSION?: string;
+}
+
+export interface BrowserShopifyConfig {
+  configured: boolean;
+  domain: string | null;
+  token: string | null;
+  apiVersion: string;
+  endpoint: string | null;
+  privateTokenRejected: boolean;
+}
+
+/**
+ * Resolves and validates browser-side Shopify Storefront API settings
+ * from VITE_SHOPIFY_* environment variables. Strictly blocks private/Admin tokens.
+ */
+export function resolveBrowserShopifyConfig(
+  env: BrowserShopifyEnvInput
+): BrowserShopifyConfig {
+  const domain =
+    normalizeShopifyDomain(env.VITE_SHOPIFY_STORE_DOMAIN) ||
+    normalizeShopifyDomain(DEFAULT_SHOPIFY_STORE_DOMAIN);
+  const rawToken =
+    typeof env.VITE_SHOPIFY_STOREFRONT_TOKEN === 'string'
+      ? env.VITE_SHOPIFY_STOREFRONT_TOKEN.trim()
+      : '';
+  const apiVersion = normalizeShopifyApiVersion(env.VITE_SHOPIFY_API_VERSION);
+  const privateTokenRejected = isPrivateShopifyToken(rawToken);
+  const token = isValidPublicStorefrontToken(rawToken) ? rawToken : null;
+  const configured = Boolean(domain && token && !privateTokenRejected);
+
+  return {
+    configured,
+    domain,
+    token,
+    apiVersion,
+    endpoint:
+      domain ? `https://${domain}/api/${apiVersion}/graphql.json` : null,
+    privateTokenRejected,
+  };
+}

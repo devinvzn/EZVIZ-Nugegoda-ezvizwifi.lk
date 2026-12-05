@@ -447,7 +447,7 @@ export function ProductsPage({
                   <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
                     {shopifyStatus?.error
                       ? shopifyStatus.error
-                      : `Set your public Storefront API access token in SHOPIFY_STOREFRONT_TOKEN to load live products, LKR pricing, and inventory from ${
+                      : `Set your public Storefront API access token in VITE_SHOPIFY_STOREFRONT_TOKEN to load live products, LKR pricing, and inventory from ${
                           shopifyStatus?.storeDomain ||
                           DEFAULT_SHOPIFY_STORE_DOMAIN
                         }.`}

@@ -12,6 +12,7 @@ import {
   mergeCatalogWithShopify,
   normalizeShopifyApiVersion,
   normalizeShopifyDomain,
+  resolveBrowserShopifyConfig,
   ShopifyRawProductNode,
   validateCheckoutRequestBody,
 } from './shopifyUtils';
@@ -256,4 +257,34 @@ test('validateCheckoutRequestBody validates quantities, SKUs, and GIDs strictly'
     }).valid,
     false
   );
+});
+
+test('resolveBrowserShopifyConfig builds GraphQL endpoint from VITE_SHOPIFY_* vars and blocks private tokens', () => {
+  const valid = resolveBrowserShopifyConfig({
+    VITE_SHOPIFY_STORE_DOMAIN: 'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/',
+    VITE_SHOPIFY_STOREFRONT_TOKEN: '9b2f8d4e1a7c5e3f6a8b0c2d4e6f8a1b',
+    VITE_SHOPIFY_API_VERSION: '2026-10',
+  });
+  assert.equal(valid.configured, true);
+  assert.equal(valid.privateTokenRejected, false);
+  assert.equal(valid.domain, 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com');
+  assert.equal(valid.apiVersion, '2026-10');
+  assert.equal(
+    valid.endpoint,
+    'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/api/2026-10/graphql.json'
+  );
+
+  const rejected = resolveBrowserShopifyConfig({
+    VITE_SHOPIFY_STORE_DOMAIN: 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com',
+    VITE_SHOPIFY_STOREFRONT_TOKEN: 'shpat_secret_private_admin_token',
+    VITE_SHOPIFY_API_VERSION: '2026-10',
+  });
+  assert.equal(rejected.configured, false);
+  assert.equal(rejected.privateTokenRejected, true);
+  assert.equal(rejected.token, null);
+
+  const defaults = resolveBrowserShopifyConfig({});
+  assert.equal(defaults.configured, false);
+  assert.equal(defaults.domain, DEFAULT_SHOPIFY_STORE_DOMAIN);
+  assert.equal(defaults.apiVersion, DEFAULT_SHOPIFY_API_VERSION);
 });

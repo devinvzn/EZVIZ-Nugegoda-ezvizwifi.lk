@@ -478,11 +478,11 @@ export function CartProvider({
       }
     }
 
-    // 3. Notice when SHOPIFY_STOREFRONT_TOKEN is not yet configured
+    // 3. Notice when VITE_SHOPIFY_STOREFRONT_TOKEN is not yet configured
     return {
       redirected: false,
       notice:
-        'Add your public Shopify Storefront access token (SHOPIFY_STOREFRONT_TOKEN) to redirect directly to Shopify Checkout, or complete this order via WhatsApp.',
+        'Add your public Shopify Storefront access token (VITE_SHOPIFY_STOREFRONT_TOKEN) to redirect directly to Shopify Checkout, or complete this order via WhatsApp.',
       whatsAppMessage: buildLuxuryCartWhatsAppMessage(lines, summary.subtotal),
     };
   }, [

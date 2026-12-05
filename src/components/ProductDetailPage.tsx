@@ -233,7 +233,7 @@ export function ProductDetailPage({
               <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
                 {shopifyStatus?.connected
                   ? 'This product is not currently published in your Shopify store.'
-                  : 'Set your public SHOPIFY_STOREFRONT_TOKEN to load live product details, LKR pricing, and inventory.'}
+                  : 'Set your public VITE_SHOPIFY_STOREFRONT_TOKEN to load live product details, LKR pricing, and inventory.'}
               </p>
               <button
                 type="button"
