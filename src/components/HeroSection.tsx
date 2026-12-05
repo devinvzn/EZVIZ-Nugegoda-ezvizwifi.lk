@@ -1,15 +1,159 @@
-import { useEffect, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { ArrowUpRight, ShieldCheck, ShoppingBag, Star } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  ShoppingBag,
+  Star,
+} from 'lucide-react';
 import { Product } from '../data/products';
+import {
+  computeHeroProgressRatio,
+  HERO_AUTOPLAY_INTERVAL_MS,
+  HeroCameraSlide,
+  resolveHeroSlide,
+  stepHeroSlideIndex,
+} from '../utils/heroShowcaseLogic';
 
 /**
- * Fallback editorial studio artwork displayed when the live Shopify catalog is loading or awaiting connection.
+ * Curated flagship EZVIZ cameras featured in the rotating Hero showcase.
+ * Easily editable: swap transparent PNG URLs, words, taglines, handles, or accent tints here.
+ * Live LKR prices, stock status, and PDP links automatically sync when a matching Shopify product exists.
  */
-export const HERO_CAMERA_IMAGE_URL =
-  '/src/assets/images/official/h8c-pro-4k.png';
+export const HERO_CAMERAS: HeroCameraSlide[] = [
+  {
+    id: 'ezviz-h9c-pro-3k',
+    word: 'Protected',
+    model: 'EZVIZ H9c Pro 3K',
+    tagline: 'Dual-Lens 360° Smart Outdoor Security',
+    fallbackPrice: 24500,
+    image: '/src/assets/images/official/h9c-dual-3k.png',
+    handle: 'ezviz-h9c-pro-3k',
+    matchKeywords: ['h9c pro 3k', 'h9c dual 3k', 'h9c 3k', 'h9c'],
+    hotspotPosition: {
+      desktopLeft: '46.3%',
+      desktopTop: '52.0%',
+      mobileLeft: '41%',
+      mobileTop: '62%',
+    },
+    accent: {
+      id: 'cyan',
+      topLeftGlow:
+        'radial-gradient(circle, rgba(34, 211, 238, 0.2) 0%, rgba(14, 116, 144, 0.09) 42%, transparent 72%)',
+      topRightGlow:
+        'radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(37, 99, 235, 0.08) 44%, transparent 72%)',
+      centerAura:
+        'radial-gradient(circle, rgba(34, 211, 238, 0.25) 0%, rgba(14, 165, 233, 0.1) 48%, transparent 72%)',
+      connectorStart: '#67E8F9',
+      connectorMid: '#E0F2FE',
+      ringBorder: 'rgba(103, 232, 249, 0.85)',
+      ringGlow: 'rgba(34, 211, 238, 0.95)',
+      progressFill: 'linear-gradient(90deg, #06B6D4 0%, #67E8F9 100%)',
+      progressGlow: 'rgba(34, 211, 238, 0.72)',
+      labelText: '#67E8F9',
+    },
+  },
+  {
+    id: 'ezviz-h8c-pro-2k',
+    word: 'Clarity',
+    model: 'EZVIZ H8c Pro 2K+',
+    tagline: 'Motorized Pan & Tilt Color Night Vision',
+    fallbackPrice: 18900,
+    image: '/src/assets/images/official/h8c-pro-2k.png',
+    handle: 'ezviz-h8c-pro-2k',
+    matchKeywords: ['h8c pro 2k', 'h8c pro', 'h8c 2k', 'h8c'],
+    hotspotPosition: {
+      desktopLeft: '50.0%',
+      desktopTop: '48.2%',
+      mobileLeft: '50%',
+      mobileTop: '56%',
+    },
+    accent: {
+      id: 'ice-blue',
+      topLeftGlow:
+        'radial-gradient(circle, rgba(59, 130, 246, 0.22) 0%, rgba(30, 64, 175, 0.09) 44%, transparent 72%)',
+      topRightGlow:
+        'radial-gradient(circle, rgba(96, 165, 250, 0.22) 0%, rgba(56, 189, 248, 0.08) 44%, transparent 72%)',
+      centerAura:
+        'radial-gradient(circle, rgba(96, 165, 250, 0.24) 0%, rgba(37, 99, 235, 0.1) 48%, transparent 72%)',
+      connectorStart: '#93C5FD',
+      connectorMid: '#DBEAFE',
+      ringBorder: 'rgba(147, 197, 253, 0.88)',
+      ringGlow: 'rgba(96, 165, 250, 0.95)',
+      progressFill: 'linear-gradient(90deg, #3B82F6 0%, #93C5FD 100%)',
+      progressGlow: 'rgba(96, 165, 250, 0.72)',
+      labelText: '#93C5FD',
+    },
+  },
+  {
+    id: 'ezviz-h6c-pro-2k',
+    word: 'Vision',
+    model: 'EZVIZ H6c Pro 2K+',
+    tagline: 'Smart Indoor Patrol & Two-Way Call',
+    fallbackPrice: 11500,
+    image: '/src/assets/images/official/h6c-pro.png',
+    handle: 'ezviz-h6c-pro-2k',
+    matchKeywords: ['h6c pro 2k', 'h6c pro', 'h6c'],
+    hotspotPosition: {
+      desktopLeft: '46.6%',
+      desktopTop: '36.2%',
+      mobileLeft: '45%',
+      mobileTop: '37%',
+    },
+    accent: {
+      id: 'teal',
+      topLeftGlow:
+        'radial-gradient(circle, rgba(45, 212, 191, 0.2) 0%, rgba(15, 118, 110, 0.09) 44%, transparent 72%)',
+      topRightGlow:
+        'radial-gradient(circle, rgba(34, 211, 238, 0.18) 0%, rgba(20, 184, 166, 0.08) 44%, transparent 72%)',
+      centerAura:
+        'radial-gradient(circle, rgba(45, 212, 191, 0.24) 0%, rgba(13, 148, 136, 0.1) 48%, transparent 72%)',
+      connectorStart: '#5EEAD4',
+      connectorMid: '#CCFBF1',
+      ringBorder: 'rgba(94, 234, 212, 0.88)',
+      ringGlow: 'rgba(45, 212, 191, 0.95)',
+      progressFill: 'linear-gradient(90deg, #14B8A6 0%, #5EEAD4 100%)',
+      progressGlow: 'rgba(45, 212, 191, 0.72)',
+      labelText: '#5EEAD4',
+    },
+  },
+  {
+    id: 'ezviz-eb8-4g',
+    word: 'Freedom',
+    model: 'EZVIZ EB8 4G',
+    tagline: 'Wire-Free 4G LTE & Solar Battery Camera',
+    fallbackPrice: 42000,
+    image: '/src/assets/images/official/hb8-lite-4g.png',
+    handle: 'ezviz-eb8-4g',
+    matchKeywords: ['eb8 4g', 'eb8', 'hb8 4g', 'hb8 lite 4g', '4g'],
+    hotspotPosition: {
+      desktopLeft: '45.5%',
+      desktopTop: '48.6%',
+      mobileLeft: '43%',
+      mobileTop: '54%',
+    },
+    accent: {
+      id: 'indigo',
+      topLeftGlow:
+        'radial-gradient(circle, rgba(129, 140, 248, 0.22) 0%, rgba(67, 56, 202, 0.09) 44%, transparent 72%)',
+      topRightGlow:
+        'radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(99, 102, 241, 0.09) 44%, transparent 72%)',
+      centerAura:
+        'radial-gradient(circle, rgba(129, 140, 248, 0.24) 0%, rgba(56, 189, 248, 0.09) 48%, transparent 72%)',
+      connectorStart: '#A5B4FC',
+      connectorMid: '#E0E7FF',
+      ringBorder: 'rgba(165, 180, 252, 0.88)',
+      ringGlow: 'rgba(129, 140, 248, 0.95)',
+      progressFill: 'linear-gradient(90deg, #6366F1 0%, #A5B4FC 100%)',
+      progressGlow: 'rgba(129, 140, 248, 0.72)',
+      labelText: '#A5B4FC',
+    },
+  },
+];
 
-const HERO_EDITORIAL_WORD = 'Protected';
+export const HERO_CAMERA_IMAGE_URL = HERO_CAMERAS[0].image;
 
 const REVIEWER_AVATARS = [
   {
@@ -38,34 +182,129 @@ interface HeroSectionProps {
   onExploreProducts: () => void;
   onWhatsAppInquiry: () => void;
   onInspectProduct: (product: Product) => void;
+  onNavigateToHandle?: (handleOrId: string) => void;
   onQuickAdd: (product: Product) => void;
 }
 
 export function HeroSection({
   products,
-  isLoading = false,
   onExploreProducts,
   onInspectProduct,
+  onNavigateToHandle,
   onQuickAdd,
 }: HeroSectionProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
+  const [progressRatio, setProgressRatio] = useState(0);
   const [hotspotFocused, setHotspotFocused] = useState(false);
-  const [heroImgError, setHeroImgError] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const heroProduct = useMemo<Product | null>(() => {
-    if (products.length === 0) return null;
-    return (
-      products.find((p) => p.inStock && p.isBestSeller && p.basePrice > 0) ??
-      products.find((p) => p.inStock && p.basePrice > 0) ??
-      products[0]
+  const isPaused = isHovered || isKeyboardFocused;
+
+  const isFocusVisible = (target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return false;
+    try {
+      return target.matches(':focus-visible');
+    } catch {
+      return false;
+    }
+  };
+
+  const elapsedMsRef = useRef(0);
+  const lastFrameTimeRef = useRef<number | null>(null);
+
+  const resolvedSlides = useMemo(
+    () => HERO_CAMERAS.map((slide) => resolveHeroSlide(slide, products)),
+    [products]
+  );
+
+  const current = resolvedSlides[activeIndex] ?? resolvedSlides[0];
+  const { slide, matchedProduct } = current;
+  const accent = slide.accent;
+
+  const hotspotDesktopLeft = slide.hotspotPosition?.desktopLeft ?? '42%';
+  const hotspotDesktopTop = slide.hotspotPosition?.desktopTop ?? '51%';
+  const hotspotMobileLeft = slide.hotspotPosition?.mobileLeft ?? '38%';
+  const hotspotMobileTop = slide.hotspotPosition?.mobileTop ?? '58%';
+
+  // Convert percentage hotspot coordinates into SVG 1160×620 stage coordinates for the curved dotted connector
+  const connectorStartX = Math.round(
+    (Number.parseFloat(hotspotDesktopLeft) / 100) * 1160
+  );
+  const connectorStartY = Math.round(
+    (Number.parseFloat(hotspotDesktopTop) / 100) * 620
+  );
+  const connectorEndX = 786;
+  const connectorEndY = 528;
+  const connectorPath = `M ${connectorStartX} ${connectorStartY} C ${connectorStartX + 98} ${connectorStartY + 12}, 638 ${connectorEndY}, ${connectorEndX} ${connectorEndY}`;
+
+  const goToSlide = useCallback((nextIndex: number) => {
+    const wrapped = stepHeroSlideIndex(nextIndex, 0, HERO_CAMERAS.length);
+    elapsedMsRef.current = 0;
+    lastFrameTimeRef.current = null;
+    setProgressRatio(0);
+    setActiveIndex(wrapped);
+  }, []);
+
+  const stepSlide = useCallback((delta: number) => {
+    elapsedMsRef.current = 0;
+    lastFrameTimeRef.current = null;
+    setProgressRatio(0);
+    setActiveIndex((prev) =>
+      stepHeroSlideIndex(prev, delta, HERO_CAMERAS.length)
     );
-  }, [products]);
+  }, []);
 
-  const heroDisplayImage = heroProduct?.image || HERO_CAMERA_IMAGE_URL;
-
+  // Smooth 6-second auto-rotation loop with seamless pause-on-hover freeze
   useEffect(() => {
-    setHeroImgError(false);
-  }, [heroDisplayImage]);
+    if (isPaused) {
+      lastFrameTimeRef.current = null;
+      return;
+    }
+
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      if (lastFrameTimeRef.current === null) {
+        lastFrameTimeRef.current = now;
+      }
+      const delta = Math.min(1000, Math.max(0, now - lastFrameTimeRef.current));
+      lastFrameTimeRef.current = now;
+      elapsedMsRef.current += delta;
+
+      if (elapsedMsRef.current >= HERO_AUTOPLAY_INTERVAL_MS) {
+        elapsedMsRef.current = 0;
+        setProgressRatio(0);
+        setActiveIndex((prev) =>
+          stepHeroSlideIndex(prev, 1, HERO_CAMERAS.length)
+        );
+      } else {
+        setProgressRatio(
+          computeHeroProgressRatio(
+            elapsedMsRef.current,
+            HERO_AUTOPLAY_INTERVAL_MS
+          )
+        );
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isPaused, activeIndex]);
+
+  const handleOpenActiveProduct = () => {
+    if (matchedProduct) {
+      onInspectProduct(matchedProduct);
+    } else if (onNavigateToHandle) {
+      onNavigateToHandle(current.targetHandle);
+    } else {
+      onExploreProducts();
+    }
+  };
 
   const handleScrollToReviews = () => {
     const el = document.getElementById('reviews');
@@ -74,275 +313,349 @@ export function HeroSection({
     }
   };
 
+  const imgBroken = Boolean(failedImages[slide.id]);
+
   return (
     <section
-      aria-label="Storefront hero"
+      aria-label="Flagship EZVIZ cameras hero showcase"
+      data-testid="hero-rotating-showcase"
+      data-active-slide={slide.id}
+      data-paused={isPaused ? 'true' : 'false'}
       className="relative w-full overflow-hidden bg-[#05080F] text-white"
     >
-      {/* 1. BACKGROUND & AMBIENT CORNER LIGHTING */}
+      {/* 1. BACKGROUND & DYNAMIC PER-SLIDE AMBIENT CORNER LIGHTING */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        {/* Top-left ambient cyan/blue studio glow */}
-        <div
+        <motion.div
+          key={`glow-tl-${accent.id}`}
+          initial={{ opacity: 0.45 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.9, ease: CINEMATIC_EASE }}
           className="absolute -left-32 -top-36 h-[560px] w-[620px] rounded-full blur-3xl"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(34, 211, 238, 0.18) 0%, rgba(14, 116, 144, 0.08) 42%, transparent 72%)',
-          }}
+          style={{ background: accent.topLeftGlow }}
         />
-        {/* Top-right ambient cobalt/cyan studio glow */}
-        <div
+        <motion.div
+          key={`glow-tr-${accent.id}`}
+          initial={{ opacity: 0.45 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.9, ease: CINEMATIC_EASE }}
           className="absolute -right-28 -top-32 h-[540px] w-[600px] rounded-full blur-3xl"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, rgba(56, 189, 248, 0.08) 44%, transparent 72%)',
-          }}
+          style={{ background: accent.topRightGlow }}
         />
-        {/* Subtle center vertical atmospheric shaft behind camera */}
-        <div
-          className="absolute left-1/2 top-[44%] h-[460px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
-          style={{
-            background:
-              'radial-gradient(ellipse at center, rgba(56, 189, 248, 0.18) 0%, rgba(37, 99, 235, 0.07) 48%, transparent 74%)',
-          }}
+        <motion.div
+          key={`glow-center-${accent.id}`}
+          initial={{ opacity: 0.4 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.95, ease: CINEMATIC_EASE }}
+          className="absolute left-1/2 top-[44%] h-[480px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+          style={{ background: accent.centerAura }}
         />
-        {/* Delicate dark film-like top vignette for transparent navbar crispness */}
-        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#03050A]/70 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#03050A]/75 to-transparent" />
       </div>
 
       {/* MAIN STUDIO SHOWCASE STAGE */}
-      <div className="relative z-10 mx-auto flex min-h-[760px] max-w-[1200px] flex-col justify-between px-4 pb-16 pt-24 sm:px-6 lg:min-h-[840px] lg:px-8 lg:pb-14 lg:pt-28">
-        {/* UNIFIED LAYERED STAGE (Typography + Floating Camera + Hotspot + Curved Connector + Floating Card + Social Proof) */}
-        <div className="relative mx-auto flex w-full max-w-[1160px] flex-1 flex-col items-center justify-center lg:my-auto lg:block lg:flex-none lg:h-[620px]">
-          {/* Shared mobile/tablet wrapper so giant serif sits vertically behind camera; lg:contents restores exact desktop stage */}
+      <div className="relative z-10 mx-auto flex min-h-[780px] max-w-[1200px] flex-col justify-between px-4 pb-20 pt-24 sm:px-6 lg:min-h-[860px] lg:px-8 lg:pb-16 lg:pt-28">
+        {/* UNIFIED LAYERED STAGE */}
+        <div className="relative mx-auto flex w-full max-w-[1160px] flex-1 flex-col items-center justify-center lg:my-auto lg:block lg:flex-none lg:h-[636px]">
           <div className="relative flex w-full items-center justify-center py-4 lg:contents">
-            {/* LAYER 1 (BACK): MASSIVE THIN-STROKE EDITORIAL SERIF HEADLINE */}
-            <div className="pointer-events-none select-none absolute inset-x-0 top-[44%] z-10 flex w-full -translate-y-1/2 items-center justify-center lg:top-[136px] lg:translate-y-0">
-              <motion.h1
-                initial={
-                  prefersReducedMotion
-                    ? false
-                    : { opacity: 0, y: 28, scale: 0.97 }
-                }
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.95, delay: 0.06, ease: CINEMATIC_EASE }}
-                className="hero-serif-metallic text-center font-light leading-[0.88] tracking-[-0.03em] text-[clamp(4.3rem,20vw,7.5rem)] lg:text-[clamp(8.5rem,16.5vw,15.5rem)]"
-              >
-                {HERO_EDITORIAL_WORD}
-              </motion.h1>
+            {/* LAYER 1 (BACK): MASSIVE THIN-STROKE EDITORIAL SERIF HEADLINE WITH MASKED CROSSFADE */}
+            <div className="pointer-events-none select-none absolute inset-x-0 top-[44%] z-10 flex w-full -translate-y-1/2 items-center justify-center overflow-hidden py-4 lg:top-[126px] lg:translate-y-0">
+              <AnimatePresence mode="wait">
+                <motion.h1
+                  key={`word-${slide.id}`}
+                  data-testid="hero-editorial-word"
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: 38, scale: 0.975 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -30, scale: 0.98 }
+                  }
+                  transition={{ duration: 0.56, ease: CINEMATIC_EASE }}
+                  className="hero-serif-metallic text-center font-light leading-[0.88] tracking-[-0.03em] text-[clamp(4.3rem,20vw,7.5rem)] lg:text-[clamp(8.5rem,16.5vw,15.5rem)]"
+                >
+                  {slide.word}
+                </motion.h1>
+              </AnimatePresence>
             </div>
 
             {/* LAYER 2 (FOREGROUND): FLOATING STUDIO CAMERA PNG OVERLAPPING GIANT SERIF */}
-            <div className="relative z-20 flex items-center justify-center lg:absolute lg:left-1/2 lg:top-[52px] lg:-translate-x-1/2">
-              {/* Soft cyan/blue studio aura hugging the camera silhouette */}
-              <div
+            <div className="relative z-20 flex items-center justify-center lg:absolute lg:left-1/2 lg:top-[48px] lg:-translate-x-1/2">
+              <motion.div
+                key={`aura-${accent.id}`}
                 aria-hidden="true"
+                initial={{ opacity: 0.35 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.85, ease: CINEMATIC_EASE }}
                 className="pointer-events-none absolute h-[260px] w-[260px] sm:h-[340px] sm:w-[340px] rounded-full blur-3xl"
-                style={{
-                  background:
-                    'radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.1) 48%, transparent 72%)',
-                }}
+                style={{ background: accent.centerAura }}
               />
 
-              {/* Entrance rise from bottom */}
-              <motion.div
-                initial={
-                  prefersReducedMotion
-                    ? false
-                    : { opacity: 0, y: 54, scale: 0.94 }
-                }
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.98, delay: 0.2, ease: CINEMATIC_EASE }}
-                className="relative"
-              >
-                {/* Continuous subtle studio floating levitation */}
+              <AnimatePresence mode="wait">
                 <motion.div
-                  animate={
-                    prefersReducedMotion ? undefined : { y: [0, -10, 0] }
+                  key={`camera-${slide.id}`}
+                  data-testid="hero-centerpiece-camera"
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: 44, scale: 0.94 }
                   }
-                  transition={{
-                    duration: 5.8,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }}
-                  className="relative h-[290px] w-[290px] sm:h-[370px] sm:w-[370px] lg:h-[430px] lg:w-[430px] flex items-center justify-center"
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -28, scale: 0.93 }
+                  }
+                  transition={{ duration: 0.62, ease: CINEMATIC_EASE }}
+                  className="relative"
                 >
-                  {!heroImgError ? (
-                    <img
-                      src={heroDisplayImage}
-                      alt={
-                        heroProduct
-                          ? `${heroProduct.name} studio showcase`
-                          : 'EZVIZ Smart Wi-Fi Security Camera studio showcase'
-                      }
-                      referrerPolicy="no-referrer"
-                      onError={() => setHeroImgError(true)}
-                      className="h-full w-full object-contain select-none drop-shadow-[0_34px_52px_rgba(0,0,0,0.88)] drop-shadow-[0_0_38px_rgba(56,189,248,0.18)]"
-                    />
-                  ) : (
-                    <div className="flex h-64 w-64 flex-col items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-center">
-                      <ShieldCheck
-                        className="h-12 w-12 text-sky-400"
-                        aria-hidden="true"
-                      />
-                      <p className="mt-3 text-sm font-medium text-slate-200">
-                        EZVIZ Smart Wi-Fi Camera
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Mobile/Tablet interactive hotspot dot anchored directly over lens */}
-                  <motion.button
-                    type="button"
-                    onClick={() => {
-                      setHotspotFocused((prev) => !prev);
-                      if (heroProduct) {
-                        onInspectProduct(heroProduct);
-                      } else {
-                        onExploreProducts();
-                      }
-                    }}
-                    initial={
-                      prefersReducedMotion ? false : { opacity: 0, scale: 0.5 }
+                  {/* Continuous subtle studio floating levitation */}
+                  <motion.div
+                    animate={
+                      prefersReducedMotion ? undefined : { y: [0, -10, 0] }
                     }
-                    animate={{ opacity: 1, scale: 1 }}
                     transition={{
-                      duration: 0.5,
-                      delay: 0.72,
-                      ease: CINEMATIC_EASE,
+                      duration: 5.6,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
                     }}
-                    aria-label="Inspect featured EZVIZ camera specifications"
-                    className="lg:hidden absolute left-[26%] top-[61%] z-30 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+                    className="relative flex h-[290px] w-[290px] sm:h-[370px] sm:w-[370px] lg:h-[430px] lg:w-[430px] items-center justify-center"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="hero-hotspot-ring absolute h-4 w-4 rounded-full border border-cyan-300/80 bg-cyan-300/20"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="relative h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_14px_rgba(56,189,248,0.95)] ring-2 ring-cyan-300/60"
-                    />
-                  </motion.button>
-                </motion.div>
+                    {!imgBroken ? (
+                      <img
+                        src={current.displayImage}
+                        alt={`${current.displayName} — ${current.displayTagline}`}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedImages((prev) => ({
+                            ...prev,
+                            [slide.id]: true,
+                          }))
+                        }
+                        className="h-full w-full object-contain select-none drop-shadow-[0_34px_52px_rgba(0,0,0,0.88)] drop-shadow-[0_0_38px_rgba(56,189,248,0.18)]"
+                      />
+                    ) : (
+                      <div className="flex h-64 w-64 flex-col items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-center">
+                        <ShieldCheck
+                          className="h-12 w-12 text-cyan-300"
+                          aria-hidden="true"
+                        />
+                        <p className="mt-3 text-sm font-medium text-slate-200">
+                          {current.displayName}
+                        </p>
+                      </div>
+                    )}
 
-                {/* Soft grounded studio floor shadow ellipse beneath floating camera */}
-                <div
-                  aria-hidden="true"
-                  className="mx-auto mt-1 h-5 w-44 sm:w-56 rounded-full bg-black/75 blur-xl"
-                />
-              </motion.div>
+                    {/* Mobile/Tablet interactive hotspot dot anchored over camera lens */}
+                    <motion.button
+                      type="button"
+                      onClick={handleOpenActiveProduct}
+                      onMouseEnter={() => {
+                        setHotspotFocused(true);
+                        setIsHovered(true);
+                      }}
+                      onMouseLeave={() => {
+                        setHotspotFocused(false);
+                        setIsHovered(false);
+                      }}
+                      initial={
+                        prefersReducedMotion ? false : { opacity: 0, scale: 0.4 }
+                      }
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{
+                        duration: 0.45,
+                        delay: 0.25,
+                        ease: CINEMATIC_EASE,
+                      }}
+                      aria-label={`Inspect ${current.displayName} specifications`}
+                      style={{ left: hotspotMobileLeft, top: hotspotMobileTop }}
+                      className="lg:hidden absolute z-30 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="hero-hotspot-ring absolute h-4 w-4 rounded-full border"
+                        style={{ borderColor: accent.ringBorder }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="relative h-2.5 w-2.5 rounded-full bg-white"
+                        style={{
+                          boxShadow: `0 0 14px ${accent.ringGlow}`,
+                        }}
+                      />
+                    </motion.button>
+                  </motion.div>
+
+                  {/* Grounded studio floor shadow ellipse */}
+                  <div
+                    aria-hidden="true"
+                    className="mx-auto mt-1 h-5 w-44 sm:w-56 rounded-full bg-black/75 blur-xl"
+                  />
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
 
-          {/* LAYER 3 (DESKTOP): INTERACTIVE HOTSPOT + SLEEK CURVED DOTTED SVG CONNECTOR */}
+          {/* LAYER 3 (DESKTOP): RE-PULSING HOTSPOT + CURVED DOTTED SVG CONNECTOR */}
           <div className="pointer-events-none hidden lg:block lg:absolute lg:inset-0 lg:z-30">
-            {/* Curved dotted SVG line connecting camera lens hotspot (474, 315) -> glass card left border (824, 530) */}
-            <svg
-              viewBox="0 0 1160 620"
-              fill="none"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              className="h-full w-full"
-            >
-              <defs>
-                <linearGradient
-                  id="heroConnectorGrad"
-                  x1="474"
-                  y1="315"
-                  x2="824"
-                  y2="530"
-                  gradientUnits="userSpaceOnUse"
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`connector-${slide.id}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.32 }}
+                className="relative h-full w-full"
+              >
+                <svg
+                  viewBox="0 0 1160 620"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="h-full w-full"
                 >
-                  <stop offset="0%" stopColor="#67E8F9" stopOpacity="0.95" />
-                  <stop offset="55%" stopColor="#E0F2FE" stopOpacity="0.72" />
-                  <stop offset="100%" stopColor="#94A3B8" stopOpacity="0.48" />
-                </linearGradient>
-                {/* SVG mask animates draw-in without overriding the dotted strokeDasharray */}
-                <mask
-                  id="heroConnectorRevealMask"
-                  maskUnits="userSpaceOnUse"
-                  x="0"
-                  y="0"
-                  width="1160"
-                  height="620"
-                >
-                  <motion.path
-                    d="M 474 315 C 578 318, 650 530, 824 530"
-                    stroke="#FFFFFF"
-                    strokeWidth="12"
+                  <defs>
+                    <linearGradient
+                      id={`heroConnectorGrad-${slide.id}`}
+                      x1={connectorStartX}
+                      y1={connectorStartY}
+                      x2={connectorEndX}
+                      y2={connectorEndY}
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor={accent.connectorStart}
+                        stopOpacity="0.95"
+                      />
+                      <stop
+                        offset="55%"
+                        stopColor={accent.connectorMid}
+                        stopOpacity="0.72"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="#94A3B8"
+                        stopOpacity="0.48"
+                      />
+                    </linearGradient>
+                    <mask
+                      id={`heroConnectorRevealMask-${slide.id}`}
+                      maskUnits="userSpaceOnUse"
+                      x="0"
+                      y="0"
+                      width="1160"
+                      height="620"
+                    >
+                      <motion.path
+                        d={connectorPath}
+                        stroke="#FFFFFF"
+                        strokeWidth="12"
+                        strokeLinecap="round"
+                        fill="none"
+                        initial={
+                          prefersReducedMotion
+                            ? { pathLength: 1 }
+                            : { pathLength: 0 }
+                        }
+                        animate={{ pathLength: 1 }}
+                        transition={{
+                          duration: 0.78,
+                          delay: 0.24,
+                          ease: CINEMATIC_EASE,
+                        }}
+                      />
+                    </mask>
+                  </defs>
+                  <path
+                    d={connectorPath}
+                    stroke={`url(#heroConnectorGrad-${slide.id})`}
+                    strokeWidth="2"
                     strokeLinecap="round"
-                    fill="none"
+                    strokeDasharray="1.5 8"
+                    mask={`url(#heroConnectorRevealMask-${slide.id})`}
+                  />
+                  <motion.circle
+                    cx={connectorEndX}
+                    cy={connectorEndY}
+                    r="3.2"
+                    fill={accent.connectorStart}
                     initial={
-                      prefersReducedMotion
-                        ? { pathLength: 1 }
-                        : { pathLength: 0 }
+                      prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }
                     }
-                    animate={{ pathLength: 1 }}
-                    transition={{
-                      duration: 0.9,
-                      delay: 0.72,
-                      ease: CINEMATIC_EASE,
+                    animate={{ opacity: 0.92 }}
+                    transition={{ duration: 0.3, delay: 0.72 }}
+                  />
+                </svg>
+
+                {/* Desktop pulsing circular optical lens hotspot (pauses rotation on hover/focus) */}
+                <motion.button
+                  type="button"
+                  data-testid="hero-camera-hotspot"
+                  onClick={handleOpenActiveProduct}
+                  onMouseEnter={() => {
+                    setHotspotFocused(true);
+                    setIsHovered(true);
+                  }}
+                  onMouseLeave={() => {
+                    setHotspotFocused(false);
+                    setIsHovered(false);
+                  }}
+                  onFocus={(e) => {
+                    if (isFocusVisible(e.target)) {
+                      setHotspotFocused(true);
+                      setIsKeyboardFocused(true);
+                    }
+                  }}
+                  onBlur={() => {
+                    setHotspotFocused(false);
+                    setIsKeyboardFocused(false);
+                  }}
+                  initial={
+                    prefersReducedMotion ? false : { opacity: 0, scale: 0.35 }
+                  }
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{
+                    duration: 0.48,
+                    delay: 0.22,
+                    ease: CINEMATIC_EASE,
+                  }}
+                  aria-label={`Inspect ${current.displayName} product details`}
+                  style={{
+                    left: hotspotDesktopLeft,
+                    top: hotspotDesktopTop,
+                  }}
+                  className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="hero-hotspot-ring absolute h-5 w-5 rounded-full border"
+                    style={{
+                      borderColor: accent.ringBorder,
+                      backgroundColor: 'rgba(103, 232, 249, 0.14)',
                     }}
                   />
-                </mask>
-              </defs>
-              <path
-                d="M 474 315 C 578 318, 650 530, 824 530"
-                stroke="url(#heroConnectorGrad)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeDasharray="1.5 8"
-                mask="url(#heroConnectorRevealMask)"
-              />
-              {/* Terminal anchor dot where dotted line meets glass card left border */}
-              <motion.circle
-                cx="824"
-                cy="530"
-                r="3.2"
-                fill="#67E8F9"
-                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-                animate={{ opacity: 0.9 }}
-                transition={{ duration: 0.35, delay: 1.35 }}
-              />
-            </svg>
-
-            {/* Desktop pulsing white/cyan circular hotspot dot on camera optical lens */}
-            <motion.button
-              type="button"
-              data-testid="hero-camera-hotspot"
-              onClick={() => setHotspotFocused((prev) => !prev)}
-              onMouseEnter={() => setHotspotFocused(true)}
-              onMouseLeave={() => setHotspotFocused(false)}
-              initial={
-                prefersReducedMotion ? false : { opacity: 0, scale: 0.4 }
-              }
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.62, ease: CINEMATIC_EASE }}
-              aria-label="Highlight EZVIZ 2K+ Smart Pan & Tilt product details"
-              aria-pressed={hotspotFocused}
-              style={{ left: '40.86%', top: '50.81%' }}
-              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-            >
-              <span
-                aria-hidden="true"
-                className="hero-hotspot-ring absolute h-5 w-5 rounded-full border border-cyan-300/85 bg-cyan-300/20"
-              />
-              <span
-                aria-hidden="true"
-                className="absolute h-5 w-5 rounded-full bg-cyan-400/20"
-              />
-              <span
-                aria-hidden="true"
-                className="relative h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_16px_rgba(103,232,249,0.98)] ring-2 ring-cyan-200/70 transition-transform duration-200 hover:scale-125"
-              />
-            </motion.button>
+                  <span
+                    aria-hidden="true"
+                    className="relative h-2.5 w-2.5 rounded-full bg-white transition-transform duration-200 hover:scale-125"
+                    style={{
+                      boxShadow: `0 0 16px ${accent.ringGlow}`,
+                    }}
+                  />
+                </motion.button>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
-          {/* BOTTOM CORNER FLOATING ELEMENTS (Desktop: bottom-left & bottom-right | Mobile: clean stack below) */}
-          <div className="relative z-30 mt-6 flex w-full flex-col gap-5 sm:flex-row sm:items-end sm:justify-between lg:mt-0 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-5">
-            {/* 5. SOCIAL PROOF BADGE (BOTTOM LEFT) */}
+          {/* BOTTOM ROW: SOCIAL PROOF (LEFT) + PROGRESS CONTROLS (CENTER) + FLOATING PRICE CARD (RIGHT) */}
+          <div className="relative z-30 mt-6 flex w-full flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between lg:mt-0 lg:flex-nowrap lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-2">
+            {/* SOCIAL PROOF BADGE (BOTTOM LEFT) */}
             <motion.button
               type="button"
               onClick={handleScrollToReviews}
@@ -350,10 +663,9 @@ export function HeroSection({
                 prefersReducedMotion ? false : { opacity: 0, y: 20 }
               }
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, delay: 0.78, ease: CINEMATIC_EASE }}
-              className="lg:pointer-events-auto group flex items-center gap-3.5 self-start rounded-2xl border border-white/[0.1] bg-[#0B1221]/65 px-4 py-3 text-left backdrop-blur-xl transition-colors duration-300 hover:border-white/20 hover:bg-[#0E172A]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+              transition={{ duration: 0.65, delay: 0.2, ease: CINEMATIC_EASE }}
+              className="lg:pointer-events-auto order-2 sm:order-1 group flex items-center gap-3.5 self-start rounded-2xl border border-white/[0.1] bg-[#0B1221]/68 px-4 py-3 text-left backdrop-blur-xl transition-colors duration-300 hover:border-white/20 hover:bg-[#0E172A]/82 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
-              {/* 3 Overlapping Circular Customer Avatars */}
               <div className="flex -space-x-2.5 shrink-0">
                 {REVIEWER_AVATARS.map((avatar) => (
                   <img
@@ -388,31 +700,149 @@ export function HeroSection({
               </div>
             </motion.button>
 
-            {/* 4. FLOATING DARK GLASSMORPHISM PRODUCT CARD (BOTTOM RIGHT — LIVE SHOPIFY PRODUCT) */}
+            {/* MINIMALIST CENTER PROGRESS PILL CONTROLS + CHEVRONS */}
+            <div
+              role="region"
+              aria-label="Hero camera slide controls"
+              data-testid="hero-progress-controls"
+              onMouseEnter={() => setIsHovered(true)}
+              onMouseLeave={() => setIsHovered(false)}
+              onFocus={(e) => {
+                if (isFocusVisible(e.target)) {
+                  setIsKeyboardFocused(true);
+                }
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setIsKeyboardFocused(false);
+                }
+              }}
+              className="lg:pointer-events-auto order-3 sm:order-3 lg:order-2 flex w-full items-center justify-center gap-3 pb-1 lg:w-auto lg:pb-2"
+            >
+              <button
+                type="button"
+                data-testid="hero-prev-slide-btn"
+                onClick={() => stepSlide(-1)}
+                aria-label="Previous flagship camera"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B1221]/70 text-slate-300 backdrop-blur-md transition-colors duration-200 hover:border-cyan-300/50 hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <div
+                role="tablist"
+                aria-label="Select flagship camera"
+                className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#080E1B]/72 px-3 py-2 backdrop-blur-xl"
+              >
+                {HERO_CAMERAS.map((item, idx) => {
+                  const isActive = idx === activeIndex;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={`Show ${item.model}`}
+                      data-testid={`hero-slide-pill-${idx}`}
+                      onClick={() => goToSlide(idx)}
+                      className="group relative flex h-5 items-center justify-center px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                    >
+                      <span
+                        className={`relative block h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
+                          isActive
+                            ? 'w-12 bg-white/18'
+                            : 'w-5 bg-white/22 group-hover:bg-white/45'
+                        }`}
+                      >
+                        {isActive ? (
+                          <span
+                            data-testid="hero-active-progress-bar"
+                            className="absolute inset-y-0 left-0 w-full origin-left rounded-full will-change-transform"
+                            style={{
+                              background: item.accent.progressFill,
+                              boxShadow: `0 0 12px ${item.accent.progressGlow}`,
+                              transform: `scaleX(${
+                                prefersReducedMotion ? 1 : progressRatio
+                              })`,
+                            }}
+                          />
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                data-testid="hero-next-slide-btn"
+                onClick={() => stepSlide(1)}
+                aria-label="Next flagship camera"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B1221]/70 text-slate-300 backdrop-blur-md transition-colors duration-200 hover:border-cyan-300/50 hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* FLOATING DARK GLASSMORPHISM PRICE CARD (BOTTOM RIGHT — PAUSES ROTATION ON HOVER) */}
             <motion.div
               data-testid="hero-floating-product-card"
+              onMouseEnter={() => {
+                setHotspotFocused(true);
+                setIsHovered(true);
+              }}
+              onMouseLeave={() => {
+                setHotspotFocused(false);
+                setIsHovered(false);
+              }}
+              onFocus={(e) => {
+                if (isFocusVisible(e.target)) {
+                  setIsKeyboardFocused(true);
+                }
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setIsKeyboardFocused(false);
+                }
+              }}
               initial={
                 prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.97 }
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.72, delay: 0.84, ease: CINEMATIC_EASE }}
-              className={`lg:pointer-events-auto relative w-full sm:w-[336px] rounded-2xl border bg-[#0B1222]/75 p-4 backdrop-blur-2xl transition-all duration-300 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.12)] ${
+              transition={{ duration: 0.7, delay: 0.25, ease: CINEMATIC_EASE }}
+              className={`lg:pointer-events-auto order-1 sm:order-2 lg:order-3 relative w-full sm:w-[382px] rounded-2xl border bg-[#0B1222]/78 p-4 backdrop-blur-2xl transition-all duration-300 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.12)] ${
                 hotspotFocused
                   ? 'border-cyan-300/55 shadow-[0_24px_64px_-12px_rgba(34,211,238,0.28),inset_0_1px_0_rgba(255,255,255,0.18)]'
                   : 'border-white/[0.14] hover:border-white/25'
               }`}
             >
-              {heroProduct ? (
-                <>
-                  {/* Circular top-right arrow button (↗) linking to live Shopify product */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`card-${slide.id}`}
+                  initial={
+                    prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }
+                  }
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -8 }
+                  }
+                  transition={{ duration: 0.32, ease: CINEMATIC_EASE }}
+                >
+                  {/* Top-right circular arrow button (↗) pointing to /products/[handle] */}
                   <motion.button
                     type="button"
                     data-testid="hero-card-inspect-btn"
-                    whileHover={prefersReducedMotion ? undefined : { scale: 1.06 }}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
-                    onClick={() => onInspectProduct(heroProduct)}
-                    aria-label={`View ${heroProduct.name} details`}
-                    className="group absolute right-3.5 top-3.5 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/18 bg-white/[0.08] text-white transition-colors duration-200 hover:border-white hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+                    whileHover={
+                      prefersReducedMotion ? undefined : { scale: 1.06 }
+                    }
+                    whileTap={
+                      prefersReducedMotion ? undefined : { scale: 0.94 }
+                    }
+                    onClick={handleOpenActiveProduct}
+                    aria-label={`View ${current.displayName} product page`}
+                    className="group absolute right-0 top-0 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/18 bg-white/[0.08] text-white transition-colors duration-200 hover:border-white hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                   >
                     <ArrowUpRight
                       className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
@@ -421,17 +851,17 @@ export function HeroSection({
                   </motion.button>
 
                   <div className="flex items-center gap-3.5 pr-11">
-                    {/* Live Shopify product thumbnail */}
+                    {/* Studio camera thumbnail */}
                     <button
                       type="button"
-                      onClick={() => onInspectProduct(heroProduct)}
-                      aria-label={`Inspect ${heroProduct.name}`}
-                      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.09] to-white/[0.02] p-1.5 transition-colors hover:border-cyan-300/35"
+                      onClick={handleOpenActiveProduct}
+                      aria-label={`Open ${current.displayName}`}
+                      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.09] to-white/[0.02] p-1.5 transition-colors hover:border-cyan-300/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                     >
-                      {heroProduct.image ? (
+                      {!imgBroken ? (
                         <img
-                          src={heroProduct.image}
-                          alt={heroProduct.name}
+                          src={current.displayImage}
+                          alt={current.displayName}
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)]"
                         />
@@ -444,29 +874,43 @@ export function HeroSection({
                     </button>
 
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-[11px] font-medium tracking-[0.04em] text-cyan-300/90">
-                        {heroProduct.name}
+                      <p
+                        data-testid="hero-card-model-name"
+                        className="truncate font-mono text-[11px] font-medium tracking-[0.04em]"
+                        style={{ color: accent.labelText }}
+                      >
+                        {current.displayName}
                       </p>
-                      <p className="mt-0.5 font-mono text-lg font-semibold tracking-tight text-white tabular-nums">
-                        {heroProduct.basePrice > 0
-                          ? formatRs(heroProduct.basePrice)
-                          : 'View Pricing'}
+                      <p
+                        data-testid="hero-card-price"
+                        className="mt-0.5 font-mono text-lg font-semibold tracking-tight text-white tabular-nums"
+                      >
+                        {formatRs(current.displayPrice)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2.5 border-t border-white/[0.08] pt-2.5">
-                    <p className="truncate text-[11.5px] leading-snug text-slate-300/90">
-                      {heroProduct.inStock ? 'In Stock — Live Shopify' : 'Currently Sold Out'}
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-2.5">
+                    <p
+                      data-testid="hero-card-tagline"
+                      className="min-w-0 flex-1 text-[11.5px] leading-snug text-slate-300/90"
+                    >
+                      {current.displayTagline}
                     </p>
-                    {heroProduct.inStock && heroProduct.basePrice > 0 ? (
+                    {matchedProduct &&
+                    matchedProduct.inStock &&
+                    matchedProduct.basePrice > 0 ? (
                       <motion.button
                         type="button"
                         data-testid="hero-card-add-to-cart-btn"
-                        whileHover={prefersReducedMotion ? undefined : { scale: 1.04 }}
-                        whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
-                        onClick={() => onQuickAdd(heroProduct)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-300/40 bg-cyan-400/15 px-3 py-1.5 text-[11px] font-medium text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-colors hover:border-cyan-200/75 hover:bg-cyan-400/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                        whileHover={
+                          prefersReducedMotion ? undefined : { scale: 1.04 }
+                        }
+                        whileTap={
+                          prefersReducedMotion ? undefined : { scale: 0.95 }
+                        }
+                        onClick={() => onQuickAdd(matchedProduct)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-300/40 bg-cyan-400/15 px-2.5 py-1.5 text-[11px] font-medium text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-colors hover:border-cyan-200/75 hover:bg-cyan-400/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap"
                       >
                         <ShoppingBag className="h-3 w-3" aria-hidden="true" />
                         <span>Add to Cart</span>
@@ -474,41 +918,16 @@ export function HeroSection({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => onInspectProduct(heroProduct)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-cyan-300/60 hover:text-white"
+                        data-testid="hero-card-view-model-btn"
+                        onClick={handleOpenActiveProduct}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-cyan-300/60 hover:text-white whitespace-nowrap"
                       >
-                        <span>View Model</span>
+                        <span>Explore</span>
                       </button>
                     )}
                   </div>
-                </>
-              ) : (
-                /* Clean editorial card while loading or before live Shopify catalog connects */
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[11px] font-medium tracking-[0.06em] text-cyan-300/90 uppercase">
-                      {isLoading ? 'Syncing Live Catalog' : 'EZVIZ WiFi Store'}
-                    </p>
-                    <p className="mt-1 text-sm font-medium text-white">
-                      Smart Security Collection
-                    </p>
-                    <p className="mt-0.5 text-[11.5px] text-slate-400">
-                      Live inventory, LKR pricing &amp; instant checkout
-                    </p>
-                  </div>
-                  <motion.button
-                    type="button"
-                    data-testid="hero-explore-collection-btn"
-                    whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
-                    onClick={onExploreProducts}
-                    aria-label="Explore live EZVIZ collection"
-                    className="group inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-300/45 bg-cyan-400/14 text-cyan-200 transition-colors hover:border-cyan-200 hover:bg-cyan-300 hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-                  >
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </motion.button>
-                </div>
-              )}
+                </motion.div>
+              </AnimatePresence>
             </motion.div>
           </div>
         </div>
@@ -542,12 +961,10 @@ export function HeroSection({
             </linearGradient>
           </defs>
 
-          {/* Back glossy obsidian swell */}
           <path
             d="M0,124 C260,54 520,162 780,104 C1040,46 1240,130 1440,86 L1440,200 L0,200 Z"
             fill="url(#waveBackFill)"
           />
-          {/* Subtle specular rim along back crest */}
           <path
             d="M0,124 C260,54 520,162 780,104 C1040,46 1240,130 1440,86"
             fill="none"
@@ -555,12 +972,10 @@ export function HeroSection({
             strokeWidth="1.25"
           />
 
-          {/* Foreground sculpted dark glossy wave grounding the centerpiece */}
           <path
             d="M0,152 C320,98 610,186 920,136 C1160,96 1320,148 1440,122 L1440,200 L0,200 Z"
             fill="url(#waveFrontFill)"
           />
-          {/* Delicate silver/cyan edge highlight on foreground crest */}
           <path
             d="M0,152 C320,98 610,186 920,136 C1160,96 1320,148 1440,122"
             fill="none"
@@ -569,7 +984,6 @@ export function HeroSection({
             opacity="0.7"
           />
         </svg>
-        {/* Clean hairline transition into light storefront below */}
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-sky-300/25 to-transparent" />
       </div>
     </section>

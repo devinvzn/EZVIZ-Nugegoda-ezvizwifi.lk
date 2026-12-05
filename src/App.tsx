@@ -409,6 +409,7 @@ function StorefrontShell({
                   )
                 }
                 onInspectProduct={navigateProduct}
+                onNavigateToHandle={navigateProductByHandleOrId}
                 onQuickAdd={handleQuickAdd}
               />
 
