@@ -34,6 +34,7 @@ import {
   findProductByHandleOrId,
   getProductHandle,
 } from './utils/pdpLogic';
+import { useSeoMetadata } from './utils/useSeoMetadata';
 import { EASE_CINEMATIC } from './components/MotionPrimitives';
 
 function resolveInitialRoute() {
@@ -292,6 +293,8 @@ function StorefrontShell({
   const openWhatsAppPreview = (title: string, message: string) => {
     setWaPreview({ open: true, title, message });
   };
+
+  useSeoMetadata({ page: currentPage }, currentPage !== 'product');
 
   const isDarkPage =
     currentPage === 'home' ||

@@ -43,6 +43,7 @@ import {
   fetchShopifyProductByHandle,
 } from '../utils/shopifyClient';
 import { isSafeCheckoutUrl } from '../shopify/shopifyUtils';
+import { useSeoMetadata } from '../utils/useSeoMetadata';
 import { PdpVisualStage } from './pdp/PdpVisualStage';
 import { LuxuryShopProductCard } from './shop/LuxuryShopProductCard';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from './MotionPrimitives';
@@ -163,18 +164,33 @@ export function ProductDetailPage({
     () => (resolvedProduct ? getProductDetailProfile(resolvedProduct) : null),
     [resolvedProduct]
   );
-  const mediaGallery = useMemo(
-    () =>
-      resolvedProduct && profile
-        ? buildPdpMediaGallery(resolvedProduct, profile, liveDetail)
-        : [],
-    [resolvedProduct, profile, liveDetail]
-  );
   const variants = useMemo(
     () => (resolvedProduct ? buildPdpVariants(resolvedProduct, liveDetail) : []),
     [resolvedProduct, liveDetail]
   );
   const activeVariant = variants[selectedVariantIdx] ?? variants[0];
+  const mediaGallery = useMemo(
+    () =>
+      resolvedProduct && profile
+        ? buildPdpMediaGallery(
+            resolvedProduct,
+            profile,
+            liveDetail,
+            activeVariant?.label
+          )
+        : [],
+    [resolvedProduct, profile, liveDetail, activeVariant?.label]
+  );
+
+  useSeoMetadata(
+    {
+      page: 'product',
+      product: resolvedProduct,
+      selectedVariantLabel: activeVariant?.label,
+      activePrice: activeVariant?.price ?? resolvedProduct?.basePrice ?? null,
+    },
+    Boolean(resolvedProduct)
+  );
   const specRows = useMemo(
     () =>
       resolvedProduct && profile

@@ -505,6 +505,9 @@ export function ProductsPage({
             </motion.div>
           ) : (
             <>
+              <h2 className="sr-only">
+                EZVIZ CCTV Camera Catalog &amp; Live Prices in Sri Lanka
+              </h2>
               <motion.div
                 layout={prefersReducedMotion ? false : true}
                 transition={{

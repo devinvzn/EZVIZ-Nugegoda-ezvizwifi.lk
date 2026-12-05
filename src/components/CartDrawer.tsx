@@ -23,6 +23,7 @@ import {
   CART_PAYMENT_BADGES,
   formatKokoInstallmentRs,
 } from '../utils/paymentLogic';
+import { buildProductImageAltText } from '../utils/seoLogic';
 
 interface CartDrawerProps {
   onNavigateToProduct: (handleOrId: string) => void;
@@ -83,7 +84,10 @@ function CartItemCard({
           {!imgFailed && line.image ? (
             <img
               src={line.image}
-              alt={line.title}
+              alt={buildProductImageAltText({
+                title: line.title,
+                variant: line.variantTitle,
+              })}
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
               className="relative z-10 h-full w-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.75)] transition-transform duration-300 group-hover:scale-105"

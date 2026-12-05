@@ -81,9 +81,9 @@ function TrustMetricCard({
           {displayValue}
         </span>
       </p>
-      <p className="mt-3 text-xs sm:text-[13px] leading-snug text-slate-400 transition-colors duration-200 group-hover:text-slate-200">
+      <h3 className="mt-3 text-xs sm:text-[13px] font-normal leading-snug text-slate-400 transition-colors duration-200 group-hover:text-slate-200">
         {metric.label}
-      </p>
+      </h3>
     </motion.div>
   );
 }
@@ -393,9 +393,12 @@ export function AboutPage({ onExploreCameras }: AboutPageProps) {
 
       {/* 3. ANIMATED TRUST METRICS STRIP */}
       <section
-        aria-label="Key trust metrics"
+        aria-labelledby="about-metrics-heading"
         className="relative z-10 mx-auto max-w-[1160px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8"
       >
+        <h2 id="about-metrics-heading" className="sr-only">
+          Why Buy Genuine EZVIZ Security Cameras in Sri Lanka
+        </h2>
         <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
           {ABOUT_TRUST_METRICS.map((metric, index) => (
             <TrustMetricCard

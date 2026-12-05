@@ -15,6 +15,7 @@ import {
   getShopCategoryTag,
   isProductAvailable,
 } from '../../utils/shopLogic';
+import { buildProductImageAltText } from '../../utils/seoLogic';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from '../MotionPrimitives';
 
 interface LuxuryShopProductCardProps {
@@ -227,7 +228,13 @@ export function LuxuryShopProductCard({
           {!imgError && product.image ? (
             <img
               src={product.image}
-              alt={`${product.name} — ${product.shortSpec}`}
+              alt={buildProductImageAltText({
+                title: product.name,
+                variant: product.variants[0]?.label,
+                category: product.category,
+                categoryLabel: product.categoryLabel,
+                shortSpec: product.shortSpec,
+              })}
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}

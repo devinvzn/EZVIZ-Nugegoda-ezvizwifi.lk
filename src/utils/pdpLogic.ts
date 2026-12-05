@@ -6,6 +6,7 @@ import {
   ShopifyProductDetailData,
   ShopifyProductDetailMedia,
 } from '../shopify/shopifyUtils';
+import { buildProductImageAltText } from './seoLogic';
 
 export type SafeHtmlBlock =
   | { type: 'heading'; text: string }
@@ -168,9 +169,20 @@ export function buildProductFromShopifyDetail(
     .map((v) => v.compareAtPrice ?? 0)
     .find((p) => p > basePrice);
 
+  const defaultVariantTitle = detail.variants[0]?.title;
   const imageList = detail.media
     .filter((m) => m.kind === 'image' && isSafeImageUrl(m.url))
-    .map((m) => ({ url: m.url, alt: m.alt || detail.title }));
+    .map((m, idx) => ({
+      url: m.url,
+      alt: buildProductImageAltText({
+        title: detail.title,
+        variant: defaultVariantTitle,
+        category: fallback?.category ?? category,
+        categoryLabel: fallback?.categoryLabel ?? categoryLabel,
+        shortSpec: detail.productType || fallback?.shortSpec,
+        viewIndex: idx,
+      }),
+    }));
 
   const primaryImage = imageList[0]?.url || fallback?.image || '';
   const primarySku =
@@ -231,7 +243,8 @@ export function buildProductFromShopifyDetail(
 export function buildPdpMediaGallery(
   product: Product,
   profile: ProductDetailProfile,
-  liveDetail?: ShopifyProductDetailData | null
+  liveDetail?: ShopifyProductDetailData | null,
+  selectedVariantLabel?: string | null
 ): ShopifyProductDetailMedia[] {
   const result: ShopifyProductDetailMedia[] = [];
   const seenUrls = new Set<string>();
@@ -239,7 +252,19 @@ export function buildPdpMediaGallery(
   const pushUnique = (item: ShopifyProductDetailMedia) => {
     if (!item.url || seenUrls.has(item.url)) return;
     seenUrls.add(item.url);
-    result.push(item);
+    const viewIndex = result.length;
+    const descriptiveAlt = buildProductImageAltText({
+      title: product.name,
+      variant: selectedVariantLabel,
+      category: product.category,
+      categoryLabel: product.categoryLabel,
+      shortSpec: product.shortSpec,
+      viewIndex,
+    });
+    result.push({
+      ...item,
+      alt: descriptiveAlt,
+    });
   };
 
   if (liveDetail && liveDetail.media.length > 0) {
@@ -268,7 +293,7 @@ export function buildPdpMediaGallery(
         id: 'primary-hardware',
         kind: 'image',
         url: product.image,
-        alt: `${product.name} — official hardware view`,
+        alt: product.name,
       });
     }
     if (!product.shopifySynced) {
@@ -278,7 +303,7 @@ export function buildPdpMediaGallery(
           id: img.id,
           kind: 'image',
           url: img.src,
-          alt: img.alt || `${product.name} — ${img.label}`,
+          alt: img.alt || product.name,
         });
       }
     }

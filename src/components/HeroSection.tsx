@@ -16,6 +16,7 @@ import {
   resolveHeroSlide,
   stepHeroSlideIndex,
 } from '../utils/heroShowcaseLogic';
+import { buildProductImageAltText } from '../utils/seoLogic';
 
 /**
  * Curated flagship EZVIZ cameras featured in the rotating Hero showcase.
@@ -430,7 +431,11 @@ export function HeroSection({
                     {!imgBroken ? (
                       <img
                         src={current.displayImage}
-                        alt={`${current.displayName} — ${current.displayTagline}`}
+                        alt={buildProductImageAltText({
+                          title: current.displayName,
+                          category: matchedProduct?.category,
+                          shortSpec: current.displayTagline,
+                        })}
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setFailedImages((prev) => ({
@@ -861,7 +866,11 @@ export function HeroSection({
                       {!imgBroken ? (
                         <img
                           src={current.displayImage}
-                          alt={current.displayName}
+                          alt={buildProductImageAltText({
+                            title: current.displayName,
+                            category: matchedProduct?.category,
+                            shortSpec: current.displayTagline,
+                          })}
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)]"
                         />

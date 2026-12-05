@@ -238,7 +238,7 @@ export function PdpVisualStage({
                 {thumbSrc && !brokenIds[item.id] ? (
                   <img
                     src={thumbSrc}
-                    alt=""
+                    alt={`${item.alt} thumbnail`}
                     referrerPolicy="no-referrer"
                     onError={() =>
                       setBrokenIds((prev) => ({ ...prev, [item.id]: true }))

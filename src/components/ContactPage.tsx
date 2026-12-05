@@ -338,6 +338,9 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
           {/* LEFT COLUMN: 4 Stacked Direct Contact Cards */}
           <div className="space-y-4 lg:col-span-5">
+            <h2 className="sr-only">
+              Direct Contact Channels for EZVIZ WiFi Nugegoda &amp; Sri Lanka Support
+            </h2>
             <ContactSpotlightCard
               testId="contact-card-whatsapp"
               index={0}
@@ -798,36 +801,38 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
                     : 'border-white/[0.09] bg-[#08101E]/75 hover:border-white/[0.18]'
                 }`}
               >
-                <button
-                  type="button"
-                  aria-expanded={isExpanded}
-                  aria-controls={`faq-panel-${item.id}`}
-                  data-testid={`contact-faq-trigger-${item.id}`}
-                  onClick={() =>
-                    setOpenFaqId((prev) => (prev === item.id ? null : item.id))
-                  }
-                  className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left sm:px-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-300"
-                >
-                  <span
-                    className={`text-sm font-medium leading-snug transition-colors sm:text-[15.5px] ${
-                      isExpanded ? 'text-white' : 'text-slate-200'
-                    }`}
+                <h3 className="m-0">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-controls={`faq-panel-${item.id}`}
+                    data-testid={`contact-faq-trigger-${item.id}`}
+                    onClick={() =>
+                      setOpenFaqId((prev) => (prev === item.id ? null : item.id))
+                    }
+                    className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left sm:px-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-300"
                   >
-                    {item.question}
-                  </span>
-                  <motion.span
-                    animate={{ rotate: isExpanded ? 45 : 0 }}
-                    transition={{ duration: 0.24, ease: CINEMATIC_EASE }}
-                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                      isExpanded
-                        ? 'border-cyan-300/45 bg-cyan-400/15 text-cyan-200'
-                        : 'border-white/12 bg-white/[0.05] text-slate-300'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </motion.span>
-                </button>
+                    <span
+                      className={`text-sm font-medium leading-snug transition-colors sm:text-[15.5px] ${
+                        isExpanded ? 'text-white' : 'text-slate-200'
+                      }`}
+                    >
+                      {item.question}
+                    </span>
+                    <motion.span
+                      animate={{ rotate: isExpanded ? 45 : 0 }}
+                      transition={{ duration: 0.24, ease: CINEMATIC_EASE }}
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        isExpanded
+                          ? 'border-cyan-300/45 bg-cyan-400/15 text-cyan-200'
+                          : 'border-white/12 bg-white/[0.05] text-slate-300'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </motion.span>
+                  </button>
+                </h3>
 
                 <AnimatePresence initial={false}>
                   {isExpanded ? (
