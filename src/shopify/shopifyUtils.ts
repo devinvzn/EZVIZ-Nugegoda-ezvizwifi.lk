@@ -277,6 +277,7 @@ const PRIVATE_OR_BLOCKED_HOST_PATTERNS = [
   /\.local$/i,
   /\.internal$/i,
   /\.localhost$/i,
+  /(?:^|\.)lovable\.app$/i,
   /^127\./,
   /^10\./,
   /^0\./,
@@ -373,9 +374,105 @@ export function isValidShopifyVariantGid(value: unknown): value is string {
   );
 }
 
+const VALID_SHOPIFY_CHECKOUT_PATH_REGEX =
+  /^\/(?:cart\/c\/|checkouts\/|checkout\/|[\w-]{2,12}\/checkouts\/)/i;
+
+function isBlockedLegacyHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === 'lovable.app' || lower.endsWith('.lovable.app');
+}
+
 /**
- * Verifies that a checkout URL returned by Shopify uses HTTPS and belongs to
- * Shopify checkout infrastructure or the configured store domain.
+ * Validates and normalizes line items passed to Shopify's `cartCreate` mutation,
+ * ensuring every entry has a valid ProductVariant GID and integer quantity (1..20).
+ */
+export function buildValidatedCartCreateLines(
+  rawLines: ReadonlyArray<{
+    merchandiseId?: string | null;
+    quantity: number;
+  }>
+): Array<{ merchandiseId: string; quantity: number }> {
+  const validated: Array<{ merchandiseId: string; quantity: number }> = [];
+  for (const line of rawLines) {
+    if (!isValidShopifyVariantGid(line?.merchandiseId)) continue;
+    const rawQty = Number(line.quantity);
+    if (!Number.isFinite(rawQty) || rawQty < 1) continue;
+    const quantity = Math.max(1, Math.min(20, Math.round(rawQty)));
+    validated.push({
+      merchandiseId: line.merchandiseId.trim(),
+      quantity,
+    });
+    if (validated.length >= 50) break;
+  }
+  return validated;
+}
+
+/**
+ * Normalizes a Shopify Storefront `checkoutUrl` so redirects strictly target
+ * the configured Shopify store domain (defaulting to
+ * `ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com`) over HTTPS and never land on
+ * `lovable.app` or untrusted origins.
+ */
+export function normalizeShopifyCheckoutUrl(
+  rawUrl: unknown,
+  configuredDomain?: string | null
+): string | null {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+
+  const targetDomain =
+    normalizeShopifyDomain(configuredDomain ?? undefined) ||
+    DEFAULT_SHOPIFY_STORE_DOMAIN;
+
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password || parsed.port) return null;
+
+    const host = parsed.hostname.toLowerCase();
+
+    // Never allow redirects to legacy lovable.app domains.
+    // If Shopify still returned a valid checkout path under a legacy primary domain,
+    // rewrite the origin strictly onto the target myshopify.com domain.
+    if (isBlockedLegacyHost(host)) {
+      if (!VALID_SHOPIFY_CHECKOUT_PATH_REGEX.test(parsed.pathname)) {
+        return null;
+      }
+      return `https://${targetDomain}${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+
+    // Direct match on the target Shopify store domain
+    if (host === targetDomain || host.endsWith(`.${targetDomain}`)) {
+      return parsed.toString();
+    }
+
+    // Valid Shopify checkout path returned on another *.myshopify.com alias ->
+    // strictly target the configured store domain.
+    if (
+      host.endsWith('.myshopify.com') &&
+      VALID_SHOPIFY_CHECKOUT_PATH_REGEX.test(parsed.pathname)
+    ) {
+      return `https://${targetDomain}${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+
+    // Native Shopify hosted checkout infrastructure
+    if (
+      host === 'checkout.shopify.com' ||
+      host === 'shop.app' ||
+      host.endsWith('.shop.app')
+    ) {
+      return parsed.toString();
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies that a checkout URL returned by Shopify uses HTTPS, never targets
+ * blocked legacy domains (`lovable.app`), and belongs to the configured store
+ * domain or Shopify checkout infrastructure.
  */
 export function isSafeCheckoutUrl(
   rawUrl: unknown,
@@ -385,9 +482,14 @@ export function isSafeCheckoutUrl(
   try {
     const parsed = new URL(rawUrl.trim());
     if (parsed.protocol !== 'https:') return false;
-    if (parsed.username || parsed.password) return false;
+    if (parsed.username || parsed.password || parsed.port) return false;
 
     const host = parsed.hostname.toLowerCase();
+    if (isBlockedLegacyHost(host)) return false;
+
+    const normalizedConfigured = normalizeShopifyDomain(
+      configuredDomain ?? undefined
+    );
     if (
       host === 'shop.app' ||
       host.endsWith('.shop.app') ||
@@ -396,7 +498,11 @@ export function isSafeCheckoutUrl(
     ) {
       return true;
     }
-    if (configuredDomain && (host === configuredDomain || host.endsWith(`.${configuredDomain}`))) {
+    if (
+      normalizedConfigured &&
+      (host === normalizedConfigured ||
+        host.endsWith(`.${normalizedConfigured}`))
+    ) {
       return true;
     }
     return false;
@@ -827,7 +933,11 @@ export function mapShopifyCartResponse(
   configuredDomain: string | null
 ): ShopifyCartData | null {
   if (!raw || !isValidShopifyCartGid(raw.id)) return null;
-  if (!isSafeCheckoutUrl(raw.checkoutUrl, configuredDomain)) return null;
+  const normalizedCheckoutUrl = normalizeShopifyCheckoutUrl(
+    raw.checkoutUrl,
+    configuredDomain
+  );
+  if (!normalizedCheckoutUrl) return null;
 
   const currencyCode =
     raw.cost?.subtotalAmount?.currencyCode ||
@@ -888,7 +998,7 @@ export function mapShopifyCartResponse(
 
   return {
     id: raw.id,
-    checkoutUrl: raw.checkoutUrl,
+    checkoutUrl: normalizedCheckoutUrl,
     totalQuantity,
     subtotal,
     currencyCode,

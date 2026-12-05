@@ -1,7 +1,6 @@
 import { Product } from '../data/products';
 import {
   buildShopifyCartLines,
-  isSafeCheckoutUrl,
   isSafeImageUrl,
   isValidShopifyCartGid,
   isValidShopifyCartLineGid,
@@ -10,6 +9,7 @@ import {
   mapShopifyCartResponse,
   mapShopifyProductToStoreProduct,
   normalizeSafeVideoEmbedUrl,
+  normalizeShopifyCheckoutUrl,
   normalizeSkuKey,
   resolveBrowserShopifyConfig,
   ShopifyCartApiResponse,
@@ -950,7 +950,10 @@ export async function createShopifyCheckout(
     }
 
     const cart = cartRes.data?.cartCreate?.cart;
-    if (!cart || !isSafeCheckoutUrl(cart.checkoutUrl, config.domain)) {
+    const safeCheckoutUrl = cart
+      ? normalizeShopifyCheckoutUrl(cart.checkoutUrl, config.domain)
+      : null;
+    if (!cart || !safeCheckoutUrl) {
       return {
         ok: false,
         code: 'UNSAFE_CHECKOUT_URL',
@@ -961,7 +964,7 @@ export async function createShopifyCheckout(
     return {
       ok: true,
       cartId: cart.id,
-      checkoutUrl: cart.checkoutUrl,
+      checkoutUrl: safeCheckoutUrl,
       totalAmount: cart.cost?.totalAmount?.amount ?? '0',
       currencyCode: cart.cost?.totalAmount?.currencyCode ?? 'LKR',
       matchedItemCount: resolvedItems.length,

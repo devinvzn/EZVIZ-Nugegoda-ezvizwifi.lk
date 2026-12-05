@@ -10,9 +10,11 @@ import {
 } from 'react';
 import { Product } from '../data/products';
 import {
-  isSafeCheckoutUrl,
+  buildValidatedCartCreateLines,
+  DEFAULT_SHOPIFY_STORE_DOMAIN,
   isValidShopifyCartGid,
   isValidShopifyCartLineGid,
+  normalizeShopifyCheckoutUrl,
   ShopifyCartData,
 } from '../shopify/shopifyUtils';
 import {
@@ -435,50 +437,57 @@ export function CartProvider({
       return { redirected: false };
     }
 
-    // 1. Direct live Shopify checkoutUrl if already present and verified
-    if (
-      checkoutUrl &&
-      isSafeCheckoutUrl(checkoutUrl, shopifyStoreDomain ?? null)
-    ) {
-      window.location.assign(checkoutUrl);
-      return { redirected: true };
-    }
+    const targetDomain = shopifyStoreDomain || DEFAULT_SHOPIFY_STORE_DOMAIN;
 
-    // 2. If Shopify is connected and items have variant GIDs, create a live cart on demand
+    // Create a fresh Shopify checkout session via the Storefront API `cartCreate`
+    // mutation using strictly validated ProductVariant GIDs and integer quantities.
     if (shopifyConnected) {
-      const shopifyLines = lines
-        .filter((l) => Boolean(l.shopifyVariantId))
-        .map((l) => ({
-          merchandiseId: l.shopifyVariantId!,
+      const validatedLines = buildValidatedCartCreateLines(
+        lines.map((l) => ({
+          merchandiseId: l.shopifyVariantId,
           quantity: l.quantity,
-        }));
+        }))
+      );
 
-      if (shopifyLines.length > 0) {
+      if (validatedLines.length > 0) {
         setIsMutating(true);
         try {
-          const created = await createShopifyCart(shopifyLines);
-          if (
-            created.ok &&
-            created.cart &&
-            isSafeCheckoutUrl(
-              created.cart.checkoutUrl,
-              shopifyStoreDomain ?? null
-            )
-          ) {
-            applyShopifyCart(created.cart);
-            window.location.assign(created.cart.checkoutUrl);
+          const created = await createShopifyCart(validatedLines);
+          const safeCheckoutUrl = created.ok
+            ? normalizeShopifyCheckoutUrl(created.cart?.checkoutUrl, targetDomain)
+            : null;
+
+          if (created.ok && created.cart && safeCheckoutUrl) {
+            applyShopifyCart({
+              ...created.cart,
+              checkoutUrl: safeCheckoutUrl,
+            });
+            window.location.href = safeCheckoutUrl;
             return { redirected: true };
           }
-          if (created.message) {
-            setCartError(created.message);
-          }
+
+          setCartError(
+            created.message ||
+              'Unable to initiate Shopify Checkout right now. Please try again.'
+          );
+          return { redirected: false };
         } finally {
           setIsMutating(false);
         }
       }
+
+      // Fallback only if a valid live Shopify checkoutUrl already exists for this cart
+      const existingSafeUrl = normalizeShopifyCheckoutUrl(
+        checkoutUrl,
+        targetDomain
+      );
+      if (existingSafeUrl) {
+        window.location.href = existingSafeUrl;
+        return { redirected: true };
+      }
     }
 
-    // 3. Notice when VITE_SHOPIFY_STOREFRONT_TOKEN is not yet configured
+    // Notice when VITE_SHOPIFY_STOREFRONT_TOKEN is not yet configured
     return {
       redirected: false,
       notice:

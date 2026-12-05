@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildShopifyCartLines,
+  buildValidatedCartCreateLines,
   DEFAULT_SHOPIFY_API_VERSION,
   DEFAULT_SHOPIFY_STORE_DOMAIN,
   isPrivateShopifyToken,
@@ -11,6 +12,7 @@ import {
   mapShopifyProductToStoreProduct,
   mergeCatalogWithShopify,
   normalizeShopifyApiVersion,
+  normalizeShopifyCheckoutUrl,
   normalizeShopifyDomain,
   resolveBrowserShopifyConfig,
   ShopifyRawProductNode,
@@ -111,6 +113,94 @@ test('isSafeCheckoutUrl allows only HTTPS Shopify or configured store checkout h
     isSafeCheckoutUrl('https://evil.example.com/phish', 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'),
     false
   );
+  assert.equal(
+    isSafeCheckoutUrl(
+      'https://ezviz-wifi.lovable.app/cart/c/abc123',
+      'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
+    ),
+    false
+  );
+  assert.equal(normalizeShopifyDomain('ezviz-wifi.lovable.app'), null);
+});
+
+test('normalizeShopifyCheckoutUrl strictly targets store domain and rewrites or rejects lovable.app URLs', () => {
+  const validStoreUrl =
+    'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/tok123?key=abc';
+  assert.equal(
+    normalizeShopifyCheckoutUrl(validStoreUrl, DEFAULT_SHOPIFY_STORE_DOMAIN),
+    validStoreUrl
+  );
+
+  // If Shopify ever returns a valid checkout path under a legacy lovable.app domain,
+  // rewrite strictly onto ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com
+  assert.equal(
+    normalizeShopifyCheckoutUrl(
+      'https://ezviz-wifi-hub.lovable.app/cart/c/tok123?key=abc',
+      DEFAULT_SHOPIFY_STORE_DOMAIN
+    ),
+    validStoreUrl
+  );
+
+  // Reject non-checkout paths on lovable.app completely
+  assert.equal(
+    normalizeShopifyCheckoutUrl(
+      'https://ezviz-wifi-hub.lovable.app/dashboard',
+      DEFAULT_SHOPIFY_STORE_DOMAIN
+    ),
+    null
+  );
+
+  // Reject phishing or non-HTTPS URLs
+  assert.equal(
+    normalizeShopifyCheckoutUrl(
+      'https://evil.example.com/cart/c/tok123',
+      DEFAULT_SHOPIFY_STORE_DOMAIN
+    ),
+    null
+  );
+  assert.equal(
+    normalizeShopifyCheckoutUrl(
+      'http://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/cart/c/tok123',
+      DEFAULT_SHOPIFY_STORE_DOMAIN
+    ),
+    null
+  );
+});
+
+test('buildValidatedCartCreateLines keeps only strict ProductVariant GIDs and clamped integer quantities', () => {
+  const lines = buildValidatedCartCreateLines([
+    {
+      merchandiseId: ' gid://shopify/ProductVariant/44123456789012 ',
+      quantity: 2,
+    },
+    {
+      merchandiseId: 'gid://shopify/ProductVariant/44123456789099',
+      quantity: 45,
+    },
+    {
+      merchandiseId: 'gid://shopify/Product/12345',
+      quantity: 1,
+    },
+    {
+      merchandiseId: undefined,
+      quantity: 3,
+    },
+    {
+      merchandiseId: 'gid://shopify/ProductVariant/44123456789013',
+      quantity: 0,
+    },
+  ]);
+
+  assert.deepEqual(lines, [
+    {
+      merchandiseId: 'gid://shopify/ProductVariant/44123456789012',
+      quantity: 2,
+    },
+    {
+      merchandiseId: 'gid://shopify/ProductVariant/44123456789099',
+      quantity: 20,
+    },
+  ]);
 });
 
 test('mapShopifyProductToStoreProduct and mergeCatalogWithShopify enrich matching SKUs', () => {

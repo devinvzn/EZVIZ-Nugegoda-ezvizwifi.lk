@@ -42,7 +42,11 @@ import {
   createShopifyCart,
   fetchShopifyProductByHandle,
 } from '../utils/shopifyClient';
-import { isSafeCheckoutUrl } from '../shopify/shopifyUtils';
+import {
+  buildValidatedCartCreateLines,
+  DEFAULT_SHOPIFY_STORE_DOMAIN,
+  normalizeShopifyCheckoutUrl,
+} from '../shopify/shopifyUtils';
 import { useSeoMetadata } from '../utils/useSeoMetadata';
 import { PdpVisualStage } from './pdp/PdpVisualStage';
 import { LuxuryShopProductCard } from './shop/LuxuryShopProductCard';
@@ -311,20 +315,22 @@ export function ProductDetailPage({
     if (!isAvailable || isBuyingNow) return;
     setBuyNotice(null);
 
-    const variantGid = activeVariant?.shopifyVariantId;
-    if (shopifyStatus?.connected && variantGid) {
+    const validatedLines = buildValidatedCartCreateLines([
+      { merchandiseId: activeVariant?.shopifyVariantId, quantity },
+    ]);
+    if (shopifyStatus?.connected && validatedLines.length > 0) {
       setIsBuyingNow(true);
-      const res = await createShopifyCart([
-        { merchandiseId: variantGid, quantity },
-      ]);
+      const res = await createShopifyCart(validatedLines);
       setIsBuyingNow(false);
 
-      if (
-        res.ok &&
-        res.cart?.checkoutUrl &&
-        isSafeCheckoutUrl(res.cart.checkoutUrl, shopifyStatus.storeDomain ?? null)
-      ) {
-        window.location.assign(res.cart.checkoutUrl);
+      const targetDomain =
+        shopifyStatus.storeDomain || DEFAULT_SHOPIFY_STORE_DOMAIN;
+      const safeCheckoutUrl = res.ok
+        ? normalizeShopifyCheckoutUrl(res.cart?.checkoutUrl, targetDomain)
+        : null;
+
+      if (safeCheckoutUrl) {
+        window.location.href = safeCheckoutUrl;
         return;
       }
       setBuyNotice(
