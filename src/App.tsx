@@ -36,6 +36,8 @@ import {
 } from './utils/pdpLogic';
 import { useSeoMetadata } from './utils/useSeoMetadata';
 import { EASE_CINEMATIC } from './components/MotionPrimitives';
+import { ENABLE_CHRISTMAS_SNOW } from './config/seasonal';
+import { SnowfallEffect } from './components/SnowfallEffect';
 
 function resolveInitialRoute() {
   if (typeof window === 'undefined') {
@@ -456,6 +458,11 @@ function StorefrontShell({
         }
         onOpenLogoKit={() => setLogoKitOpen(true)}
       />
+
+      {/* Subtle Luxury Christmas Snowfall Overlay (toggle via ENABLE_CHRISTMAS_SNOW in src/config/seasonal.ts) */}
+      {ENABLE_CHRISTMAS_SNOW ? (
+        <SnowfallEffect enabled={ENABLE_CHRISTMAS_SNOW} />
+      ) : null}
 
       {/* Brand Logo Kit Preview & Download Modal */}
       <LogoKitModal open={logoKitOpen} onClose={() => setLogoKitOpen(false)} />

@@ -19,10 +19,8 @@ import {
   LuxuryCartLine,
   shouldShowVariantLabel,
 } from '../utils/cartLogic';
-import {
-  CART_PAYMENT_BADGES,
-  formatKokoInstallmentRs,
-} from '../utils/paymentLogic';
+import { formatKokoInstallmentRs } from '../utils/paymentLogic';
+import { PaymentBadgesStrip } from './PaymentBadgesStrip';
 import { buildProductImageAltText } from '../utils/seoLogic';
 
 interface CartDrawerProps {
@@ -552,16 +550,19 @@ export function CartDrawer({
                 {/* Dynamic KOKO 3x Installment Breakdown */}
                 <div
                   data-testid="cart-koko-breakdown"
-                  className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-300"
+                  className="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-slate-300 backdrop-blur-md"
                 >
                   <span>or 3 ×</span>
                   <span className="font-mono font-semibold text-white tabular-nums">
                     {formatKokoInstallmentRs(subtotal)}
                   </span>
                   <span>with</span>
-                  <span className="inline-flex items-center rounded-md border border-cyan-300/40 bg-cyan-400/14 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-cyan-200">
-                    KOKO
-                  </span>
+                  <img
+                    src="/images/koko-logo.png"
+                    alt="KOKO"
+                    draggable={false}
+                    className="inline-block h-[15px] w-auto align-middle object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]"
+                  />
                 </div>
 
                 <p className="mt-2 text-[11.5px] text-slate-400">
@@ -600,25 +601,13 @@ export function CartDrawer({
                   )}
                 </motion.button>
 
-                {/* Minimalist Dark-Glass Payment & Fulfillment Badges */}
-                <div
-                  data-testid="cart-payment-badges"
-                  aria-label="Accepted payment and delivery methods"
-                  className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5"
-                >
-                  {CART_PAYMENT_BADGES.map((label) => (
-                    <span
-                      key={label}
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10.5px] font-medium tracking-[0.02em] backdrop-blur-md ${
-                        label === 'KOKO'
-                          ? 'border-cyan-300/35 bg-cyan-400/10 font-mono text-cyan-200'
-                          : 'border-white/[0.09] bg-white/[0.03] text-slate-300/90'
-                      }`}
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </div>
+                {/* Refined Non-Interactive Dark-Glass Payment Trust Badges */}
+                <PaymentBadgesStrip
+                  variant="cart"
+                  testId="cart-payment-badges"
+                  ariaLabel="Accepted payment and delivery methods"
+                  className="mt-3.5"
+                />
               </footer>
             ) : null}
           </motion.aside>

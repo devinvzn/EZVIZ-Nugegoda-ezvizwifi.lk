@@ -12,6 +12,7 @@ import {
   buildPdpVariants,
   calculateSavingsPercent,
   findProductByHandleOrId,
+  formatCleanProductSummary,
   getRelatedCameras,
   parseSafeHtmlBlocks,
 } from './pdpLogic';
@@ -42,6 +43,23 @@ test('parseSafeHtmlBlocks parses Shopify HTML safely and strips scripts/iframes'
     type: 'list',
     items: ['360° Motorized Coverage', 'IP67 Weatherproof Body'],
   });
+});
+
+test('formatCleanProductSummary replaces block HTML tags with spaces and separates squished sentences', () => {
+  const html =
+    '<p>Smart Outdoor Wi-Fi Camera.</p><p>Model: CS-HB8c-R100-8G82WKFL</p><div>Specifications</div><ul><li>2.4 GHz Wi-Fi</li><li>F1.6 Lens</li></ul>';
+  assert.equal(
+    formatCleanProductSummary(html),
+    'Smart Outdoor Wi-Fi Camera. Model: CS-HB8c-R100-8G82WKFL Specifications 2.4 GHz Wi-Fi F1.6 Lens'
+  );
+
+  // Also repairs Shopify pre-stripped plain text fallback without breaking domains or decimals
+  const squishedPlain =
+    'Dual-Lens Camera.Model: CS-HB8c-R100-8G82WKFLSpecifications 2.4GHz F1.6 ezvizwifi.lk';
+  assert.equal(
+    formatCleanProductSummary('', squishedPlain),
+    'Dual-Lens Camera. Model: CS-HB8c-R100-8G82WKFL Specifications 2.4GHz F1.6 ezvizwifi.lk'
+  );
 });
 
 test('calculateSavingsPercent returns valid discount percentages or null', () => {

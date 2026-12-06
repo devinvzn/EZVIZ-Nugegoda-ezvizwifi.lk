@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -225,22 +225,6 @@ export function HeroSection({
   const { slide, matchedProduct } = current;
   const accent = slide.accent;
 
-  const hotspotDesktopLeft = slide.hotspotPosition?.desktopLeft ?? '42%';
-  const hotspotDesktopTop = slide.hotspotPosition?.desktopTop ?? '51%';
-  const hotspotMobileLeft = slide.hotspotPosition?.mobileLeft ?? '38%';
-  const hotspotMobileTop = slide.hotspotPosition?.mobileTop ?? '58%';
-
-  // Convert percentage hotspot coordinates into SVG 1160×620 stage coordinates for the curved dotted connector
-  const connectorStartX = Math.round(
-    (Number.parseFloat(hotspotDesktopLeft) / 100) * 1160
-  );
-  const connectorStartY = Math.round(
-    (Number.parseFloat(hotspotDesktopTop) / 100) * 620
-  );
-  const connectorEndX = 786;
-  const connectorEndY = 528;
-  const connectorPath = `M ${connectorStartX} ${connectorStartY} C ${connectorStartX + 98} ${connectorStartY + 12}, 638 ${connectorEndY}, ${connectorEndX} ${connectorEndY}`;
-
   const goToSlide = useCallback((nextIndex: number) => {
     const wrapped = stepHeroSlideIndex(nextIndex, 0, HERO_CAMERAS.length);
     elapsedMsRef.current = 0;
@@ -316,6 +300,17 @@ export function HeroSection({
 
   const imgBroken = Boolean(failedImages[slide.id]);
 
+  const desktopHotspotLeft = slide.hotspotPosition?.desktopLeft ?? '48%';
+  const desktopHotspotTop = slide.hotspotPosition?.desktopTop ?? '50%';
+  const connectorStartX = Math.round(
+    (parseFloat(desktopHotspotLeft) / 100) * 1160
+  );
+  const connectorStartY = Math.round(
+    (parseFloat(desktopHotspotTop) / 100) * 636
+  );
+  const connectorElbowX = Math.max(connectorStartX + 120, 688);
+  const connectorPath = `M ${connectorStartX + 12} ${connectorStartY} L ${connectorElbowX} ${connectorStartY} Q ${connectorElbowX + 38} ${connectorStartY} ${connectorElbowX + 60} ${connectorStartY + 38} L 822 486`;
+
   return (
     <section
       aria-label="Flagship EZVIZ cameras hero showcase"
@@ -363,176 +358,167 @@ export function HeroSection({
           <div className="relative flex w-full items-center justify-center py-4 lg:contents">
             {/* LAYER 1 (BACK): MASSIVE THIN-STROKE EDITORIAL SERIF HEADLINE WITH MASKED CROSSFADE */}
             <div className="pointer-events-none select-none absolute inset-x-0 top-[44%] z-10 flex w-full -translate-y-1/2 items-center justify-center overflow-hidden py-4 lg:top-[126px] lg:translate-y-0">
-              <AnimatePresence mode="wait">
-                <motion.h1
-                  key={`word-${slide.id}`}
-                  data-testid="hero-editorial-word"
-                  initial={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: 38, scale: 0.975 }
-                  }
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: -30, scale: 0.98 }
-                  }
-                  transition={{ duration: 0.56, ease: CINEMATIC_EASE }}
-                  className="hero-serif-metallic text-center font-light leading-[0.88] tracking-[-0.03em] text-[clamp(4.3rem,20vw,7.5rem)] lg:text-[clamp(8.5rem,16.5vw,15.5rem)]"
-                >
-                  {slide.word}
-                </motion.h1>
-              </AnimatePresence>
+              <motion.h1
+                key={`word-${slide.id}`}
+                data-testid="hero-editorial-word"
+                initial={
+                  prefersReducedMotion
+                    ? false
+                    : { opacity: 0, y: 20, scale: 0.985 }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.42, ease: CINEMATIC_EASE }}
+                className="hero-serif-metallic text-center font-light leading-[0.88] tracking-[-0.03em] text-[clamp(4.3rem,20vw,7.5rem)] lg:text-[clamp(8.5rem,16.5vw,15.5rem)]"
+              >
+                {slide.word}
+              </motion.h1>
             </div>
 
-            {/* LAYER 2 (FOREGROUND): FLOATING STUDIO CAMERA PNG OVERLAPPING GIANT SERIF */}
-            <div className="relative z-20 flex items-center justify-center lg:absolute lg:left-1/2 lg:top-[48px] lg:-translate-x-1/2">
+            {/* LAYER 2 (FOREGROUND): RESPONSIVE FLOATING STUDIO CAMERA PNG OVERLAPPING GIANT SERIF */}
+            <div
+              data-testid="hero-centerpiece-camera"
+              onMouseEnter={() => setIsHovered(true)}
+              onMouseLeave={() => setIsHovered(false)}
+              className="relative z-20 flex w-full items-center justify-center lg:absolute lg:left-1/2 lg:top-[22px] lg:w-auto lg:-translate-x-1/2"
+            >
               <motion.div
                 key={`aura-${accent.id}`}
                 aria-hidden="true"
-                initial={{ opacity: 0.35 }}
+                initial={{ opacity: 0.45 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.85, ease: CINEMATIC_EASE }}
-                className="pointer-events-none absolute h-[260px] w-[260px] sm:h-[340px] sm:w-[340px] rounded-full blur-3xl"
+                transition={{ duration: 0.75, ease: CINEMATIC_EASE }}
+                className="pointer-events-none absolute h-[280px] w-[280px] sm:h-[360px] sm:w-[360px] rounded-full blur-3xl"
                 style={{ background: accent.centerAura }}
               />
 
-              <AnimatePresence mode="wait">
+              <div className="relative flex h-[320px] w-full max-w-[380px] items-center justify-center sm:h-[395px] sm:max-w-[460px] lg:h-[470px] lg:w-[500px] lg:max-w-none">
                 <motion.div
                   key={`camera-${slide.id}`}
-                  data-testid="hero-centerpiece-camera"
                   initial={
                     prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: 44, scale: 0.94 }
+                      ? false
+                      : { opacity: 0, y: 18, scale: 0.96 }
                   }
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: -28, scale: 0.93 }
-                  }
-                  transition={{ duration: 0.62, ease: CINEMATIC_EASE }}
-                  className="relative"
+                  transition={{ duration: 0.42, ease: CINEMATIC_EASE }}
+                  className="relative flex h-full w-full flex-col items-center justify-center"
                 >
-                  {/* Continuous subtle studio floating levitation */}
-                  <motion.div
-                    animate={
-                      prefersReducedMotion ? undefined : { y: [0, -10, 0] }
-                    }
-                    transition={{
-                      duration: 5.6,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                    }}
-                    className="relative flex h-[290px] w-[290px] sm:h-[370px] sm:w-[370px] lg:h-[430px] lg:w-[430px] items-center justify-center"
-                  >
-                    {!imgBroken ? (
-                      <img
-                        src={current.displayImage}
-                        alt={buildProductImageAltText({
-                          title: current.displayName,
-                          category: matchedProduct?.category,
-                          shortSpec: current.displayTagline,
-                        })}
-                        referrerPolicy="no-referrer"
-                        onError={() =>
-                          setFailedImages((prev) => ({
-                            ...prev,
-                            [slide.id]: true,
-                          }))
-                        }
-                        className="h-full w-full object-contain select-none drop-shadow-[0_34px_52px_rgba(0,0,0,0.88)] drop-shadow-[0_0_38px_rgba(56,189,248,0.18)]"
-                      />
-                    ) : (
-                      <div className="flex h-64 w-64 flex-col items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-center">
-                        <ShieldCheck
-                          className="h-12 w-12 text-cyan-300"
-                          aria-hidden="true"
-                        />
-                        <p className="mt-3 text-sm font-medium text-slate-200">
-                          {current.displayName}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Mobile/Tablet interactive hotspot dot anchored over camera lens */}
-                    <motion.button
-                      type="button"
-                      onClick={handleOpenActiveProduct}
-                      onMouseEnter={() => {
-                        setHotspotFocused(true);
-                        setIsHovered(true);
-                      }}
-                      onMouseLeave={() => {
-                        setHotspotFocused(false);
-                        setIsHovered(false);
-                      }}
-                      initial={
-                        prefersReducedMotion ? false : { opacity: 0, scale: 0.4 }
+                    <motion.div
+                      animate={
+                        prefersReducedMotion
+                          ? undefined
+                          : { y: [0, -10, 0] }
                       }
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{
-                        duration: 0.45,
-                        delay: 0.25,
-                        ease: CINEMATIC_EASE,
-                      }}
-                      aria-label={`Inspect ${current.displayName} specifications`}
-                      style={{ left: hotspotMobileLeft, top: hotspotMobileTop }}
-                      className="lg:hidden absolute z-30 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                      transition={
+                        prefersReducedMotion
+                          ? undefined
+                          : {
+                              duration: 5.4,
+                              repeat: Infinity,
+                              ease: 'easeInOut',
+                            }
+                      }
+                      className="relative flex h-full w-full items-center justify-center"
                     >
-                      <span
-                        aria-hidden="true"
-                        className="hero-hotspot-ring absolute h-4 w-4 rounded-full border"
-                        style={{ borderColor: accent.ringBorder }}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="relative h-2.5 w-2.5 rounded-full bg-white"
-                        style={{
-                          boxShadow: `0 0 14px ${accent.ringGlow}`,
-                        }}
-                      />
-                    </motion.button>
-                  </motion.div>
+                      {!imgBroken ? (
+                        <img
+                          src={current.displayImage}
+                          alt={buildProductImageAltText({
+                            title: current.displayName,
+                            category: matchedProduct?.category,
+                            shortSpec: current.displayTagline,
+                          })}
+                          width={500}
+                          height={470}
+                          decoding="async"
+                          fetchPriority="high"
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedImages((prev) => ({
+                              ...prev,
+                              [slide.id]: true,
+                            }))
+                          }
+                          className="max-h-[295px] w-auto max-w-[88%] select-none object-contain drop-shadow-[0_36px_54px_rgba(0,0,0,0.88)] drop-shadow-[0_0_34px_rgba(56,189,248,0.16)] sm:max-h-[365px] lg:max-h-[438px]"
+                        />
+                      ) : (
+                        <div className="flex h-64 w-64 flex-col items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-6 text-center">
+                          <ShieldCheck
+                            className="h-10 w-10 text-cyan-300/80"
+                            aria-hidden="true"
+                          />
+                          <p className="mt-3 text-sm font-medium text-slate-200">
+                            {current.displayName}
+                          </p>
+                        </div>
+                      )}
 
-                  {/* Grounded studio floor shadow ellipse */}
+                      {/* INTERACTIVE HOTSPOT ON MOBILE / TABLET */}
+                      <button
+                        type="button"
+                        onClick={handleOpenActiveProduct}
+                        onMouseEnter={() => {
+                          setHotspotFocused(true);
+                          setIsHovered(true);
+                        }}
+                        onMouseLeave={() => {
+                          setHotspotFocused(false);
+                          setIsHovered(false);
+                        }}
+                        aria-label={`Inspect ${current.displayName} details`}
+                        style={{
+                          left: slide.hotspotPosition?.mobileLeft ?? '45%',
+                          top: slide.hotspotPosition?.mobileTop ?? '55%',
+                        }}
+                        className="group absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 lg:hidden"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-full animate-ping opacity-45"
+                          style={{ background: accent.ringGlow }}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="relative block h-3.5 w-3.5 rounded-full border-2 bg-[#05080F]/80 transition-transform duration-200 group-hover:scale-125"
+                          style={{
+                            borderColor: accent.ringBorder,
+                            boxShadow: `0 0 14px ${accent.ringGlow}`,
+                          }}
+                        />
+                      </button>
+                    </motion.div>
+
+                  {/* Soft grounded studio shadow ellipse beneath floating camera */}
                   <div
                     aria-hidden="true"
-                    className="mx-auto mt-1 h-5 w-44 sm:w-56 rounded-full bg-black/75 blur-xl"
+                    className="pointer-events-none mx-auto -mt-2 h-5 w-44 rounded-full bg-black/75 blur-xl sm:w-56"
                   />
                 </motion.div>
-              </AnimatePresence>
+              </div>
             </div>
-          </div>
 
-          {/* LAYER 3 (DESKTOP): RE-PULSING HOTSPOT + CURVED DOTTED SVG CONNECTOR */}
-          <div className="pointer-events-none hidden lg:block lg:absolute lg:inset-0 lg:z-30">
-            <AnimatePresence mode="wait">
+            {/* DESKTOP INTERACTIVE HOTSPOT + DASHED CALLOUT CONNECTOR LINE TO FLOATING PRICE CARD */}
+            <div className="pointer-events-none hidden lg:block lg:absolute lg:inset-0 lg:z-20">
               <motion.div
                 key={`connector-${slide.id}`}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.32 }}
+                transition={{ duration: 0.4, ease: CINEMATIC_EASE }}
                 className="relative h-full w-full"
               >
                 <svg
-                  viewBox="0 0 1160 620"
+                  viewBox="0 0 1160 636"
                   fill="none"
-                  preserveAspectRatio="none"
                   aria-hidden="true"
                   className="h-full w-full"
                 >
                   <defs>
                     <linearGradient
                       id={`heroConnectorGrad-${slide.id}`}
-                      x1={connectorStartX}
-                      y1={connectorStartY}
-                      x2={connectorEndX}
-                      y2={connectorEndY}
-                      gradientUnits="userSpaceOnUse"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%"
                     >
                       <stop
                         offset="0%"
@@ -542,67 +528,34 @@ export function HeroSection({
                       <stop
                         offset="55%"
                         stopColor={accent.connectorMid}
-                        stopOpacity="0.72"
+                        stopOpacity="0.55"
                       />
                       <stop
                         offset="100%"
-                        stopColor="#94A3B8"
-                        stopOpacity="0.48"
+                        stopColor={accent.connectorStart}
+                        stopOpacity="0.22"
                       />
                     </linearGradient>
-                    <mask
-                      id={`heroConnectorRevealMask-${slide.id}`}
-                      maskUnits="userSpaceOnUse"
-                      x="0"
-                      y="0"
-                      width="1160"
-                      height="620"
-                    >
-                      <motion.path
-                        d={connectorPath}
-                        stroke="#FFFFFF"
-                        strokeWidth="12"
-                        strokeLinecap="round"
-                        fill="none"
-                        initial={
-                          prefersReducedMotion
-                            ? { pathLength: 1 }
-                            : { pathLength: 0 }
-                        }
-                        animate={{ pathLength: 1 }}
-                        transition={{
-                          duration: 0.78,
-                          delay: 0.24,
-                          ease: CINEMATIC_EASE,
-                        }}
-                      />
-                    </mask>
                   </defs>
-                  <path
+                  <motion.path
                     d={connectorPath}
                     stroke={`url(#heroConnectorGrad-${slide.id})`}
-                    strokeWidth="2"
+                    strokeWidth={hotspotFocused ? '1.75' : '1.25'}
+                    strokeDasharray="4 6"
                     strokeLinecap="round"
-                    strokeDasharray="1.5 8"
-                    mask={`url(#heroConnectorRevealMask-${slide.id})`}
-                  />
-                  <motion.circle
-                    cx={connectorEndX}
-                    cy={connectorEndY}
-                    r="3.2"
-                    fill={accent.connectorStart}
-                    initial={
-                      prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }
-                    }
-                    animate={{ opacity: 0.92 }}
-                    transition={{ duration: 0.3, delay: 0.72 }}
+                    initial={prefersReducedMotion ? false : { pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{
+                      duration: 0.65,
+                      delay: 0.08,
+                      ease: CINEMATIC_EASE,
+                    }}
                   />
                 </svg>
 
-                {/* Desktop pulsing circular optical lens hotspot (pauses rotation on hover/focus) */}
-                <motion.button
+                <button
                   type="button"
-                  data-testid="hero-camera-hotspot"
+                  data-testid="hero-desktop-hotspot"
                   onClick={handleOpenActiveProduct}
                   onMouseEnter={() => {
                     setHotspotFocused(true);
@@ -612,54 +565,46 @@ export function HeroSection({
                     setHotspotFocused(false);
                     setIsHovered(false);
                   }}
-                  onFocus={(e) => {
-                    if (isFocusVisible(e.target)) {
-                      setHotspotFocused(true);
-                      setIsKeyboardFocused(true);
-                    }
+                  onFocus={() => {
+                    setHotspotFocused(true);
+                    setIsKeyboardFocused(true);
                   }}
                   onBlur={() => {
                     setHotspotFocused(false);
                     setIsKeyboardFocused(false);
                   }}
-                  initial={
-                    prefersReducedMotion ? false : { opacity: 0, scale: 0.35 }
-                  }
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{
-                    duration: 0.48,
-                    delay: 0.22,
-                    ease: CINEMATIC_EASE,
-                  }}
-                  aria-label={`Inspect ${current.displayName} product details`}
+                  aria-label={`Inspect ${current.displayName} lens and details`}
                   style={{
-                    left: hotspotDesktopLeft,
-                    top: hotspotDesktopTop,
+                    left: desktopHotspotLeft,
+                    top: desktopHotspotTop,
                   }}
-                  className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  className="pointer-events-auto group absolute -translate-x-1/2 -translate-y-1/2 rounded-full p-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                 >
                   <span
                     aria-hidden="true"
-                    className="hero-hotspot-ring absolute h-5 w-5 rounded-full border"
-                    style={{
-                      borderColor: accent.ringBorder,
-                      backgroundColor: 'rgba(103, 232, 249, 0.14)',
-                    }}
+                    className="absolute inset-0.5 rounded-full animate-ping opacity-40"
+                    style={{ background: accent.ringGlow }}
                   />
                   <span
                     aria-hidden="true"
-                    className="relative h-2.5 w-2.5 rounded-full bg-white transition-transform duration-200 hover:scale-125"
+                    className="relative flex h-4 w-4 items-center justify-center rounded-full border-2 bg-[#05080F]/85 transition-transform duration-200 group-hover:scale-125"
                     style={{
-                      boxShadow: `0 0 16px ${accent.ringGlow}`,
+                      borderColor: accent.ringBorder,
+                      boxShadow: `0 0 18px ${accent.ringGlow}`,
                     }}
-                  />
-                </motion.button>
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: accent.connectorStart }}
+                    />
+                  </span>
+                </button>
               </motion.div>
-            </AnimatePresence>
+            </div>
           </div>
 
           {/* BOTTOM ROW: SOCIAL PROOF (LEFT) + PROGRESS CONTROLS (CENTER) + FLOATING PRICE CARD (RIGHT) */}
-          <div className="relative z-30 mt-6 flex w-full flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between lg:mt-0 lg:flex-nowrap lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-2">
+          <div className="relative z-30 mt-4 flex w-full flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between lg:mt-0 lg:flex-nowrap lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-2">
             {/* SOCIAL PROOF BADGE (BOTTOM LEFT) */}
             <motion.button
               type="button"
@@ -669,7 +614,7 @@ export function HeroSection({
               }
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.2, ease: CINEMATIC_EASE }}
-              className="lg:pointer-events-auto order-2 sm:order-1 group flex items-center gap-3.5 self-start rounded-2xl border border-white/[0.1] bg-[#0B1221]/68 px-4 py-3 text-left backdrop-blur-xl transition-colors duration-300 hover:border-white/20 hover:bg-[#0E172A]/82 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+              className="lg:pointer-events-auto order-2 sm:order-1 group flex items-center gap-3.5 self-start rounded-2xl border border-white/[0.11] bg-white/[0.045] px-4 py-3 text-left backdrop-blur-xl transition-colors duration-300 hover:border-white/25 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
               <div className="flex -space-x-2.5 shrink-0">
                 {REVIEWER_AVATARS.map((avatar) => (
@@ -705,10 +650,10 @@ export function HeroSection({
               </div>
             </motion.button>
 
-            {/* MINIMALIST CENTER PROGRESS PILL CONTROLS + CHEVRONS */}
+            {/* MINIMALIST BOTTOM-CENTER PROGRESS PILLS & CHEVRON CONTROLS */}
             <div
               role="region"
-              aria-label="Hero camera slide controls"
+              aria-label="Hero flagship camera slide controls"
               data-testid="hero-progress-controls"
               onMouseEnter={() => setIsHovered(true)}
               onMouseLeave={() => setIsHovered(false)}
@@ -722,71 +667,73 @@ export function HeroSection({
                   setIsKeyboardFocused(false);
                 }
               }}
-              className="lg:pointer-events-auto order-3 sm:order-3 lg:order-2 flex w-full items-center justify-center gap-3 pb-1 lg:w-auto lg:pb-2"
+              className="lg:pointer-events-auto order-3 sm:order-3 lg:order-2 flex w-full flex-col items-center justify-center pb-1 lg:w-auto lg:pb-2"
             >
-              <button
-                type="button"
-                data-testid="hero-prev-slide-btn"
-                onClick={() => stepSlide(-1)}
-                aria-label="Previous flagship camera"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B1221]/70 text-slate-300 backdrop-blur-md transition-colors duration-200 hover:border-cyan-300/50 hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  data-testid="hero-prev-slide-btn"
+                  onClick={() => stepSlide(-1)}
+                  aria-label="Previous flagship camera"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-slate-300 backdrop-blur-md transition-colors duration-200 hover:border-cyan-300/50 hover:bg-white/[0.1] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
 
-              <div
-                role="tablist"
-                aria-label="Select flagship camera"
-                className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#080E1B]/72 px-3 py-2 backdrop-blur-xl"
-              >
-                {HERO_CAMERAS.map((item, idx) => {
-                  const isActive = idx === activeIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-label={`Show ${item.model}`}
-                      data-testid={`hero-slide-pill-${idx}`}
-                      onClick={() => goToSlide(idx)}
-                      className="group relative flex h-5 items-center justify-center px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-                    >
-                      <span
-                        className={`relative block h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
-                          isActive
-                            ? 'w-12 bg-white/18'
-                            : 'w-5 bg-white/22 group-hover:bg-white/45'
-                        }`}
+                <div
+                  role="tablist"
+                  aria-label="Select flagship camera"
+                  className="flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] px-3 py-2 backdrop-blur-md"
+                >
+                  {HERO_CAMERAS.map((item, idx) => {
+                    const isActive = idx === activeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={`Show ${item.model}`}
+                        data-testid={`hero-slide-pill-${idx}`}
+                        onClick={() => goToSlide(idx)}
+                        className="group relative flex h-5 items-center justify-center px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                       >
-                        {isActive ? (
-                          <span
-                            data-testid="hero-active-progress-bar"
-                            className="absolute inset-y-0 left-0 w-full origin-left rounded-full will-change-transform"
-                            style={{
-                              background: item.accent.progressFill,
-                              boxShadow: `0 0 12px ${item.accent.progressGlow}`,
-                              transform: `scaleX(${
-                                prefersReducedMotion ? 1 : progressRatio
-                              })`,
-                            }}
-                          />
-                        ) : null}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <span
+                          className={`relative block h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
+                            isActive
+                              ? 'w-12 bg-white/18'
+                              : 'w-5 bg-white/22 group-hover:bg-white/45'
+                          }`}
+                        >
+                          {isActive ? (
+                            <span
+                              data-testid="hero-active-progress-bar"
+                              className="absolute inset-y-0 left-0 w-full origin-left rounded-full will-change-transform"
+                              style={{
+                                background: item.accent.progressFill,
+                                boxShadow: `0 0 12px ${item.accent.progressGlow}`,
+                                transform: `scaleX(${
+                                  prefersReducedMotion ? 1 : progressRatio
+                                })`,
+                              }}
+                            />
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              <button
-                type="button"
-                data-testid="hero-next-slide-btn"
-                onClick={() => stepSlide(1)}
-                aria-label="Next flagship camera"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B1221]/70 text-slate-300 backdrop-blur-md transition-colors duration-200 hover:border-cyan-300/50 hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+                <button
+                  type="button"
+                  data-testid="hero-next-slide-btn"
+                  onClick={() => stepSlide(1)}
+                  aria-label="Next flagship camera"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-slate-300 backdrop-blur-md transition-colors duration-200 hover:border-cyan-300/50 hover:bg-white/[0.1] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             {/* FLOATING DARK GLASSMORPHISM PRICE CARD (BOTTOM RIGHT — PAUSES ROTATION ON HOVER) */}
@@ -815,26 +762,21 @@ export function HeroSection({
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.7, delay: 0.25, ease: CINEMATIC_EASE }}
-              className={`lg:pointer-events-auto order-1 sm:order-2 lg:order-3 relative w-full sm:w-[382px] rounded-2xl border bg-[#0B1222]/78 p-4 backdrop-blur-2xl transition-all duration-300 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.12)] ${
+              className={`lg:pointer-events-auto order-1 sm:order-2 lg:order-3 relative w-full sm:w-[382px] rounded-2xl border bg-[#0B1222]/65 p-4 backdrop-blur-2xl transition-all duration-300 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.12)] ${
                 hotspotFocused
                   ? 'border-cyan-300/55 shadow-[0_24px_64px_-12px_rgba(34,211,238,0.28),inset_0_1px_0_rgba(255,255,255,0.18)]'
                   : 'border-white/[0.14] hover:border-white/25'
               }`}
             >
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`card-${slide.id}`}
-                  initial={
-                    prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }
-                  }
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, y: -8 }
-                  }
-                  transition={{ duration: 0.32, ease: CINEMATIC_EASE }}
-                >
+              <motion.div
+                key={`card-${slide.id}`}
+                initial={
+                  prefersReducedMotion ? false : { opacity: 0, y: 6 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, ease: CINEMATIC_EASE }}
+                className="relative"
+              >
                   {/* Top-right circular arrow button (↗) pointing to /products/[handle] */}
                   <motion.button
                     type="button"
@@ -872,6 +814,12 @@ export function HeroSection({
                             shortSpec: current.displayTagline,
                           })}
                           referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedImages((prev) => ({
+                              ...prev,
+                              [slide.id]: true,
+                            }))
+                          }
                           className="h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)]"
                         />
                       ) : (
@@ -936,7 +884,6 @@ export function HeroSection({
                     )}
                   </div>
                 </motion.div>
-              </AnimatePresence>
             </motion.div>
           </div>
         </div>

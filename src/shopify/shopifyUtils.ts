@@ -24,6 +24,7 @@ export interface ShopifyRawProductNode {
   title: string;
   vendor?: string | null;
   description: string;
+  descriptionHtml?: string | null;
   createdAt?: string | null;
   productType?: string | null;
   tags?: string[] | null;
@@ -539,6 +540,72 @@ export function normalizeSkuKey(raw: string | undefined | null): string {
 }
 
 /**
+ * Converts Shopify `descriptionHtml` (or fallback plain-text description) into a
+ * clean, properly spaced summary without run-together words after block tags or periods.
+ */
+export function formatCleanProductSummary(
+  descriptionHtml?: string | null,
+  fallbackPlainText?: string | null
+): string {
+  const source =
+    (descriptionHtml && descriptionHtml.trim()) ||
+    (fallbackPlainText && fallbackPlainText.trim()) ||
+    '';
+  if (!source) return '';
+
+  const withoutDangerousBlocks = source
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, ' ')
+    .replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, ' ')
+    .replace(/<embed\b[^>]*>/gi, ' ');
+
+  const withBlockSpaces = withoutDangerousBlocks
+    .replace(
+      /<\/?(?:p|br|div|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|section|article|header|footer|hr)\b[^>]*\/?>/gi,
+      ' '
+    )
+    .replace(/<[^>]*>/g, ' ');
+
+  const decoded = withBlockSpaces
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&deg;/gi, '°')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&bull;/gi, '•')
+    .replace(/&#(\d+);/g, (_match, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) && code >= 32 && code <= 126
+        ? String.fromCharCode(code)
+        : '';
+    });
+
+  return decoded
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(
+      /([A-Za-z]{2,})\.(?!(?:lk|com|net|org|io|co|gov|edu)\b)(?=[A-Za-z])/gi,
+      '$1. '
+    )
+    .replace(/([A-Z0-9]{3,})(?=[A-Z][a-z]{3,})/g, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function truncateProductSummary(text: string, maxLength = 120): string {
+  const clean = text.trim();
+  if (clean.length <= maxLength) return clean;
+  const sliced = clean.slice(0, Math.max(20, maxLength - 3));
+  const lastSpace = sliced.lastIndexOf(' ');
+  const trimmed = lastSpace > maxLength * 0.55 ? sliced.slice(0, lastSpace) : sliced;
+  return `${trimmed.replace(/[,;:\-\s]+$/, '')}...`;
+}
+
+/**
  * Converts a Shopify Storefront GraphQL Product node into the storefront's Product model.
  */
 export function mapShopifyProductToStoreProduct(
@@ -602,7 +669,7 @@ export function mapShopifyProductToStoreProduct(
         ];
 
   const cleanDesc =
-    node.description?.trim() ||
+    formatCleanProductSummary(node.descriptionHtml, node.description) ||
     `${node.title} — synced live from our Shopify store.`;
 
   // Collect all safe Shopify images (featuredImage first, followed by images.nodes)
@@ -637,8 +704,7 @@ export function mapShopifyProductToStoreProduct(
       (node.tags && node.tags.length > 0
         ? node.tags.slice(0, 3).join(' · ')
         : 'EZVIZ Smart Security'),
-    tagline:
-      cleanDesc.length > 110 ? `${cleanDesc.slice(0, 107).trim()}...` : cleanDesc,
+    tagline: truncateProductSummary(cleanDesc, 120),
     description: cleanDesc,
     basePrice,
     compareAtPrice: firstCompare,

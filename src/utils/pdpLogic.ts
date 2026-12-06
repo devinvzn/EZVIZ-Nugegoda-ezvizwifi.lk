@@ -1,12 +1,16 @@
 import { Product } from '../data/products';
 import { ProductDetailProfile } from '../data/productDetailProfile';
 import {
+  formatCleanProductSummary,
   inferEzvizCategory,
   isSafeImageUrl,
   ShopifyProductDetailData,
   ShopifyProductDetailMedia,
+  truncateProductSummary,
 } from '../shopify/shopifyUtils';
 import { buildProductImageAltText } from './seoLogic';
+
+export { formatCleanProductSummary, truncateProductSummary };
 
 export type SafeHtmlBlock =
   | { type: 'heading'; text: string }
@@ -50,9 +54,13 @@ function decodeHtmlEntities(input: string): string {
 
 function stripTagsToPlainText(fragment: string): string {
   const withoutTags = fragment
-    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/?(?:p|br|div|li|ul|ol|h[1-6]|tr|td|th|blockquote)\b[^>]*\/?>/gi, ' ')
     .replace(/<[^>]*>/g, ' ');
-  return decodeHtmlEntities(withoutTags).replace(/\s+/g, ' ').trim();
+  return decodeHtmlEntities(withoutTags)
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/([A-Za-z]{2,})\.(?!(?:lk|com|net|org|io|co|gov|edu)\b)(?=[A-Za-z])/gi, '$1. ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -190,7 +198,10 @@ export function buildProductFromShopifyDetail(
     fallback?.sku ||
     `SHOP-${detail.handle.toUpperCase().slice(0, 18)}`;
 
-  const cleanDesc = detail.description || fallback?.description || detail.title;
+  const cleanDesc =
+    formatCleanProductSummary(detail.descriptionHtml, detail.description) ||
+    formatCleanProductSummary(null, fallback?.description) ||
+    detail.title;
 
   return {
     id: fallback?.id || `shopify-${detail.handle}`,
@@ -201,8 +212,7 @@ export function buildProductFromShopifyDetail(
     category: fallback?.category ?? category,
     categoryLabel: fallback?.categoryLabel ?? categoryLabel,
     shortSpec: detail.productType || fallback?.shortSpec || 'EZVIZ Smart Security',
-    tagline:
-      cleanDesc.length > 110 ? `${cleanDesc.slice(0, 107).trim()}...` : cleanDesc,
+    tagline: truncateProductSummary(cleanDesc, 120),
     description: cleanDesc,
     basePrice,
     compareAtPrice: firstCompare ?? fallback?.compareAtPrice,

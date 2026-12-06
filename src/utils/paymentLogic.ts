@@ -1,17 +1,63 @@
-export const CART_PAYMENT_BADGES = [
-  'VISA / Mastercard',
-  'KOKO',
-  'Cash on Delivery',
-  'Store Pickup',
+export type PaymentMethodId =
+  | 'visa'
+  | 'mastercard'
+  | 'koko'
+  | 'bank-transfer'
+  | 'cod'
+  | 'pay-at-store';
+
+export interface PaymentMethodBadge {
+  id: PaymentMethodId;
+  label: string;
+  ariaLabel: string;
+  logoSrc?: string;
+}
+
+export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
+  {
+    id: 'visa',
+    label: 'Visa',
+    ariaLabel: 'Visa accepted',
+  },
+  {
+    id: 'mastercard',
+    label: 'Mastercard',
+    ariaLabel: 'Mastercard accepted',
+  },
+  {
+    id: 'koko',
+    label: 'KOKO',
+    ariaLabel: 'KOKO 3x interest-free installments accepted',
+    logoSrc: '/images/koko-logo.png',
+  },
+  {
+    id: 'bank-transfer',
+    label: 'Bank Transfer',
+    ariaLabel: 'Bank Transfer accepted',
+  },
+  {
+    id: 'cod',
+    label: 'COD',
+    ariaLabel: 'Cash on Delivery (COD) accepted',
+  },
+  {
+    id: 'pay-at-store',
+    label: 'Pay at Store',
+    ariaLabel: 'Pay at Store accepted at Nugegoda showroom',
+  },
 ] as const;
 
-export const FOOTER_PAYMENT_BADGES = [
+export const PAYMENT_BADGE_LABELS = [
   'Visa',
   'Mastercard',
   'KOKO',
+  'Bank Transfer',
   'COD',
-  'Store Pickup',
+  'Pay at Store',
 ] as const;
+
+export const CART_PAYMENT_BADGES = PAYMENT_BADGE_LABELS;
+export const FOOTER_PAYMENT_BADGES = PAYMENT_BADGE_LABELS;
 
 /**
  * Calculates one-third of a Sri Lankan Rupee total for KOKO 3x 0% installments.

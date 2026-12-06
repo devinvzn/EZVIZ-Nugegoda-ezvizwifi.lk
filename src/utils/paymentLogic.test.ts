@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ACCEPTED_PAYMENT_METHODS,
   calculateKokoInstallment,
   CART_PAYMENT_BADGES,
   FOOTER_PAYMENT_BADGES,
@@ -20,19 +21,25 @@ describe('paymentLogic KOKO calculator and badges', () => {
     assert.equal(formatKokoInstallmentRs(0), 'Rs. 0');
   });
 
-  it('exposes exact requested Cart Drawer and Footer payment badge labels', () => {
-    assert.deepEqual(CART_PAYMENT_BADGES, [
-      'VISA / Mastercard',
-      'KOKO',
-      'Cash on Delivery',
-      'Store Pickup',
-    ]);
-    assert.deepEqual(FOOTER_PAYMENT_BADGES, [
+  it('exposes all 6 accepted payment badges consistently for Footer and Cart Drawer', () => {
+    const expectedLabels = [
       'Visa',
       'Mastercard',
       'KOKO',
+      'Bank Transfer',
       'COD',
-      'Store Pickup',
-    ]);
+      'Pay at Store',
+    ];
+
+    assert.deepEqual(CART_PAYMENT_BADGES, expectedLabels);
+    assert.deepEqual(FOOTER_PAYMENT_BADGES, expectedLabels);
+    assert.deepEqual(
+      ACCEPTED_PAYMENT_METHODS.map((item) => item.label),
+      expectedLabels
+    );
+    assert.equal(
+      ACCEPTED_PAYMENT_METHODS.find((item) => item.id === 'koko')?.logoSrc,
+      '/images/koko-logo.png'
+    );
   });
 });

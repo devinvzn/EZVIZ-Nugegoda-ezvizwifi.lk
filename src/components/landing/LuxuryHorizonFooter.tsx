@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Check, MessageCircle, X } from 'lucide-react';
 import { ProductCategory, STORE_INFO } from '../../data/products';
 import { validateNewsletterEmail } from '../../utils/landingLogic';
-import { FOOTER_PAYMENT_BADGES } from '../../utils/paymentLogic';
+import { PaymentBadgesStrip } from '../PaymentBadgesStrip';
 import { ScrollReveal } from '../MotionPrimitives';
 
 interface LuxuryHorizonFooterProps {
@@ -358,25 +358,12 @@ export function LuxuryHorizonFooter({
             </button>
           </div>
 
-          {/* Subtle Monochrome Glassmorphism Payment Methods Row */}
-          <div
-            data-testid="footer-payment-methods"
-            aria-label="Supported payment and fulfillment methods"
-            className="flex flex-wrap items-center justify-center gap-1.5"
-          >
-            {FOOTER_PAYMENT_BADGES.map((method) => (
-              <span
-                key={method}
-                className={`inline-flex items-center rounded-md border px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.06em] backdrop-blur-md transition-colors duration-200 ${
-                  method === 'KOKO'
-                    ? 'border-cyan-300/30 bg-cyan-400/[0.07] text-cyan-200/90 hover:border-cyan-300/50 hover:text-white'
-                    : 'border-white/[0.09] bg-white/[0.03] text-slate-300/85 hover:border-white/25 hover:text-white'
-                }`}
-              >
-                {method}
-              </span>
-            ))}
-          </div>
+          {/* Refined Non-Interactive Dark-Glass Payment Trust Badges */}
+          <PaymentBadgesStrip
+            variant="footer"
+            testId="footer-payment-methods"
+            ariaLabel="Supported payment and fulfillment methods"
+          />
 
           {/* Minimalist Social Media Icons */}
           <div className="flex items-center gap-3">

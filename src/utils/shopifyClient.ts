@@ -141,6 +141,7 @@ const PRODUCTS_QUERY = `#graphql
         title
         vendor
         description
+        descriptionHtml
         createdAt
         productType
         tags

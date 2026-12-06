@@ -7,11 +7,9 @@ import {
 } from 'motion/react';
 import {
   ArrowRight,
-  Banknote,
   Box,
   Check,
   ChevronRight,
-  CreditCard,
   Loader2,
   Minus,
   Package,
@@ -50,6 +48,7 @@ import {
 import { useSeoMetadata } from '../utils/useSeoMetadata';
 import { PdpVisualStage } from './pdp/PdpVisualStage';
 import { LuxuryShopProductCard } from './shop/LuxuryShopProductCard';
+import { PaymentBadgesStrip } from './PaymentBadgesStrip';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from './MotionPrimitives';
 
 type DetailTabId = 'overview' | 'specs' | 'box';
@@ -549,7 +548,7 @@ export function ProductDetailPage({
                       }
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.22 }}
-                      className="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.11] bg-[#05080F]/80 px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                      className="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md"
                     >
                       <span>or 3 ×</span>
                       <span
@@ -559,9 +558,12 @@ export function ProductDetailPage({
                         {formatKokoInstallmentRs(unitPrice)}
                       </span>
                       <span>interest-free with</span>
-                      <span className="inline-flex items-center rounded-md border border-cyan-300/40 bg-cyan-400/14 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-cyan-200">
-                        KOKO
-                      </span>
+                      <img
+                        src="/images/koko-logo.png"
+                        alt="KOKO"
+                        draggable={false}
+                        className="inline-block h-[15px] w-auto align-middle object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]"
+                      />
                     </motion.div>
                   </>
                 ) : (
@@ -799,29 +801,20 @@ export function ProductDetailPage({
                 )}
               </div>
 
-              {/* Trust Highlights Strip: 4 Compact Dark-Glass Payment & Fulfillment Badges */}
+              {/* Unified Accepted Payment Logos Strip directly under Buy Now */}
+              <div className="mt-4 pt-1">
+                <PaymentBadgesStrip
+                  variant="pdp"
+                  testId="pdp-payment-badges"
+                  ariaLabel="Accepted payment and delivery methods"
+                />
+              </div>
+
+              {/* Simplified 2-Column Fulfillment & Warranty Trust Row */}
               <div
                 data-testid="pdp-trust-badges"
-                className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/[0.08] pt-4"
+                className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/[0.08] pt-4"
               >
-                <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#05080F]/68 px-3 py-2.5 backdrop-blur-md">
-                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
-                    <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
-                  <span className="text-[11.5px] font-medium leading-tight text-slate-200">
-                    Card &amp; KOKO (3x 0%)
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#05080F]/68 px-3 py-2.5 backdrop-blur-md">
-                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
-                    <Banknote className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
-                  <span className="text-[11.5px] font-medium leading-tight text-slate-200">
-                    Cash on Delivery
-                  </span>
-                </div>
-
                 <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#05080F]/68 px-3 py-2.5 backdrop-blur-md">
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
                     <Store className="h-3.5 w-3.5" aria-hidden="true" />
