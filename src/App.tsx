@@ -314,14 +314,16 @@ function StorefrontShell({
     >
       <Header
         currentPage={currentPage}
+        selectedCategory={selectedCategory}
+        products={catalogProducts}
         cartCount={totalQuantity}
         overDarkHero={isDarkPage}
         scrolledOnDark={isDarkPage && scrolledPastHero}
         onNavigateHome={navigateHome}
         onNavigateAbout={navigateAbout}
         onNavigateSupport={() => navigateContact('contact-faq')}
-        onNavigateProducts={() => navigateProducts('all')}
-        onNavigateCameras={() => navigateProducts('outdoor-ptz')}
+        onNavigateProducts={(cat) => navigateProducts(cat ?? 'all')}
+        onInspectProduct={navigateProduct}
         onOpenContact={() => navigateContact()}
         onOpenCart={openCart}
       />
