@@ -43,6 +43,9 @@ const CATEGORY_DESCRIPTOR_MAP: Record<ProductCategory, string> = {
   'solar-battery': '4G Solar Battery Security Camera',
   'smart-locks': 'Smart WiFi Digital Door Lock',
   doorbell: 'Smart WiFi Video Doorbell',
+  'smart-cleaning': 'EZVIZ Smart Robot Vacuum & Cleaner',
+  'smart-home': 'EZVIZ Smart Home Device',
+  sensors: 'EZVIZ Smart Security Sensor',
   'nvr-storage': 'EZVIZ Security Storage & NVR Recorder',
 };
 

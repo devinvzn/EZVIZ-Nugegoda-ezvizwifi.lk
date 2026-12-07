@@ -6,6 +6,9 @@ export type ProductCategory =
   | 'solar-battery'
   | 'smart-locks'
   | 'doorbell'
+  | 'smart-cleaning'
+  | 'smart-home'
+  | 'sensors'
   | 'nvr-storage';
 
 export interface StorageVariant {
@@ -53,6 +56,9 @@ export interface Product {
   specs: ProductSpec[];
   shopifyProductId?: string;
   shopifyHandle?: string;
+  shopifyProductType?: string;
+  shopifyTags?: string[];
+  shopifyCollections?: Array<{ handle: string; title: string }>;
   shopifySynced?: boolean;
   createdAt?: string;
 }
@@ -116,14 +122,17 @@ export const CATEGORY_OPTIONS: Array<{
   label: string;
 }> = [
   { id: 'all', label: 'All Products' },
-  { id: 'outdoor-ptz', label: 'Outdoor Pan & Tilt' },
-  { id: 'dual-bullet', label: 'Dual-Lens & Bullet' },
+  { id: 'outdoor-ptz', label: 'Outdoor' },
+  { id: 'dual-bullet', label: 'Dual-Lens' },
   { id: 'poe-4g', label: '4G & PoE Cameras' },
-  { id: 'indoor', label: 'Indoor & Cube' },
-  { id: 'solar-battery', label: 'Battery & Solar' },
-  { id: 'smart-locks', label: 'Smart Locks & Sensors' },
+  { id: 'indoor', label: 'Indoor' },
+  { id: 'solar-battery', label: 'Battery & 4G' },
+  { id: 'smart-locks', label: 'Smart Entry' },
   { id: 'doorbell', label: 'Doorbells & Video Phones' },
-  { id: 'nvr-storage', label: 'NVRs & Storage' },
+  { id: 'smart-cleaning', label: 'Smart Cleaning' },
+  { id: 'smart-home', label: 'Smart Home' },
+  { id: 'sensors', label: 'Sensors' },
+  { id: 'nvr-storage', label: 'NVR & Accessories' },
 ];
 
 export const CATEGORY_SHOWCASES: CategoryShowcase[] = [

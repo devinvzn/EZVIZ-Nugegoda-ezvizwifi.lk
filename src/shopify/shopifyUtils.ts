@@ -29,6 +29,12 @@ export interface ShopifyRawProductNode {
   createdAt?: string | null;
   productType?: string | null;
   tags?: string[] | null;
+  collections?: {
+    nodes: Array<{
+      handle: string;
+      title: string;
+    }>;
+  } | null;
   availableForSale: boolean;
   priceRange?: {
     minVariantPrice?: ShopifyMoney | null;
@@ -502,34 +508,77 @@ export function isSafeImageUrl(url: string | undefined | null): boolean {
 export function inferEzvizCategory(
   productType: string | null | undefined,
   tags: string[] | null | undefined,
-  title: string
+  title: string,
+  collections?: Array<{ handle: string; title: string }> | null
 ): { category: ProductCategory; categoryLabel: string } {
-  const haystack = [productType ?? '', ...(tags ?? []), title]
+  const collectionTokens = (collections ?? []).flatMap((c) => [
+    c.handle,
+    c.title,
+  ]);
+  const haystack = [
+    productType ?? '',
+    ...(tags ?? []),
+    ...collectionTokens,
+    title,
+  ]
     .join(' ')
     .toLowerCase();
 
-  if (/(solar|battery|bc1|eb3|eb8|hb8|cb3|cb8|eb5|cb5)/.test(haystack)) {
-    return { category: 'solar-battery', categoryLabel: 'Battery & Solar' };
+  if (
+    /(smart[\s-]?clean|robot[\s-]?vacuum|wet[\s-]?dry|vacuum|mop\b|scrubber|\bre4\b|\bre5\b|\brs2\b|\brs20\b|\brc3\b|\brh1\b|\brh2\b)/.test(
+      haystack
+    )
+  ) {
+    return { category: 'smart-cleaning', categoryLabel: 'Smart Cleaning' };
   }
-  if (/(lock|dl0|dl5|sensor|t1c|t2c|t3c|a3|home gateway)/.test(haystack)) {
-    return { category: 'smart-locks', categoryLabel: 'Smart Locks & Sensors' };
+  if (
+    /(nvr\b|sd[\s-]?card|micro[\s-]?sd|memory|storage|hdd|hard[\s-]?drive|x5s|x5c|x6-|bracket|mount|junction[\s-]?box|power[\s-]?adapter|cable|accessor|solar[\s-]?panel)/.test(
+      haystack
+    )
+  ) {
+    return { category: 'nvr-storage', categoryLabel: 'NVR & Accessories' };
   }
-  if (/(doorbell|intercom|cp4|dp2|db2|hp5|hp7|ep3x|cp7)/.test(haystack)) {
-    return { category: 'doorbell', categoryLabel: 'Doorbells & Video Phones' };
+  if (
+    /(sensor|alarm[\s-]?kit|pir\b|water[\s-]?leak|smoke[\s-]?detector|open[\s/-]?close|smart[\s-]?button|\bt1c\b|\bt2c\b|\bt3c\b|\bt4c\b|\bt6\b|\bt9c\b|\bt10c\b)/.test(
+      haystack
+    )
+  ) {
+    return { category: 'sensors', categoryLabel: 'Sensors' };
   }
-  if (/(nvr|sd card|microsd|storage|x5s|hdd|memory)/.test(haystack)) {
-    return { category: 'nvr-storage', categoryLabel: 'NVRs & Storage' };
+  if (
+    /(smart[\s-]?entry|smart[\s-]?lock|\block\b|deadbolt|dl0|dl5|l2s|y3000)/.test(
+      haystack
+    )
+  ) {
+    return { category: 'smart-locks', categoryLabel: 'Smart Entry' };
   }
-  if (/(4g|poe|lte|sim|h3c poe|h8c poe|eb8 4g|h8c 4g)/.test(haystack)) {
-    return { category: 'poe-4g', categoryLabel: '4G & PoE Cameras' };
+  if (
+    /(doorbell|doorphone|intercom|peephole|cp4|cp5|cp7|dp2|db1|db2|hp4|hp5|hp7|ep3x|ep7)/.test(
+      haystack
+    )
+  ) {
+    return { category: 'doorbell', categoryLabel: 'Smart Entry' };
   }
-  if (/(dual|h9c|h90|c3x|bullet|h3c|h3 |c3n|c3tn|h4)/.test(haystack)) {
+  if (
+    /(smart[\s-]?home|smart[\s-]?plug|smart[\s-]?bulb|smart[\s-]?switch|air[\s-]?purifier|power[\s-]?station|home[\s-]?gateway|home[\s-]?screen|chime|\bt30\b|\bt31\b|\blb1\b|\bsd7\b|\ba3\b|\bps300\b|\bps600\b|\bps1300\b)/.test(
+      haystack
+    )
+  ) {
+    return { category: 'smart-home', categoryLabel: 'Smart Home' };
+  }
+  if (/(solar|battery|wire[\s-]?free|bc1|bc2|eb3|eb5|eb8|hb8|hb9|cb1|cb2|cb3|cb5|cb8)/.test(haystack)) {
+    return { category: 'solar-battery', categoryLabel: 'Battery & 4G' };
+  }
+  if (/(\b4g\b|poe|lte|\bsim\b|h3c poe|h8c poe|eb8 4g|h8c 4g)/.test(haystack)) {
+    return { category: 'poe-4g', categoryLabel: 'Battery & 4G' };
+  }
+  if (/(dual[\s-]?lens|triple[\s-]?lens|dual[\s-]?cam|\bh9c\b|\bh90\b|\bh7c\b|\bh80x\b|\bc3x\b|bullet|\bh3c\b|\bh3\b|\bc3n\b|\bc3tn\b|\bh4\b)/.test(haystack)) {
     return { category: 'dual-bullet', categoryLabel: 'Dual-Lens & Bullet' };
   }
-  if (/(indoor|c6n|h6c|ty1|c1c|h1c|c2c|cb2|bm1|e6|h6 )/.test(haystack)) {
-    return { category: 'indoor', categoryLabel: 'Indoor & Cube' };
+  if (/(indoor|c6n|c6w|h6c|ty1|ty2|c1c|h1c|c2c|bm1|e6|\bh6\b)/.test(haystack)) {
+    return { category: 'indoor', categoryLabel: 'Indoor' };
   }
-  return { category: 'outdoor-ptz', categoryLabel: 'Outdoor Pan & Tilt' };
+  return { category: 'outdoor-ptz', categoryLabel: 'Outdoor' };
 }
 
 function parseMoneyAmount(amount: string | undefined | null): number {
@@ -616,10 +665,17 @@ export function mapShopifyProductToStoreProduct(
   node: ShopifyRawProductNode,
   rank: number
 ): Product {
+  const normalizedCollections = (node.collections?.nodes ?? [])
+    .map((c) => ({
+      handle: (c.handle ?? '').trim(),
+      title: (c.title ?? '').trim(),
+    }))
+    .filter((c) => c.handle.length > 0 || c.title.length > 0);
   const { category, categoryLabel } = inferEzvizCategory(
     node.productType,
     node.tags,
-    node.title
+    node.title,
+    normalizedCollections
   );
   const rawVariants = node.variants?.nodes ?? [];
   const prices = rawVariants
@@ -738,6 +794,10 @@ export function mapShopifyProductToStoreProduct(
     ],
     shopifyProductId: node.id,
     shopifyHandle: node.handle,
+    shopifyProductType: node.productType?.trim() || undefined,
+    shopifyTags: (node.tags ?? []).map((t) => t.trim()).filter(Boolean),
+    shopifyCollections:
+      normalizedCollections.length > 0 ? normalizedCollections : undefined,
     shopifySynced: true,
     createdAt: node.createdAt ?? undefined,
   };

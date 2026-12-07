@@ -8,7 +8,10 @@ import {
   getShopCategoryTag,
   isProductAvailable,
   mapProductCategoryToShopFilter,
+  mapShopFilterToProductCategory,
+  matchesShopCategory,
   paginateShopProducts,
+  SHOP_FILTER_TABS,
 } from './shopLogic';
 
 test('formatShopRs formats Sri Lankan Rupee amounts cleanly', () => {
@@ -17,13 +20,96 @@ test('formatShopRs formats Sri Lankan Rupee amounts cleanly', () => {
   assert.equal(formatShopRs(-100), 'Rs. 0');
 });
 
-test('mapProductCategoryToShopFilter maps internal categories into the 5 luxury shop filter pills', () => {
-  assert.equal(mapProductCategoryToShopFilter('all'), 'all');
-  assert.equal(mapProductCategoryToShopFilter('outdoor-ptz'), 'outdoor');
-  assert.equal(mapProductCategoryToShopFilter('indoor'), 'indoor');
-  assert.equal(mapProductCategoryToShopFilter('dual-bullet'), 'dual-lens');
-  assert.equal(mapProductCategoryToShopFilter('solar-battery'), 'battery-4g');
+test('SHOP_FILTER_TABS defines all 10 EZVIZ catalog categories starting with All Products and round-trips cleanly', () => {
+  assert.deepEqual(
+    SHOP_FILTER_TABS.map((t) => t.label),
+    [
+      'All Products',
+      'Outdoor',
+      'Indoor',
+      'Dual-Lens',
+      'Battery & 4G',
+      'Smart Entry',
+      'Smart Cleaning',
+      'Smart Home',
+      'Sensors',
+      'NVR & Accessories',
+    ]
+  );
+
+  for (const tab of SHOP_FILTER_TABS) {
+    const productCategory = mapShopFilterToProductCategory(tab.id);
+    assert.equal(mapProductCategoryToShopFilter(productCategory), tab.id);
+  }
   assert.equal(mapProductCategoryToShopFilter('poe-4g'), 'battery-4g');
+  assert.equal(mapProductCategoryToShopFilter('doorbell'), 'smart-entry');
+});
+
+test('matchesShopCategory accurately filters Shopify products by productType, tags, collections, and model keywords', () => {
+  const baseSample: Product = {
+    ...PRODUCTS[0],
+    category: 'outdoor-ptz',
+    categoryLabel: 'Outdoor',
+    shortSpec: 'EZVIZ',
+    tagline: 'EZVIZ smart device',
+    description: 'Genuine EZVIZ hardware',
+    shopifyProductType: undefined,
+    shopifyTags: undefined,
+    shopifyCollections: undefined,
+  };
+
+  const smartEntryLock: Product = {
+    ...baseSample,
+    id: 'shopify-dl05',
+    name: 'EZVIZ DL05 Smart Fingerprint Lock',
+    category: 'smart-locks',
+    shopifyProductType: 'Smart Entry',
+    shopifyTags: ['smart-lock', 'smart-entry'],
+  };
+  const smartVacuum: Product = {
+    ...baseSample,
+    id: 'shopify-re4-plus',
+    name: 'EZVIZ RE4 Plus Robot Vacuum & Mop',
+    category: 'smart-cleaning',
+    shopifyCollections: [{ handle: 'smart-cleaning', title: 'Smart Cleaning' }],
+  };
+  const smartHomePlug: Product = {
+    ...baseSample,
+    id: 'shopify-t30',
+    name: 'EZVIZ T30 Smart Wi-Fi Plug',
+    category: 'smart-home',
+    shopifyTags: ['Smart Home'],
+  };
+  const motionSensor: Product = {
+    ...baseSample,
+    id: 'shopify-t1c',
+    name: 'EZVIZ T1C PIR Motion Sensor',
+    category: 'sensors',
+    shopifyProductType: 'Sensors',
+  };
+  const nvrBox: Product = {
+    ...baseSample,
+    id: 'shopify-x6-16w',
+    name: 'EZVIZ X6-16W 4G NVR',
+    category: 'nvr-storage',
+    shopifyProductType: 'NVR',
+  };
+
+  assert.equal(matchesShopCategory(smartEntryLock, 'smart-entry'), true);
+  assert.equal(matchesShopCategory(smartEntryLock, 'outdoor'), false);
+
+  assert.equal(matchesShopCategory(smartVacuum, 'smart-cleaning'), true);
+  assert.equal(matchesShopCategory(smartVacuum, 'indoor'), false);
+
+  assert.equal(matchesShopCategory(smartHomePlug, 'smart-home'), true);
+  assert.equal(matchesShopCategory(smartHomePlug, 'sensors'), false);
+
+  assert.equal(matchesShopCategory(motionSensor, 'sensors'), true);
+  assert.equal(matchesShopCategory(motionSensor, 'smart-entry'), false);
+
+  assert.equal(matchesShopCategory(nvrBox, 'nvr-accessories'), true);
+  assert.equal(matchesShopCategory(nvrBox, 'battery-4g'), false);
+  assert.equal(matchesShopCategory(nvrBox, 'all'), true);
 });
 
 test('filterAndSortShopProducts filters by category, search query, and sorts including Newest', () => {

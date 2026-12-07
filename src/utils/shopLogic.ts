@@ -5,7 +5,12 @@ export type ShopFilterCategory =
   | 'outdoor'
   | 'indoor'
   | 'dual-lens'
-  | 'battery-4g';
+  | 'battery-4g'
+  | 'smart-entry'
+  | 'smart-cleaning'
+  | 'smart-home'
+  | 'sensors'
+  | 'nvr-accessories';
 
 export type ShopSortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 
@@ -15,11 +20,16 @@ export interface ShopFilterTab {
 }
 
 export const SHOP_FILTER_TABS: readonly ShopFilterTab[] = [
-  { id: 'all', label: 'All Cameras' },
+  { id: 'all', label: 'All Products' },
   { id: 'outdoor', label: 'Outdoor' },
   { id: 'indoor', label: 'Indoor' },
   { id: 'dual-lens', label: 'Dual-Lens' },
   { id: 'battery-4g', label: 'Battery & 4G' },
+  { id: 'smart-entry', label: 'Smart Entry' },
+  { id: 'smart-cleaning', label: 'Smart Cleaning' },
+  { id: 'smart-home', label: 'Smart Home' },
+  { id: 'sensors', label: 'Sensors' },
+  { id: 'nvr-accessories', label: 'NVR & Accessories' },
 ] as const;
 
 export const SHOP_PAGE_SIZE = 12;
@@ -42,6 +52,17 @@ export function mapProductCategoryToShopFilter(
     case 'solar-battery':
     case 'poe-4g':
       return 'battery-4g';
+    case 'smart-locks':
+    case 'doorbell':
+      return 'smart-entry';
+    case 'smart-cleaning':
+      return 'smart-cleaning';
+    case 'smart-home':
+      return 'smart-home';
+    case 'sensors':
+      return 'sensors';
+    case 'nvr-storage':
+      return 'nvr-accessories';
     default:
       return 'all';
   }
@@ -59,9 +80,46 @@ export function mapShopFilterToProductCategory(
       return 'dual-bullet';
     case 'battery-4g':
       return 'solar-battery';
+    case 'smart-entry':
+      return 'smart-locks';
+    case 'smart-cleaning':
+      return 'smart-cleaning';
+    case 'smart-home':
+      return 'smart-home';
+    case 'sensors':
+      return 'sensors';
+    case 'nvr-accessories':
+      return 'nvr-storage';
     default:
       return 'all';
   }
+}
+
+function buildProductFilterMetadata(product: Product): {
+  shopifyMeta: string;
+  titleAndMeta: string;
+  fullText: string;
+} {
+  const collectionTokens = (product.shopifyCollections ?? []).flatMap((c) => [
+    c.handle,
+    c.title,
+  ]);
+  const shopifyParts = [
+    product.shopifyProductType ?? '',
+    ...(product.shopifyTags ?? []),
+    ...collectionTokens,
+  ];
+  const shopifyMeta = shopifyParts.join(' ').toLowerCase();
+  const titleAndMeta = [
+    product.name,
+    product.categoryLabel,
+    product.shortSpec,
+    shopifyMeta,
+  ]
+    .join(' ')
+    .toLowerCase();
+  const fullText = `${titleAndMeta} ${product.tagline} ${product.description}`.toLowerCase();
+  return { shopifyMeta, titleAndMeta, fullText };
 }
 
 export function matchesShopCategory(
@@ -69,31 +127,142 @@ export function matchesShopCategory(
   filter: ShopFilterCategory
 ): boolean {
   if (filter === 'all') return true;
-  const text = `${product.name} ${product.categoryLabel} ${product.shortSpec}`.toLowerCase();
+  const { shopifyMeta, titleAndMeta, fullText } =
+    buildProductFilterMetadata(product);
+
+  const isNonCameraProduct =
+    product.category === 'smart-cleaning' ||
+    product.category === 'smart-home' ||
+    product.category === 'sensors' ||
+    product.category === 'smart-locks' ||
+    product.category === 'doorbell' ||
+    product.category === 'nvr-storage';
 
   switch (filter) {
     case 'outdoor':
+      if (/\boutdoor\b|outdoor[\s-]?camera|outdoor[\s-]?ptz|exterior/.test(shopifyMeta)) {
+        return true;
+      }
+      if (isNonCameraProduct) return false;
       return (
         product.category === 'outdoor-ptz' ||
         product.category === 'dual-bullet' ||
-        /\boutdoor\b|weatherproof|ip6[567]|bullet|ptz/.test(text)
+        /\boutdoor\b|weatherproof|ip6[567]|bullet|\bptz\b|\bh8c\b|\bh8\b|\bc8c\b|\bc8w\b|\bc8pf\b|\bh3c\b|\bh3\b|\bc3n\b|\bc3tn\b|\bc3w\b|\bc3x\b|\bh4\b|\bh9c\b|\bh90\b|\bh80x\b|\beb3\b|\beb5\b|\beb8\b|\bhb8\b|\bhb9\b|\bcb3\b|\bcb5\b|\bcb8\b|\bbc1\b|\bel3\b/.test(
+          titleAndMeta
+        )
       );
+
     case 'indoor':
+      if (/\bindoor\b|indoor[\s-]?camera|baby[\s-]?monitor/.test(shopifyMeta)) {
+        return true;
+      }
+      if (isNonCameraProduct) return false;
       return (
         product.category === 'indoor' ||
-        /\bindoor\b|cube|baby|home dome|h6c|c6n|ty1|h1c/.test(text)
+        /\bindoor\b|\bcube\b|baby[\s-]?monitor|home[\s-]?dome|\bh6c\b|\bh6\b|\bh7c\b|\bc6n\b|\bc6w\b|\bc6\b|\bty1\b|\bty2\b|\bc1c\b|\bh1c\b|\bc2c\b|\bcb1\b|\bcb2\b|\bbc2\b|\bbm1\b|\be6\b|\bs10\b/.test(
+          titleAndMeta
+        )
       );
+
     case 'dual-lens':
-      return (
-        product.category === 'dual-bullet' ||
-        /dual[\s-]?lens|triple[\s-]?lens|h9c|h90|h7c|h80x|hb9/.test(text)
+      if (/dual[\s-]?lens|triple[\s-]?lens|dual[\s-]?cam|multi[\s-]?lens/.test(shopifyMeta)) {
+        return true;
+      }
+      return /dual[\s-]?lens|triple[\s-]?lens|dual[\s-]?cam|multi[\s-]?lens|\bh9c\b|\bh90\b|\bh7c\b|\bh80x\b|\bhb9\b|\bhb90\b|\bc3x\b/.test(
+        titleAndMeta
       );
+
     case 'battery-4g':
+      if (/battery|solar[\s-]?camera|wire[\s-]?free|\b4g\b|\blte\b|\bsim\b/.test(shopifyMeta)) {
+        return !/solar[\s-]?panel|memory|sd[\s-]?card|\bnvr\b/.test(
+          `${product.name} ${product.shopifyProductType ?? ''}`.toLowerCase()
+        );
+      }
+      if (product.category === 'nvr-storage') return false;
       return (
         product.category === 'solar-battery' ||
         product.category === 'poe-4g' ||
-        /\b4g\b|solar|battery|wire[\s-]?free|sim|lte|poe/.test(text)
+        /\b4g\b|\blte\b|wire[\s-]?free|battery[\s-]?(?:camera|powered)|solar[\s-]?(?:camera|kit)|\beb3\b|\beb5\b|\beb8\b|\bhb8\b|\bhb9\b|\bhb90\b|\bcb1\b|\bcb2\b|\bcb3\b|\bcb5\b|\bcb8\b|\bbc1\b|\bbc2\b/.test(
+          titleAndMeta
+        )
       );
+
+    case 'smart-entry':
+      if (
+        /smart[\s-]?entry|smart[\s-]?lock|doorbell|doorphone|intercom|peephole|access[\s-]?control|door[\s-]?viewer/.test(
+          shopifyMeta
+        )
+      ) {
+        return true;
+      }
+      return (
+        product.category === 'smart-locks' ||
+        product.category === 'doorbell' ||
+        /smart[\s-]?entry|smart[\s-]?lock|\block\b|deadbolt|doorbell|doorphone|intercom|peephole|\bdl0\d\b|\bdl5\d\b|\bl2s\b|\by3000\b|\bhp4\b|\bhp5\b|\bhp7\b|\bcp4\b|\bcp5\b|\bcp7\b|\bdp2\b|\bdb1\b|\bdb2\b|\bep3x\b|\bep7\b|\bvp7\b/.test(
+          titleAndMeta
+        )
+      );
+
+    case 'smart-cleaning':
+      if (
+        /smart[\s-]?clean|cleaning|vacuum|robot[\s-]?vacuum|wet[\s-]?dry|mop|scrubber|floor[\s-]?clean/.test(
+          shopifyMeta
+        )
+      ) {
+        return true;
+      }
+      return (
+        product.category === 'smart-cleaning' ||
+        /smart[\s-]?clean|robot[\s-]?vacuum|wet[\s-]?dry|cordless[\s-]?vacuum|vacuum|mop\b|scrubber|\bre4\b|\bre5\b|\brs2\b|\brs20\b|\brc3\b|\brh1\b|\brh2\b/.test(
+          fullText
+        )
+      );
+
+    case 'smart-home':
+      if (
+        /smart[\s-]?home|smart[\s-]?plug|smart[\s-]?bulb|smart[\s-]?switch|smart[\s-]?light|air[\s-]?purifier|power[\s-]?station|home[\s-]?gateway|home[\s-]?screen|mesh|router/.test(
+          shopifyMeta
+        )
+      ) {
+        return true;
+      }
+      return (
+        product.category === 'smart-home' ||
+        /smart[\s-]?home|smart[\s-]?plug|smart[\s-]?bulb|smart[\s-]?switch|air[\s-]?purifier|portable[\s-]?power|power[\s-]?station|home[\s-]?gateway|home[\s-]?screen|\bt30\b|\bt31\b|\blb1\b|\bsd7\b|\ba3\b|\bps300\b|\bps600\b|\bps1300\b|\bw3r\b/.test(
+          titleAndMeta
+        )
+      );
+
+    case 'sensors':
+      if (
+        /\bsensor\b|\bsensors\b|alarm|pir\b|motion[\s-]?sensor|open[\s/-]?close|door[\s-]?sensor|water[\s-]?leak|smart[\s-]?button|smoke[\s-]?detector|siren/.test(
+          shopifyMeta
+        )
+      ) {
+        return true;
+      }
+      return (
+        product.category === 'sensors' ||
+        /\bsensor\b|\bsensors\b|alarm[\s-]?kit|\bpir\b|water[\s-]?leak|open[\s/-]?close|smart[\s-]?button|smoke[\s-]?detector|\bt1c\b|\bt2c\b|\bt3c\b|\bt4c\b|\bt6\b|\bt9c\b|\bt10c\b/.test(
+          titleAndMeta
+        )
+      );
+
+    case 'nvr-accessories':
+      if (
+        /\bnvr\b|accessor|storage|sd[\s-]?card|micro[\s-]?sd|memory|bracket|mount|solar[\s-]?panel|cable|adapter|junction[\s-]?box|hard[\s-]?drive|\bhdd\b|base[\s-]?station|chime/.test(
+          shopifyMeta
+        )
+      ) {
+        return true;
+      }
+      return (
+        product.category === 'nvr-storage' ||
+        /\bnvr\b|accessor|sd[\s-]?card|micro[\s-]?sd|memory|kingston|sandisk|storage|\bhdd\b|hard[\s-]?drive|\bx5s\b|\bx5c\b|\bx6-|\bcs-cm|bracket|mount|solar[\s-]?panel|junction[\s-]?box|power[\s-]?adapter|chime/.test(
+          titleAndMeta
+        )
+      );
+
     default:
       return true;
   }
@@ -122,11 +291,17 @@ export function getShopCategoryTag(product: Product): string {
     case 'solar-battery':
       return 'BATTERY & SOLAR';
     case 'smart-locks':
-      return 'SMART ACCESS LOCK';
+      return 'SMART ENTRY';
     case 'doorbell':
-      return 'VIDEO DOORPHONE';
+      return 'SMART ENTRY';
+    case 'smart-cleaning':
+      return 'SMART CLEANING';
+    case 'smart-home':
+      return 'SMART HOME';
+    case 'sensors':
+      return 'SMART SENSORS';
     case 'nvr-storage':
-      return 'STORAGE & NVR';
+      return 'NVR & ACCESSORIES';
     default:
       return product.categoryLabel.toUpperCase();
   }
@@ -188,12 +363,18 @@ export function filterAndSortShopProducts(
       return false;
     }
     if (!normalizedQuery) return true;
+    const collectionText = (product.shopifyCollections ?? [])
+      .map((c) => `${c.handle} ${c.title}`)
+      .join(' ');
     const haystack = [
       product.name,
       product.sku,
       product.categoryLabel,
       product.shortSpec,
       product.tagline,
+      product.shopifyProductType ?? '',
+      ...(product.shopifyTags ?? []),
+      collectionText,
     ]
       .join(' ')
       .toLowerCase();

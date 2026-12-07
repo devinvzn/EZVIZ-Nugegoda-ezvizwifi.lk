@@ -223,13 +223,13 @@ export function ProductsPage({
           className="mt-8 sm:mt-9"
         >
           <div className="rounded-[24px] border border-white/[0.1] bg-[#0A1120]/78 p-3.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl sm:p-4">
-            <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-              {/* Left: Animated Category Filter Pills with shared layoutId indicator */}
+            <div className="flex flex-col gap-3.5">
+              {/* Top Tier: Animated Category Filter Pills with shared layoutId indicator */}
               <LayoutGroup id="shop-filter-tabs">
                 <div
                   role="tablist"
-                  aria-label="Filter cameras by category"
-                  className="flex flex-wrap items-center gap-2"
+                  aria-label="Filter products by category"
+                  className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0"
                 >
                   {SHOP_FILTER_TABS.map((tab) => {
                     const isActive = activeFilter === tab.id;
@@ -245,7 +245,7 @@ export function ProductsPage({
                           prefersReducedMotion ? undefined : { scale: 0.96 }
                         }
                         transition={SPRING_SNAPPY}
-                        className={`relative inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-medium tracking-[0.01em] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
+                        className={`relative inline-flex h-10 shrink-0 items-center justify-center rounded-full px-4 text-xs font-medium tracking-[0.01em] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
                           isActive
                             ? 'text-white'
                             : 'border border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.07] hover:text-white'
@@ -276,9 +276,9 @@ export function ProductsPage({
                 </div>
               </LayoutGroup>
 
-              {/* Right: Minimalist Dark Search Input + Sort Dropdown */}
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                <div className="relative flex-1 sm:w-64 lg:w-[250px]">
+              {/* Bottom Tier: Minimalist Dark Search Input + Sort Dropdown */}
+              <div className="flex flex-col gap-2.5 border-t border-white/[0.07] pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative flex-1 sm:max-w-md">
                   <Search
                     className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
@@ -287,8 +287,8 @@ export function ProductsPage({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search H8c Pro, H9c, C8W..."
-                    aria-label="Search cameras by model name"
+                    placeholder="Search cameras, smart locks, vacuums, NVRs..."
+                    aria-label="Search products by model name or category"
                     data-testid="shop-search-input"
                     className="h-10 w-full rounded-full border border-white/[0.1] bg-[#05080F]/75 pl-10 pr-9 text-xs text-white placeholder:text-slate-500 transition-colors duration-200 focus:border-cyan-300/60 focus:outline-none"
                   />
@@ -304,9 +304,9 @@ export function ProductsPage({
                   ) : null}
                 </div>
 
-                <div className="relative sm:w-48">
+                <div className="relative sm:w-52">
                   <label htmlFor="shop-sort-select" className="sr-only">
-                    Sort cameras
+                    Sort products
                   </label>
                   <select
                     id="shop-sort-select"
@@ -345,7 +345,7 @@ export function ProductsPage({
               {isLoading ? (
                 'Loading collection...'
               ) : filteredProducts.length === 0 ? (
-                'Showing 0 cameras'
+                'Showing 0 products'
               ) : visible.length < filteredProducts.length ? (
                 <>
                   Showing{' '}
@@ -356,7 +356,7 @@ export function ProductsPage({
                   <span className="font-medium text-slate-200">
                     {filteredProducts.length}
                   </span>{' '}
-                  cameras
+                  products
                 </>
               ) : (
                 <>
@@ -364,7 +364,7 @@ export function ProductsPage({
                   <span className="font-medium text-slate-200">
                     {filteredProducts.length}
                   </span>{' '}
-                  {filteredProducts.length === 1 ? 'camera' : 'cameras'}
+                  {filteredProducts.length === 1 ? 'product' : 'products'}
                 </>
               )}
             </p>
@@ -483,10 +483,10 @@ export function ProductsPage({
                 <Search className="h-5 w-5" aria-hidden="true" />
               </div>
               <h2 className="mt-5 font-serif-editorial text-3xl font-light text-white">
-                No Matching Cameras
+                No Matching Products
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
-                We couldn&apos;t find any EZVIZ models matching your current
+                We couldn&apos;t find any EZVIZ products matching your current
                 filter or search query. Clear your filters to view the full
                 collection.
               </p>
@@ -552,11 +552,11 @@ export function ProductsPage({
                       className="h-4 w-4 text-cyan-300 transition-transform duration-300 group-hover:rotate-12 group-hover:text-[#05080F]"
                       aria-hidden="true"
                     />
-                    <span>Load More Cameras</span>
+                    <span>Load More Products</span>
                   </motion.button>
                   <p className="text-xs text-slate-500 tabular-nums">
                     {remainingCount} more{' '}
-                    {remainingCount === 1 ? 'model' : 'models'} available in
+                    {remainingCount === 1 ? 'product' : 'products'} available in
                     this collection
                   </p>
                 </motion.div>

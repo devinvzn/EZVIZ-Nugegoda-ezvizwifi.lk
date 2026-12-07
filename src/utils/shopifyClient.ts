@@ -152,6 +152,12 @@ function buildProductsQuery(includeQuantityAvailable: boolean): string {
         createdAt
         productType
         tags
+        collections(first: 10) {
+          nodes {
+            handle
+            title
+          }
+        }
         availableForSale
         priceRange {
           minVariantPrice {
