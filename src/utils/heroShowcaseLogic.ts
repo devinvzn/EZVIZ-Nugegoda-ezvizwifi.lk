@@ -1,4 +1,6 @@
 import { Product } from '../data/products';
+import { resolveProductChristmasDeal } from './christmasSaleLogic';
+import { isAccessoryOrStorageProduct } from './landingLogic';
 
 export interface HeroSlideAccent {
   id: 'cyan' | 'ice-blue' | 'teal' | 'indigo';
@@ -38,6 +40,10 @@ export interface ResolvedHeroSlide {
   displayName: string;
   displayTagline: string;
   displayPrice: number;
+  compareAtPrice?: number;
+  savingsPercent: number | null;
+  savingsAmount: number;
+  isDiscounted: boolean;
   displayImage: string;
   targetHandle: string;
   isLiveShopifyPrice: boolean;
@@ -80,6 +86,7 @@ export function computeHeroProgressRatio(
 /**
  * Matches a curated hero camera slide against the live Shopify catalog so
  * LKR prices, stock availability, and PDP handles stay synchronized automatically.
+ * Excludes memory cards, NVRs, and accessories so camera slides never redirect to storage items.
  */
 export function findMatchingShopifyProductForSlide(
   slide: HeroCameraSlide,
@@ -89,13 +96,19 @@ export function findMatchingShopifyProductForSlide(
     return null;
   }
 
+  const cameraProducts = products.filter((p) => !isAccessoryOrStorageProduct(p));
+  if (cameraProducts.length === 0) {
+    return null;
+  }
+
   const targetHandle = slide.handle.trim().toLowerCase();
 
   // 1. Exact Shopify handle or ID match
-  const exactHandleMatch = products.find(
+  const exactHandleMatch = cameraProducts.find(
     (p) =>
       p.shopifyHandle?.trim().toLowerCase() === targetHandle ||
-      p.id.trim().toLowerCase() === targetHandle
+      p.id.trim().toLowerCase() === targetHandle ||
+      p.id.trim().toLowerCase() === `shopify-${targetHandle}`
   );
   if (exactHandleMatch) {
     return exactHandleMatch;
@@ -107,7 +120,7 @@ export function findMatchingShopifyProductForSlide(
     if (!keyword) continue;
     const tokens = keyword.split(' ').filter(Boolean);
 
-    const candidates = products.filter((product) => {
+    const candidates = cameraProducts.filter((product) => {
       const haystack = normalizeToken(
         `${product.name} ${product.shopifyHandle ?? ''} ${product.sku}`
       );
@@ -127,7 +140,7 @@ export function findMatchingShopifyProductForSlide(
 }
 
 /**
- * Resolves a hero slide with optional live Shopify price, handle, and stock status,
+ * Resolves a hero slide with optional live Shopify price, compare-at discount, handle, and stock status,
  * while preserving the crisp transparent studio PNG and curated editorial copy.
  */
 export function resolveHeroSlide(
@@ -136,6 +149,9 @@ export function resolveHeroSlide(
 ): ResolvedHeroSlide {
   const matchedProduct = findMatchingShopifyProductForSlide(slide, products);
   const hasLivePrice = Boolean(matchedProduct && matchedProduct.basePrice > 0);
+  const deal = matchedProduct
+    ? resolveProductChristmasDeal(matchedProduct)
+    : null;
   const targetHandle =
     matchedProduct?.shopifyHandle?.trim() ||
     matchedProduct?.id?.trim() ||
@@ -146,7 +162,13 @@ export function resolveHeroSlide(
     matchedProduct,
     displayName: slide.model,
     displayTagline: slide.tagline,
-    displayPrice: hasLivePrice ? matchedProduct!.basePrice : slide.fallbackPrice,
+    displayPrice: hasLivePrice
+      ? (deal?.salePrice || matchedProduct!.basePrice)
+      : slide.fallbackPrice,
+    compareAtPrice: deal?.isDiscounted ? deal.originalPrice : undefined,
+    savingsPercent: deal?.isDiscounted ? deal.savingsPercent : null,
+    savingsAmount: deal?.isDiscounted ? deal.savingsAmount : 0,
+    isDiscounted: Boolean(deal?.isDiscounted),
     displayImage: slide.image,
     targetHandle,
     isLiveShopifyPrice: hasLivePrice,

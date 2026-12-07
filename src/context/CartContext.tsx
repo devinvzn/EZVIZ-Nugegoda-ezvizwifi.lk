@@ -34,6 +34,10 @@ import {
   updateLocalCartLineQty,
   upsertLocalCartLine,
 } from '../utils/cartLogic';
+import {
+  trackMetaAddToCart,
+  trackMetaInitiateCheckout,
+} from '../utils/metaPixel';
 
 const SHOPIFY_CART_ID_KEY = 'ezviz_shopify_cart_id_v1';
 const LOCAL_CART_LINES_KEY = 'ezviz_luxury_cart_lines_v1';
@@ -298,6 +302,13 @@ export function CartProvider({
 
           if (response.ok && response.cart) {
             applyShopifyCart(response.cart);
+            trackMetaAddToCart({
+              id: product.sku || product.id,
+              name: product.name,
+              unitPrice,
+              quantity: safeQty,
+              currency: response.cart.currencyCode || product.currencyCode || 'LKR',
+            });
             return;
           }
           setCartError(
@@ -332,6 +343,13 @@ export function CartProvider({
           setCartError('Adjusted to maximum available stock for this item.');
         }
         return result.lines;
+      });
+      trackMetaAddToCart({
+        id: product.sku || product.id,
+        name: product.name,
+        unitPrice,
+        quantity: safeQty,
+        currency: product.currencyCode || 'LKR',
       });
     },
     [shopifyConnected, cartId, applyShopifyCart]
@@ -436,6 +454,15 @@ export function CartProvider({
     if (lines.length === 0) {
       return { redirected: false };
     }
+
+    trackMetaInitiateCheckout({
+      items: lines.map((l) => ({
+        id: l.sku || l.productId,
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+      })),
+      currency: currencyCode || 'LKR',
+    });
 
     const targetDomain = shopifyStoreDomain || DEFAULT_SHOPIFY_STORE_DOMAIN;
 

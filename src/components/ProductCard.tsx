@@ -7,6 +7,11 @@ import {
   formatLKR,
 } from '../utils/storeLogic';
 import { ProductVisual } from './ProductVisual';
+import {
+  CHRISTMAS_SALE_CONFIG,
+  ENABLE_CHRISTMAS_SALE,
+} from '../config/seasonal';
+import { resolveProductChristmasDeal } from '../utils/christmasSaleLogic';
 import { SpecularGlassCard, SPRING_SNAPPY } from './MotionPrimitives';
 
 interface ProductCardProps {
@@ -23,6 +28,8 @@ export function ProductCard({
   onWhatsAppOrder,
 }: ProductCardProps) {
   const isComingSoon = !product.inStock || product.basePrice <= 0;
+  const deal = resolveProductChristmasDeal(product);
+  const showChristmasDeal = ENABLE_CHRISTMAS_SALE && deal.isDiscounted && !isComingSoon;
   const [justAdded, setJustAdded] = useState(false);
 
   const handleQuickAddClick = () => {
@@ -41,8 +48,14 @@ export function ProductCard({
         type="button"
         onClick={() => onInspect(product)}
         aria-label={`Inspect specifications for ${product.name}`}
-        className="block w-full text-left focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0F52BA]"
+        className="relative block w-full text-left focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0F52BA]"
       >
+        {showChristmasDeal ? (
+          <span className="absolute left-3 top-3 z-20 inline-flex items-center gap-1 rounded-full bg-[#8F1222] px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
+            {CHRISTMAS_SALE_CONFIG.dealBadgeLabel}
+            {deal.savingsPercent ? ` −${deal.savingsPercent}%` : ''}
+          </span>
+        ) : null}
         <ProductVisual
           name={product.name}
           sku={product.sku}
@@ -89,11 +102,11 @@ export function ProductCard({
             ) : (
               <>
                 <span className="font-mono text-base font-semibold text-[#0F172A] tabular-nums">
-                  {formatLKR(product.basePrice)}
+                  {formatLKR(deal.salePrice)}
                 </span>
-                {product.compareAtPrice ? (
+                {deal.isDiscounted && deal.originalPrice ? (
                   <span className="font-mono text-xs text-[#64748B] line-through tabular-nums">
-                    {formatLKR(product.compareAtPrice)}
+                    {formatLKR(deal.originalPrice)}
                   </span>
                 ) : null}
               </>

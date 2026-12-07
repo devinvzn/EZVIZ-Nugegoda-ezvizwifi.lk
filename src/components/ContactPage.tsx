@@ -26,6 +26,13 @@ import {
   InquiryType,
   validateContactForm,
 } from '../utils/contactLogic';
+import {
+  FacebookBrandIcon,
+  InstagramBrandIcon,
+  OFFICIAL_SOCIAL_LINKS,
+  WhatsAppBrandIcon,
+  YouTubeBrandIcon,
+} from './SocialBrandIcons';
 
 const CINEMATIC_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -345,7 +352,7 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
               testId="contact-card-whatsapp"
               index={0}
               highlighted={true}
-              icon={<MessageCircle className="h-5 w-5" aria-hidden="true" />}
+              icon={<WhatsAppBrandIcon className="h-5 w-5" />}
               eyebrow="WhatsApp Instant Support"
               title={CONTACT_WHATSAPP_DISPLAY}
               subtitle="Instant model recommendations, stock checks & setup help on WhatsApp."
@@ -394,6 +401,70 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
               prefersReducedMotion={prefersReducedMotion}
               onAction={() => scrollToFaq('islandwide-delivery')}
             />
+
+            {/* Nugegoda Showroom Social Channels: Official Full-Color WhatsApp, Instagram, Facebook & YouTube */}
+            <div
+              data-testid="contact-social-card"
+              className="flex flex-col gap-3 rounded-[20px] border border-[#13b5c4]/25 bg-[#070E1A]/82 px-5 py-4 backdrop-blur-2xl shadow-[0_18px_44px_-18px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(165,243,252,0.08)] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#00d4ff]/90">
+                  Nugegoda Showroom Social
+                </p>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  Follow EZVIZ WiFi.lk updates &amp; offers
+                </p>
+              </div>
+              <div
+                data-testid="contact-social-icons"
+                className="flex shrink-0 items-center gap-2"
+              >
+                <button
+                  type="button"
+                  data-testid="contact-whatsapp-btn"
+                  onClick={() =>
+                    onOpenWhatsApp(
+                      'WhatsApp Showroom Desk',
+                      'Hi EZVIZ WiFi.lk Nugegoda Showroom, I would like to inquire about EZVIZ cameras.'
+                    )
+                  }
+                  aria-label="Message EZVIZ WiFi.lk on WhatsApp"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#25D366]/65 hover:bg-[#25D366]/12 hover:shadow-[0_0_20px_rgba(37,211,102,0.3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <WhatsAppBrandIcon className="h-5 w-5" />
+                </button>
+                <a
+                  href={OFFICIAL_SOCIAL_LINKS.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="contact-instagram-link"
+                  aria-label="EZVIZ on Instagram"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E1306C]/65 hover:bg-[#E1306C]/12 hover:shadow-[0_0_20px_rgba(225,48,108,0.3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <InstagramBrandIcon className="h-5 w-5" />
+                </a>
+                <a
+                  href={OFFICIAL_SOCIAL_LINKS.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="contact-facebook-link"
+                  aria-label="Follow EZVIZ WiFi.lk on Facebook"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1877F2]/70 hover:bg-[#1877F2]/14 hover:shadow-[0_0_20px_rgba(24,119,242,0.34)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <FacebookBrandIcon className="h-5 w-5" />
+                </a>
+                <a
+                  href={OFFICIAL_SOCIAL_LINKS.youtube}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="contact-youtube-link"
+                  aria-label="EZVIZ on YouTube"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FF0000]/65 hover:bg-[#FF0000]/12 hover:shadow-[0_0_20px_rgba(255,0,0,0.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                >
+                  <YouTubeBrandIcon className="h-[21px] w-[21px]" />
+                </a>
+              </div>
+            </div>
 
             <div className="flex items-center gap-2.5 px-2 pt-1 text-xs text-slate-400">
               <Clock

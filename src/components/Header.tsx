@@ -16,6 +16,7 @@ import { HEADER_CATEGORY_ITEMS } from '../utils/headerNavLogic';
 import { mapProductCategoryToShopFilter } from '../utils/shopLogic';
 import { resolveBrowserShopifyConfig } from '../shopify/shopifyUtils';
 import { HeaderQuickSearchModal } from './HeaderQuickSearchModal';
+import { ChristmasAnnouncementBar } from './ChristmasAnnouncementBar';
 import {
   EASE_CINEMATIC,
   ScrollProgressBar,
@@ -179,8 +180,13 @@ export function Header({
             : 'glass-bar text-[#0F172A]'
         }`}
       >
+        {/* Sticky High-Contrast Christmas Limited Time Sale Top Bar */}
+        <ChristmasAnnouncementBar
+          onShopDeals={() => onNavigateProducts('all')}
+        />
+
         {/* Balanced 3-Column Desktop Grid (minmax(0,1fr) | auto | minmax(0,1fr)) keeps Logo dead-center */}
-        <div className="mx-auto flex h-[72px] w-full max-w-[1600px] items-center justify-between gap-2 px-4 sm:h-[78px] sm:px-6 lg:grid lg:h-[84px] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-6 lg:px-10 xl:px-14">
+        <div className="mx-auto flex h-[64px] w-full max-w-[1600px] items-center justify-between gap-2 px-4 sm:h-[74px] sm:px-6 lg:grid lg:h-[80px] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-6 lg:px-10 xl:px-14">
           {/* COL 1 (DESKTOP LEFT): Home, About, Support */}
           <nav
             aria-label="Primary navigation left"

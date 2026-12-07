@@ -16,6 +16,11 @@ import {
   isProductAvailable,
 } from '../../utils/shopLogic';
 import { buildProductImageAltText } from '../../utils/seoLogic';
+import {
+  CHRISTMAS_SALE_CONFIG,
+  ENABLE_CHRISTMAS_SALE,
+} from '../../config/seasonal';
+import { resolveProductChristmasDeal } from '../../utils/christmasSaleLogic';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from '../MotionPrimitives';
 
 interface LuxuryShopProductCardProps {
@@ -63,6 +68,8 @@ export function LuxuryShopProductCard({
   const available = isProductAvailable(product);
   const categoryTag = getShopCategoryTag(product);
   const quickSpecs = extractQuickSpecs(product);
+  const deal = resolveProductChristmasDeal(product);
+  const showChristmasDeal = ENABLE_CHRISTMAS_SALE && deal.isDiscounted;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (prefersReducedMotion || !available) return;
@@ -181,9 +188,23 @@ export function LuxuryShopProductCard({
           }}
         />
 
-        {/* Top-left minimalist live stock status badge */}
-        <div className="absolute left-4 top-4 z-20">
-          {available ? (
+        {/* Top-left distinctive Christmas Deal badge on ALL discounted items, or stock status on non-discounted items */}
+        <div className="absolute left-4 top-4 z-20 flex flex-wrap items-center gap-1.5">
+          {showChristmasDeal ? (
+            <span
+              data-testid="christmas-deal-badge"
+              className={`inline-flex items-center gap-1.5 rounded-full border border-[#F5D08A]/50 bg-gradient-to-r from-[#8F1222] to-[#B4182D] px-2.5 py-1 text-[11px] font-semibold tracking-[0.02em] text-white shadow-[0_8px_22px_-6px_rgba(180,24,45,0.85)] backdrop-blur-md ${
+                available ? '' : 'opacity-85'
+              }`}
+            >
+              <span>{CHRISTMAS_SALE_CONFIG.dealBadgeLabel}</span>
+              {deal.savingsPercent ? (
+                <span className="font-mono text-[10px] font-bold text-[#FDE68A] tabular-nums">
+                  −{deal.savingsPercent}%
+                </span>
+              ) : null}
+            </span>
+          ) : available ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-[#05080F]/75 px-2.5 py-1 text-[11px] font-medium tracking-[0.02em] text-emerald-200 backdrop-blur-md">
               <span
                 aria-hidden="true"
@@ -293,18 +314,41 @@ export function LuxuryShopProductCard({
         {/* Bottom Price & Action Row */}
         <div className="mt-4 flex items-end justify-between gap-3 border-t border-white/[0.07] pt-3.5">
           <div className="min-w-0">
-            {product.basePrice > 0 ? (
-              <p className="text-[19px] sm:text-[20px] font-semibold tracking-[-0.015em] text-white tabular-nums">
-                {formatShopRs(product.basePrice)}
-              </p>
+            {deal.salePrice > 0 ? (
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <p
+                  data-testid="card-sale-price"
+                  className="text-[19px] sm:text-[20px] font-semibold tracking-[-0.015em] text-white tabular-nums"
+                >
+                  {formatShopRs(deal.salePrice)}
+                </p>
+                {deal.isDiscounted && deal.originalPrice ? (
+                  <span
+                    data-testid="card-original-price"
+                    className="text-xs font-medium text-slate-400 line-through tabular-nums sm:text-[13px]"
+                  >
+                    {formatShopRs(deal.originalPrice)}
+                  </span>
+                ) : null}
+              </div>
             ) : (
               <p className="text-sm font-medium text-slate-400">
                 Currently Unavailable
               </p>
             )}
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {available ? '2-Yr Local Warranty' : 'Restocking Soon'}
-            </p>
+            {available && showChristmasDeal && deal.savingsAmount > 0 ? (
+              <p
+                data-testid="card-savings-note"
+                className="mt-0.5 text-[11px] font-medium text-[#F5D08A] tabular-nums"
+              >
+                Save {formatShopRs(deal.savingsAmount)} ·{' '}
+                {CHRISTMAS_SALE_CONFIG.shortValidityLabel}
+              </p>
+            ) : (
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {available ? '2-Yr Local Warranty' : 'Restocking Soon'}
+              </p>
+            )}
           </div>
 
           {available ? (

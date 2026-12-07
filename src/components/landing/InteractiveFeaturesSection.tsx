@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
-import { Product } from '../../data/products';
+import { Product, ProductCategory } from '../../data/products';
 import {
+  getShowcaseProductHref,
   INTERACTIVE_FEATURES,
   InteractiveFeatureTab,
+  resolveShowcaseProduct,
 } from '../../utils/landingLogic';
 import {
   EASE_CINEMATIC,
@@ -15,7 +17,7 @@ import {
 interface InteractiveFeaturesSectionProps {
   products: Product[];
   onInspectProduct: (product: Product) => void;
-  onExploreProducts?: () => void;
+  onExploreProducts?: (category?: 'all' | ProductCategory) => void;
 }
 
 export function InteractiveFeaturesSection({
@@ -32,17 +34,26 @@ export function InteractiveFeaturesSection({
     INTERACTIVE_FEATURES.find((item) => item.id === activeId) ??
     INTERACTIVE_FEATURES[0];
 
+  const matchedProduct = useMemo(
+    () =>
+      resolveShowcaseProduct(products, {
+        preferredHandles: activeFeature.preferredHandles,
+        matchKeywords: activeFeature.matchKeywords,
+        fallbackCategories: [activeFeature.fallbackCategory],
+      }),
+    [products, activeFeature]
+  );
+
+  const activeTargetHref = getShowcaseProductHref(
+    matchedProduct,
+    activeFeature.fallbackCategory
+  );
+
   const handleExploreMatching = () => {
-    const target =
-      products.find(
-        (p) =>
-          p.id === activeFeature.productId ||
-          p.shopifyHandle === activeFeature.productId
-      ) ?? products[0];
-    if (target) {
-      onInspectProduct(target);
+    if (matchedProduct) {
+      onInspectProduct(matchedProduct);
     } else {
-      onExploreProducts?.();
+      onExploreProducts?.(activeFeature.fallbackCategory);
     }
   };
 
@@ -181,31 +192,42 @@ export function InteractiveFeaturesSection({
                   transition={{ duration: 0.42, ease: EASE_CINEMATIC }}
                   className="flex h-full w-full items-center justify-center"
                 >
-                  {!imgErrorIds[activeFeature.id] ? (
-                    <img
-                      src={activeFeature.cameraImageUrl}
-                      alt={`${activeFeature.label} — ${activeFeature.title}`}
-                      referrerPolicy="no-referrer"
-                      loading="lazy"
-                      onError={() =>
-                        setImgErrorIds((prev) => ({
-                          ...prev,
-                          [activeFeature.id]: true,
-                        }))
-                      }
-                      className="h-full w-full object-contain select-none drop-shadow-[0_32px_48px_rgba(0,0,0,0.9)] drop-shadow-[0_0_32px_rgba(34,211,238,0.22)]"
-                    />
-                  ) : (
-                    <div className="flex h-56 w-56 flex-col items-center justify-center rounded-full border border-cyan-300/25 bg-white/[0.04]">
-                      <ShieldCheck
-                        className="h-10 w-10 text-cyan-300"
-                        aria-hidden="true"
+                  <a
+                    href={activeTargetHref}
+                    data-testid="interactive-feature-image-link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleExploreMatching();
+                    }}
+                    aria-label={`View ${matchedProduct?.name ?? activeFeature.title} product page`}
+                    className="group flex h-full w-full items-center justify-center rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
+                  >
+                    {!imgErrorIds[activeFeature.id] ? (
+                      <img
+                        src={activeFeature.cameraImageUrl}
+                        alt={`${activeFeature.label} — ${activeFeature.title}`}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        onError={() =>
+                          setImgErrorIds((prev) => ({
+                            ...prev,
+                            [activeFeature.id]: true,
+                          }))
+                        }
+                        className="h-full w-full object-contain select-none drop-shadow-[0_32px_48px_rgba(0,0,0,0.9)] drop-shadow-[0_0_32px_rgba(34,211,238,0.22)] transition-transform duration-300 group-hover:scale-[1.03]"
                       />
-                      <span className="mt-2 text-xs text-slate-300">
-                        {activeFeature.label}
-                      </span>
-                    </div>
-                  )}
+                    ) : (
+                      <div className="flex h-56 w-56 flex-col items-center justify-center rounded-full border border-cyan-300/25 bg-white/[0.04]">
+                        <ShieldCheck
+                          className="h-10 w-10 text-cyan-300"
+                          aria-hidden="true"
+                        />
+                        <span className="mt-2 text-xs text-slate-300">
+                          {activeFeature.label}
+                        </span>
+                      </div>
+                    )}
+                  </a>
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -257,9 +279,13 @@ export function InteractiveFeaturesSection({
                   {activeFeature.secondarySpec}
                 </p>
 
-                <button
-                  type="button"
-                  onClick={handleExploreMatching}
+                <a
+                  href={activeTargetHref}
+                  data-testid="interactive-feature-cta"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleExploreMatching();
+                  }}
                   className="group mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-medium text-white transition-all duration-200 hover:border-cyan-300/70 hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap"
                 >
                   <span>{activeFeature.ctaLabel}</span>
@@ -267,7 +293,7 @@ export function InteractiveFeaturesSection({
                     className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     aria-hidden="true"
                   />
-                </button>
+                </a>
               </motion.div>
             </AnimatePresence>
           </div>

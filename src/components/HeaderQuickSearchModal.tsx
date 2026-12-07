@@ -4,6 +4,11 @@ import { ArrowUpRight, Search, ShieldCheck, X } from 'lucide-react';
 import { Product } from '../data/products';
 import { searchHeaderProducts } from '../utils/headerNavLogic';
 import { formatShopRs, getShopCategoryTag, isProductAvailable } from '../utils/shopLogic';
+import {
+  CHRISTMAS_SALE_CONFIG,
+  ENABLE_CHRISTMAS_SALE,
+} from '../config/seasonal';
+import { resolveProductChristmasDeal } from '../utils/christmasSaleLogic';
 import { EASE_CINEMATIC } from './MotionPrimitives';
 
 interface HeaderQuickSearchModalProps {
@@ -174,6 +179,8 @@ export function HeaderQuickSearchModal({
                 >
                   {results.map((product) => {
                     const available = isProductAvailable(product);
+                    const deal = resolveProductChristmasDeal(product);
+                    const showDeal = ENABLE_CHRISTMAS_SALE && deal.isDiscounted;
                     return (
                       <li key={product.id} role="option" aria-selected={false}>
                         <button
@@ -206,9 +213,16 @@ export function HeaderQuickSearchModal({
 
                           {/* Title, Category & SKU */}
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-medium text-white group-hover:text-cyan-100 sm:text-[13px]">
-                              {product.name}
-                            </p>
+                            <div className="flex items-center gap-2">
+                              <p className="truncate text-xs font-medium text-white group-hover:text-cyan-100 sm:text-[13px]">
+                                {product.name}
+                              </p>
+                              {showDeal ? (
+                                <span className="hidden shrink-0 items-center rounded-full border border-[#F5D08A]/45 bg-[#8F1222] px-2 py-0.5 text-[9.5px] font-semibold text-white sm:inline-flex">
+                                  {CHRISTMAS_SALE_CONFIG.dealBadgeLabel}
+                                </span>
+                              ) : null}
+                            </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400">
                               <span className="uppercase tracking-[0.08em] text-slate-400">
                                 {getShopCategoryTag(product)}
@@ -222,11 +236,18 @@ export function HeaderQuickSearchModal({
 
                           {/* Price & Availability */}
                           <div className="shrink-0 text-right">
-                            <p className="text-xs font-semibold text-white tabular-nums sm:text-[13px]">
-                              {product.basePrice > 0
-                                ? formatShopRs(product.basePrice)
-                                : 'Inquire'}
-                            </p>
+                            <div className="flex items-baseline justify-end gap-1.5">
+                              {deal.isDiscounted && deal.originalPrice ? (
+                                <span className="text-[11px] text-slate-400 line-through tabular-nums">
+                                  {formatShopRs(deal.originalPrice)}
+                                </span>
+                              ) : null}
+                              <p className="text-xs font-semibold text-white tabular-nums sm:text-[13px]">
+                                {deal.salePrice > 0
+                                  ? formatShopRs(deal.salePrice)
+                                  : 'Inquire'}
+                              </p>
+                            </div>
                             <p
                               className={`mt-0.5 text-[10px] font-medium ${
                                 available

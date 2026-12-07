@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AnimatePresence,
   LayoutGroup,
   motion,
   useReducedMotion,
@@ -20,19 +19,23 @@ import {
   ShopifyStoreStatus,
 } from '../shopify/shopifyUtils';
 import {
+  DEFAULT_SHOP_SORT,
   filterAndSortShopProducts,
+  getShopCategorySectionMeta,
+  groupShopProductsByCategory,
+  isProductAvailable,
   mapProductCategoryToShopFilter,
   mapShopFilterToProductCategory,
   paginateShopProducts,
   SHOP_FILTER_TABS,
   SHOP_PAGE_SIZE,
+  ShopCategoryGroupId,
   ShopFilterCategory,
+  ShopProductGroup,
   ShopSortOption,
 } from '../utils/shopLogic';
-import {
-  LuxuryShopProductCard,
-  LuxuryShopSkeletonCard,
-} from './shop/LuxuryShopProductCard';
+import { LuxuryShopSkeletonCard } from './shop/LuxuryShopProductCard';
+import { ShopCategoryGroupSection } from './shop/ShopCategoryGroupSection';
 import { FeaturedOfferHero } from './shop/FeaturedOfferHero';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from './MotionPrimitives';
 
@@ -50,9 +53,9 @@ interface ProductsPageProps {
 }
 
 const SORT_OPTIONS: ReadonlyArray<{ value: ShopSortOption; label: string }> = [
-  { value: 'featured', label: 'Featured' },
   { value: 'price-asc', label: 'Price: Low to High' },
   { value: 'price-desc', label: 'Price: High to Low' },
+  { value: 'featured', label: 'Featured' },
   { value: 'newest', label: 'Newest' },
 ];
 
@@ -71,18 +74,36 @@ export function ProductsPage({
     mapProductCategoryToShopFilter(selectedCategory)
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<ShopSortOption>('featured');
+  const [sortBy, setSortBy] = useState<ShopSortOption>(DEFAULT_SHOP_SORT);
   const [visibleCount, setVisibleCount] = useState(SHOP_PAGE_SIZE);
+  const [expandedGroups, setExpandedGroups] = useState<
+    Partial<Record<ShopCategoryGroupId, boolean>>
+  >({});
 
-  // Sync external category navigation (e.g., Navbar Cameras or Footer category links)
+  // Sync external category navigation (e.g., Navbar Categories or Footer category links)
   useEffect(() => {
     setActiveFilter(mapProductCategoryToShopFilter(selectedCategory));
   }, [selectedCategory]);
 
-  // Reset pagination batch whenever filter, search, or sort changes
+  // Reset pagination & expanded sections whenever filter, search, or sort changes
   useEffect(() => {
     setVisibleCount(SHOP_PAGE_SIZE);
+    setExpandedGroups({});
   }, [activeFilter, searchQuery, sortBy]);
+
+  const isGroupedOverview = activeFilter === 'all';
+  const hasActiveSearch = searchQuery.trim().length > 0;
+
+  const groupedSections = useMemo(
+    () =>
+      isGroupedOverview
+        ? groupShopProductsByCategory(products, {
+            query: searchQuery,
+            sort: sortBy,
+          })
+        : [],
+    [isGroupedOverview, products, searchQuery, sortBy]
+  );
 
   const filteredProducts = useMemo(
     () =>
@@ -99,16 +120,38 @@ export function ProductsPage({
     [filteredProducts, visibleCount]
   );
 
+  const focusedSingleGroup = useMemo<ShopProductGroup | null>(() => {
+    if (isGroupedOverview || visible.length === 0) return null;
+    let inStockCount = 0;
+    for (const item of filteredProducts) {
+      if (isProductAvailable(item)) inStockCount += 1;
+    }
+    return {
+      meta: getShopCategorySectionMeta(activeFilter),
+      products: visible,
+      inStockCount,
+      outOfStockCount: filteredProducts.length - inStockCount,
+    };
+  }, [isGroupedOverview, activeFilter, visible, filteredProducts]);
+
   const handleFilterSelect = (filterId: ShopFilterCategory) => {
     setActiveFilter(filterId);
     onSelectCategory(mapShopFilterToProductCategory(filterId));
   };
 
+  const handleToggleGroupExpand = (groupId: ShopCategoryGroupId) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  };
+
   const handleResetFilters = () => {
     setActiveFilter('all');
     setSearchQuery('');
-    setSortBy('featured');
+    setSortBy(DEFAULT_SHOP_SORT);
     setVisibleCount(SHOP_PAGE_SIZE);
+    setExpandedGroups({});
     onSelectCategory('all');
   };
 
@@ -118,8 +161,8 @@ export function ProductsPage({
 
   const isFiltered =
     activeFilter !== 'all' ||
-    searchQuery.trim().length > 0 ||
-    sortBy !== 'featured';
+    hasActiveSearch ||
+    sortBy !== DEFAULT_SHOP_SORT;
 
   return (
     <section
@@ -210,6 +253,19 @@ export function ProductsPage({
                   'Loading collection...'
                 ) : filteredProducts.length === 0 ? (
                   'Showing 0 products'
+                ) : isGroupedOverview ? (
+                  <>
+                    Showing{' '}
+                    <span className="font-medium text-slate-200">
+                      {filteredProducts.length}
+                    </span>{' '}
+                    {filteredProducts.length === 1 ? 'product' : 'products'}{' '}
+                    across{' '}
+                    <span className="font-medium text-slate-200">
+                      {groupedSections.length}
+                    </span>{' '}
+                    {groupedSections.length === 1 ? 'category' : 'categories'}
+                  </>
                 ) : visible.length < filteredProducts.length ? (
                   <>
                     Showing{' '}
@@ -425,38 +481,43 @@ export function ProductsPage({
                 Reset Filters
               </motion.button>
             </motion.div>
-          ) : (
-            <>
-              <h2 className="sr-only">
-                EZVIZ CCTV Camera Catalog &amp; Live Prices in Sri Lanka
-              </h2>
-              <motion.div
-                layout={prefersReducedMotion ? false : true}
-                transition={{
-                  layout: { type: 'spring', stiffness: 300, damping: 32 },
-                }}
-                data-testid="shop-product-grid"
-                className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
-              >
-                <AnimatePresence mode="popLayout">
-                  {visible.map((product, index) => (
-                    <LuxuryShopProductCard
-                      key={product.id}
-                      product={product}
-                      index={index}
-                      onInspect={onInspectProduct}
-                      onQuickAdd={onQuickAdd}
-                    />
-                  ))}
-                </AnimatePresence>
-              </motion.div>
+          ) : isGroupedOverview ? (
+            <div
+              data-testid="shop-grouped-catalog"
+              className="space-y-12 sm:space-y-14"
+            >
+              {groupedSections.map((group, sectionIndex) => (
+                <ShopCategoryGroupSection
+                  key={group.meta.id}
+                  group={group}
+                  sectionIndex={sectionIndex}
+                  isGroupedOverview={true}
+                  isExpanded={Boolean(expandedGroups[group.meta.id])}
+                  forceShowAll={hasActiveSearch}
+                  onToggleExpand={handleToggleGroupExpand}
+                  onFocusCategory={(categoryId) =>
+                    handleFilterSelect(categoryId)
+                  }
+                  onInspectProduct={onInspectProduct}
+                  onQuickAdd={onQuickAdd}
+                />
+              ))}
+            </div>
+          ) : focusedSingleGroup ? (
+            <div data-testid="shop-product-grid">
+              <ShopCategoryGroupSection
+                group={focusedSingleGroup}
+                sectionIndex={0}
+                isGroupedOverview={false}
+                isExpanded={true}
+                forceShowAll={true}
+                onInspectProduct={onInspectProduct}
+                onQuickAdd={onQuickAdd}
+              />
 
-              {/* 4. GLOWING "LOAD MORE CAMERAS" BUTTON WITH TACTILE SPRING PRESS */}
+              {/* 4. GLOWING "LOAD MORE PRODUCTS" BUTTON WITH TACTILE SPRING PRESS */}
               {hasMore ? (
-                <motion.div
-                  layout={prefersReducedMotion ? false : 'position'}
-                  className="mt-14 flex flex-col items-center gap-3 text-center"
-                >
+                <div className="mt-14 flex flex-col items-center gap-3 text-center">
                   <motion.button
                     type="button"
                     onClick={handleLoadMore}
@@ -479,12 +540,12 @@ export function ProductsPage({
                   <p className="text-xs text-slate-500 tabular-nums">
                     {remainingCount} more{' '}
                     {remainingCount === 1 ? 'product' : 'products'} available in
-                    this collection
+                    this category
                   </p>
-                </motion.div>
+                </div>
               ) : null}
-            </>
-          )}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

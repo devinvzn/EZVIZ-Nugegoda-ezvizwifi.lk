@@ -46,9 +46,14 @@ import {
   normalizeShopifyCheckoutUrl,
 } from '../shopify/shopifyUtils';
 import { useSeoMetadata } from '../utils/useSeoMetadata';
+import { trackMetaViewContent } from '../utils/metaPixel';
 import { PdpVisualStage } from './pdp/PdpVisualStage';
 import { LuxuryShopProductCard } from './shop/LuxuryShopProductCard';
 import { PaymentBadgesStrip } from './PaymentBadgesStrip';
+import {
+  CHRISTMAS_SALE_CONFIG,
+  ENABLE_CHRISTMAS_SALE,
+} from '../config/seasonal';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from './MotionPrimitives';
 
 type DetailTabId = 'overview' | 'specs' | 'box';
@@ -194,6 +199,21 @@ export function ProductDetailPage({
     },
     Boolean(resolvedProduct)
   );
+
+  const trackedViewProductKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!resolvedProduct) return;
+    const productKey = resolvedProduct.shopifyHandle || resolvedProduct.id;
+    if (trackedViewProductKeyRef.current === productKey) return;
+    trackedViewProductKeyRef.current = productKey;
+    trackMetaViewContent({
+      id: resolvedProduct.sku || resolvedProduct.id,
+      name: liveDetail?.title || resolvedProduct.name,
+      category: resolvedProduct.categoryLabel,
+      price: activeVariant?.price ?? resolvedProduct.basePrice,
+      currency: resolvedProduct.currencyCode || 'LKR',
+    });
+  }, [resolvedProduct, liveDetail?.title, activeVariant?.price]);
   const specRows = useMemo(
     () =>
       resolvedProduct && profile
@@ -508,16 +528,39 @@ export function ProductDetailPage({
                 )}
               </div>
 
-              {/* Pricing Row: Bold LKR price + compare-at price + Save X% pill + Dynamic KOKO Pill */}
+              {/* Pricing Row: Christmas Deal Badge + Bold LKR price + Original Crossed-Out Price + Dynamic KOKO Pill */}
               <div
                 data-testid="pdp-pricing-row"
                 className="mt-4 border-y border-white/[0.08] py-4"
               >
                 {unitPrice > 0 ? (
                   <>
+                    {ENABLE_CHRISTMAS_SALE &&
+                    compareAtPrice &&
+                    compareAtPrice > unitPrice ? (
+                      <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                        <span
+                          data-testid="pdp-christmas-deal-badge"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D08A]/50 bg-gradient-to-r from-[#8F1222] to-[#B4182D] px-3 py-1 text-[11px] font-semibold tracking-[0.02em] text-white shadow-[0_8px_22px_-6px_rgba(180,24,45,0.85)]"
+                        >
+                          <span>{CHRISTMAS_SALE_CONFIG.dealBadgeLabel}</span>
+                          {savingsPct ? (
+                            <span className="font-mono text-[10px] font-bold text-[#FDE68A] tabular-nums">
+                              −{savingsPct}%
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="text-xs font-medium text-[#F5D08A] tabular-nums">
+                          Save {formatShopRs(Math.round(compareAtPrice - unitPrice))} ·{' '}
+                          {CHRISTMAS_SALE_CONFIG.shortValidityLabel}
+                        </span>
+                      </div>
+                    ) : null}
+
                     <div className="flex flex-wrap items-baseline gap-3">
                       <motion.span
                         key={unitPrice}
+                        data-testid="pdp-sale-price"
                         initial={
                           prefersReducedMotion ? false : { opacity: 0.6, y: 4 }
                         }
@@ -528,11 +571,14 @@ export function ProductDetailPage({
                         {formatShopRs(unitPrice)}
                       </motion.span>
                       {compareAtPrice && compareAtPrice > unitPrice ? (
-                        <span className="text-base text-slate-500 line-through tabular-nums">
+                        <span
+                          data-testid="pdp-original-price"
+                          className="text-base font-medium text-slate-400 line-through tabular-nums sm:text-lg"
+                        >
                           {formatShopRs(compareAtPrice)}
                         </span>
                       ) : null}
-                      {savingsPct ? (
+                      {!ENABLE_CHRISTMAS_SALE && savingsPct ? (
                         <span className="inline-flex items-center rounded-full border border-cyan-300/45 bg-cyan-400/15 px-2.5 py-0.5 text-xs font-semibold text-cyan-200">
                           Save {savingsPct}%
                         </span>

@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  ArrowRight,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  Clock,
   ShieldCheck,
   ShoppingBag,
   Star,
 } from 'lucide-react';
 import { Product } from '../data/products';
+import {
+  CHRISTMAS_SALE_CONFIG,
+  ENABLE_CHRISTMAS_SALE,
+} from '../config/seasonal';
+import {
+  ChristmasCountdownState,
+  computeChristmasCountdown,
+} from '../utils/christmasSaleLogic';
 import {
   computeHeroProgressRatio,
   HERO_AUTOPLAY_INTERVAL_MS,
@@ -31,8 +41,8 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     tagline: 'Dual-Lens 360° Smart Outdoor Security',
     fallbackPrice: 24500,
     image: '/src/assets/images/official/h9c-dual-3k.png',
-    handle: 'ezviz-h9c-pro-3k',
-    matchKeywords: ['h9c pro 3k', 'h9c dual 3k', 'h9c 3k', 'h9c'],
+    handle: 'h9c-3mp-3mp',
+    matchKeywords: ['h9c pro 3k', 'h9c 3mp', 'h9c dual 3k', 'h9c 3k', 'h9c'],
     hotspotPosition: {
       desktopLeft: '46.3%',
       desktopTop: '52.0%',
@@ -63,8 +73,8 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     tagline: 'Motorized Pan & Tilt Color Night Vision',
     fallbackPrice: 18900,
     image: '/src/assets/images/official/h8c-pro-2k.png',
-    handle: 'ezviz-h8c-pro-2k',
-    matchKeywords: ['h8c pro 2k', 'h8c pro', 'h8c 2k', 'h8c'],
+    handle: 'h8c-pro-3mp',
+    matchKeywords: ['h8c pro 2k', 'h8c pro 3mp', 'h8c pro 5mp', 'h8c pro', 'h8c'],
     hotspotPosition: {
       desktopLeft: '50.0%',
       desktopTop: '48.2%',
@@ -95,8 +105,8 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     tagline: 'Smart Indoor Patrol & Two-Way Call',
     fallbackPrice: 11500,
     image: '/src/assets/images/official/h6c-pro.png',
-    handle: 'ezviz-h6c-pro-2k',
-    matchKeywords: ['h6c pro 2k', 'h6c pro', 'h6c'],
+    handle: 'h6c-pro-3mp',
+    matchKeywords: ['h6c pro 2k', 'h6c pro 3mp', 'h6c pro', 'h6c'],
     hotspotPosition: {
       desktopLeft: '46.6%',
       desktopTop: '36.2%',
@@ -127,8 +137,17 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     tagline: 'Wire-Free 4G LTE & Solar Battery Camera',
     fallbackPrice: 42000,
     image: '/src/assets/images/official/hb8-lite-4g.png',
-    handle: 'ezviz-eb8-4g',
-    matchKeywords: ['eb8 4g', 'eb8', 'hb8 4g', 'hb8 lite 4g', '4g'],
+    handle: 'hb8c-sp-6mp-4g-wifi',
+    matchKeywords: [
+      'eb8 4g',
+      'eb8',
+      'hb8c sp 6mp 4g',
+      'hb8c sp 4mp 4g',
+      'hb8c',
+      'eb3 4g',
+      'h9c 5mp 5mp 4g',
+      'h8c 5mp 4g',
+    ],
     hotspotPosition: {
       desktopLeft: '45.5%',
       desktopTop: '48.6%',
@@ -201,6 +220,17 @@ export function HeroSection({
   const [progressRatio, setProgressRatio] = useState(0);
   const [hotspotFocused, setHotspotFocused] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [countdown, setCountdown] = useState<ChristmasCountdownState>(() =>
+    computeChristmasCountdown(new Date(), ENABLE_CHRISTMAS_SALE)
+  );
+
+  useEffect(() => {
+    if (!ENABLE_CHRISTMAS_SALE) return;
+    const interval = window.setInterval(() => {
+      setCountdown(computeChristmasCountdown(new Date(), ENABLE_CHRISTMAS_SALE));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const isPaused = isHovered || isKeyboardFocused;
 
@@ -281,6 +311,8 @@ export function HeroSection({
     return () => window.cancelAnimationFrame(rafId);
   }, [isPaused, activeIndex]);
 
+  const activeProductHref = `#/products/${encodeURIComponent(current.targetHandle)}`;
+
   const handleOpenActiveProduct = () => {
     if (matchedProduct) {
       onInspectProduct(matchedProduct);
@@ -306,10 +338,10 @@ export function HeroSection({
     (parseFloat(desktopHotspotLeft) / 100) * 1160
   );
   const connectorStartY = Math.round(
-    (parseFloat(desktopHotspotTop) / 100) * 636
+    (parseFloat(desktopHotspotTop) / 100) * 560
   );
   const connectorElbowX = Math.max(connectorStartX + 120, 688);
-  const connectorPath = `M ${connectorStartX + 12} ${connectorStartY} L ${connectorElbowX} ${connectorStartY} Q ${connectorElbowX + 38} ${connectorStartY} ${connectorElbowX + 60} ${connectorStartY + 38} L 822 486`;
+  const connectorPath = `M ${connectorStartX + 12} ${connectorStartY} L ${connectorElbowX} ${connectorStartY} Q ${connectorElbowX + 38} ${connectorStartY} ${connectorElbowX + 60} ${connectorStartY + 34} L 822 426`;
 
   return (
     <section
@@ -319,7 +351,7 @@ export function HeroSection({
       data-paused={isPaused ? 'true' : 'false'}
       className="relative w-full overflow-hidden bg-[#05080F] text-white"
     >
-      {/* 1. BACKGROUND & DYNAMIC PER-SLIDE AMBIENT CORNER LIGHTING */}
+      {/* 1. BACKGROUND, DYNAMIC PER-SLIDE LIGHTING & FESTIVE HOLIDAY ACCENTS */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -340,24 +372,158 @@ export function HeroSection({
           className="absolute -right-28 -top-32 h-[540px] w-[600px] rounded-full blur-3xl"
           style={{ background: accent.topRightGlow }}
         />
+        {ENABLE_CHRISTMAS_SALE ? (
+          <>
+            {/* Subtle warm festive crimson & champagne-gold atmospheric accents */}
+            <div
+              className="absolute left-[18%] -top-24 h-[380px] w-[520px] rounded-full blur-3xl"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(168, 22, 42, 0.24) 0%, rgba(127, 29, 29, 0.08) 52%, transparent 76%)',
+              }}
+            />
+            <div
+              className="absolute right-[14%] top-6 h-[320px] w-[440px] rounded-full blur-3xl"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(245, 208, 138, 0.12) 0%, rgba(16, 185, 129, 0.06) 50%, transparent 76%)',
+              }}
+            />
+          </>
+        ) : null}
         <motion.div
           key={`glow-center-${accent.id}`}
           initial={{ opacity: 0.4 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.95, ease: CINEMATIC_EASE }}
-          className="absolute left-1/2 top-[44%] h-[480px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+          className="absolute left-1/2 top-[50%] h-[460px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
           style={{ background: accent.centerAura }}
         />
         <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#03050A]/75 to-transparent" />
       </div>
 
       {/* MAIN STUDIO SHOWCASE STAGE */}
-      <div className="relative z-10 mx-auto flex min-h-[780px] max-w-[1200px] flex-col justify-between px-4 pb-20 pt-24 sm:px-6 lg:min-h-[860px] lg:px-8 lg:pb-16 lg:pt-28">
+      <div className="relative z-10 mx-auto flex min-h-[760px] max-w-[1200px] flex-col justify-between px-4 pb-16 pt-[82px] sm:px-6 sm:pt-[90px] lg:min-h-[820px] lg:px-8 lg:pb-14 lg:pt-[96px]">
+        {/* FESTIVE CHRISTMAS LIMITED TIME SALE HERO BANNER */}
+        {ENABLE_CHRISTMAS_SALE ? (
+          <motion.div
+            data-testid="hero-christmas-banner"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: CINEMATIC_EASE }}
+            className="relative z-30 mx-auto mb-3 w-full max-w-[1160px] overflow-hidden rounded-[22px] border border-[#F3D19E]/28 bg-gradient-to-r from-[#1E0810]/90 via-[#0C1220]/88 to-[#0B1917]/90 px-4 py-3.5 shadow-[0_22px_60px_-24px_rgba(148,20,37,0.58),inset_0_1px_0_rgba(246,214,158,0.22)] backdrop-blur-xl sm:px-6 sm:py-4"
+          >
+            {/* Subtle festive gold-crimson top rim sheen */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#F6D69E]/65 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-16 top-1/2 h-40 w-40 -translate-y-1/2 rounded-full bg-[#B91C1C]/20 blur-2xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-12 top-1/2 h-36 w-36 -translate-y-1/2 rounded-full bg-emerald-500/12 blur-2xl"
+            />
+
+            <div className="relative z-10 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+              {/* Left: Prominent Holiday Campaign Copy */}
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium tracking-[0.04em] text-[#F5D08A]">
+                  <span>{CHRISTMAS_SALE_CONFIG.heroEyebrow}</span>
+                  <span aria-hidden="true" className="text-white/30">
+                    ·
+                  </span>
+                  <span className="text-slate-300">
+                    {CHRISTMAS_SALE_CONFIG.validityLabel}
+                  </span>
+                </p>
+                <h2
+                  data-testid="hero-christmas-headline"
+                  className="mt-1 font-serif-editorial text-[21px] font-normal leading-[1.18] tracking-[-0.015em] text-white [text-wrap:balance] sm:text-2xl lg:text-[27px]"
+                >
+                  {CHRISTMAS_SALE_CONFIG.heroHeadline}
+                </h2>
+              </div>
+
+              {/* Right: Live Countdown to Dec 25 + Direct Shop CTA */}
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-start lg:shrink-0 lg:justify-end">
+                <div
+                  data-testid="hero-christmas-countdown"
+                  aria-label="Time remaining in Christmas Limited Time Sale"
+                  className="flex items-center gap-2.5 rounded-xl border border-white/12 bg-black/40 px-3 py-2 backdrop-blur-md"
+                >
+                  <Clock
+                    className="h-3.5 w-3.5 shrink-0 text-[#F5D08A]"
+                    aria-hidden="true"
+                  />
+                  {countdown.isActive ? (
+                    <div className="flex items-center gap-1.5 font-mono text-xs text-white tabular-nums sm:text-[13px]">
+                      <span className="inline-flex items-baseline gap-0.5">
+                        <strong className="font-semibold text-white">
+                          {countdown.daysPadded}
+                        </strong>
+                        <span className="text-[10px] text-[#F5D08A]/90">d</span>
+                      </span>
+                      <span aria-hidden="true" className="text-white/30">
+                        :
+                      </span>
+                      <span className="inline-flex items-baseline gap-0.5">
+                        <strong className="font-semibold text-white">
+                          {countdown.hoursPadded}
+                        </strong>
+                        <span className="text-[10px] text-[#F5D08A]/90">h</span>
+                      </span>
+                      <span aria-hidden="true" className="text-white/30">
+                        :
+                      </span>
+                      <span className="inline-flex items-baseline gap-0.5">
+                        <strong className="font-semibold text-white">
+                          {countdown.minutesPadded}
+                        </strong>
+                        <span className="text-[10px] text-[#F5D08A]/90">m</span>
+                      </span>
+                      <span aria-hidden="true" className="text-white/30">
+                        :
+                      </span>
+                      <span className="inline-flex items-baseline gap-0.5">
+                        <strong className="font-semibold text-white">
+                          {countdown.secondsPadded}
+                        </strong>
+                        <span className="text-[10px] text-[#F5D08A]/90">s</span>
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-medium text-[#F5D08A]">
+                      {CHRISTMAS_SALE_CONFIG.shortValidityLabel}
+                    </span>
+                  )}
+                </div>
+
+                <motion.button
+                  type="button"
+                  data-testid="hero-christmas-cta"
+                  onClick={onExploreProducts}
+                  whileHover={
+                    prefersReducedMotion ? undefined : { scale: 1.02 }
+                  }
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#F5D08A]/45 bg-gradient-to-r from-[#8F1222] to-[#B4182D] px-4 text-xs font-semibold tracking-[0.015em] text-white shadow-[0_10px_28px_-10px_rgba(180,24,45,0.85)] transition-all duration-200 hover:border-[#F5D08A]/80 hover:from-[#A31628] hover:to-[#C81D34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5D08A]"
+                >
+                  <span>Shop Christmas Sale</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </motion.button>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+
         {/* UNIFIED LAYERED STAGE */}
-        <div className="relative mx-auto flex w-full max-w-[1160px] flex-1 flex-col items-center justify-center lg:my-auto lg:block lg:flex-none lg:h-[636px]">
-          <div className="relative flex w-full items-center justify-center py-4 lg:contents">
+        <div className="relative mx-auto flex w-full max-w-[1160px] flex-1 flex-col items-center justify-center lg:my-auto lg:block lg:flex-none lg:h-[560px]">
+          <div className="relative flex w-full items-center justify-center py-2 lg:contents">
             {/* LAYER 1 (BACK): MASSIVE THIN-STROKE EDITORIAL SERIF HEADLINE WITH MASKED CROSSFADE */}
-            <div className="pointer-events-none select-none absolute inset-x-0 top-[44%] z-10 flex w-full -translate-y-1/2 items-center justify-center overflow-hidden py-4 lg:top-[126px] lg:translate-y-0">
+            <div className="pointer-events-none select-none absolute inset-x-0 top-[44%] z-10 flex w-full -translate-y-1/2 items-center justify-center overflow-hidden py-3 lg:top-[84px] lg:translate-y-0">
               <motion.h1
                 key={`word-${slide.id}`}
                 data-testid="hero-editorial-word"
@@ -368,7 +534,7 @@ export function HeroSection({
                 }
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.42, ease: CINEMATIC_EASE }}
-                className="hero-serif-metallic text-center font-light leading-[0.88] tracking-[-0.03em] text-[clamp(4.3rem,20vw,7.5rem)] lg:text-[clamp(8.5rem,16.5vw,15.5rem)]"
+                className="hero-serif-metallic text-center font-light leading-[0.88] tracking-[-0.03em] text-[clamp(4rem,18vw,7rem)] lg:text-[clamp(8rem,15vw,14rem)]"
               >
                 {slide.word}
               </motion.h1>
@@ -379,7 +545,7 @@ export function HeroSection({
               data-testid="hero-centerpiece-camera"
               onMouseEnter={() => setIsHovered(true)}
               onMouseLeave={() => setIsHovered(false)}
-              className="relative z-20 flex w-full items-center justify-center lg:absolute lg:left-1/2 lg:top-[22px] lg:w-auto lg:-translate-x-1/2"
+              className="relative z-20 flex w-full items-center justify-center lg:absolute lg:left-1/2 lg:top-[6px] lg:w-auto lg:-translate-x-1/2"
             >
               <motion.div
                 key={`aura-${accent.id}`}
@@ -387,11 +553,11 @@ export function HeroSection({
                 initial={{ opacity: 0.45 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.75, ease: CINEMATIC_EASE }}
-                className="pointer-events-none absolute h-[280px] w-[280px] sm:h-[360px] sm:w-[360px] rounded-full blur-3xl"
+                className="pointer-events-none absolute h-[260px] w-[260px] sm:h-[340px] sm:w-[340px] rounded-full blur-3xl"
                 style={{ background: accent.centerAura }}
               />
 
-              <div className="relative flex h-[320px] w-full max-w-[380px] items-center justify-center sm:h-[395px] sm:max-w-[460px] lg:h-[470px] lg:w-[500px] lg:max-w-none">
+              <div className="relative flex h-[285px] w-full max-w-[350px] items-center justify-center sm:h-[350px] sm:max-w-[430px] lg:h-[415px] lg:w-[460px] lg:max-w-none">
                 <motion.div
                   key={`camera-${slide.id}`}
                   initial={
@@ -421,28 +587,47 @@ export function HeroSection({
                       className="relative flex h-full w-full items-center justify-center"
                     >
                       {!imgBroken ? (
-                        <img
-                          src={current.displayImage}
-                          alt={buildProductImageAltText({
-                            title: current.displayName,
-                            category: matchedProduct?.category,
-                            shortSpec: current.displayTagline,
-                          })}
-                          width={500}
-                          height={470}
-                          decoding="async"
-                          fetchPriority="high"
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedImages((prev) => ({
-                              ...prev,
-                              [slide.id]: true,
-                            }))
-                          }
-                          className="max-h-[295px] w-auto max-w-[88%] select-none object-contain drop-shadow-[0_36px_54px_rgba(0,0,0,0.88)] drop-shadow-[0_0_34px_rgba(56,189,248,0.16)] sm:max-h-[365px] lg:max-h-[438px]"
-                        />
+                        <a
+                          href={activeProductHref}
+                          data-testid="hero-camera-image-link"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleOpenActiveProduct();
+                          }}
+                          aria-label={`View ${current.displayName} product page`}
+                          className="group relative flex h-full w-full items-center justify-center rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
+                        >
+                          <img
+                            src={current.displayImage}
+                            alt={buildProductImageAltText({
+                              title: current.displayName,
+                              category: matchedProduct?.category,
+                              shortSpec: current.displayTagline,
+                            })}
+                            width={500}
+                            height={470}
+                            decoding="async"
+                            fetchPriority="high"
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedImages((prev) => ({
+                                ...prev,
+                                [slide.id]: true,
+                              }))
+                            }
+                            className="max-h-[265px] w-auto max-w-[88%] select-none object-contain drop-shadow-[0_36px_54px_rgba(0,0,0,0.88)] drop-shadow-[0_0_34px_rgba(56,189,248,0.16)] transition-transform duration-300 group-hover:scale-[1.03] sm:max-h-[325px] lg:max-h-[385px]"
+                          />
+                        </a>
                       ) : (
-                        <div className="flex h-64 w-64 flex-col items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-6 text-center">
+                        <a
+                          href={activeProductHref}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleOpenActiveProduct();
+                          }}
+                          aria-label={`View ${current.displayName} product page`}
+                          className="flex h-64 w-64 flex-col items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-6 text-center transition-colors hover:border-cyan-300/45"
+                        >
                           <ShieldCheck
                             className="h-10 w-10 text-cyan-300/80"
                             aria-hidden="true"
@@ -450,7 +635,7 @@ export function HeroSection({
                           <p className="mt-3 text-sm font-medium text-slate-200">
                             {current.displayName}
                           </p>
-                        </div>
+                        </a>
                       )}
 
                       {/* INTERACTIVE HOTSPOT ON MOBILE / TABLET */}
@@ -507,7 +692,7 @@ export function HeroSection({
                 className="relative h-full w-full"
               >
                 <svg
-                  viewBox="0 0 1160 636"
+                  viewBox="0 0 1160 560"
                   fill="none"
                   aria-hidden="true"
                   className="h-full w-full"
@@ -777,9 +962,9 @@ export function HeroSection({
                 transition={{ duration: 0.28, ease: CINEMATIC_EASE }}
                 className="relative"
               >
-                  {/* Top-right circular arrow button (↗) pointing to /products/[handle] */}
-                  <motion.button
-                    type="button"
+                  {/* Top-right circular arrow link (↗) pointing to #/products/[handle] */}
+                  <motion.a
+                    href={activeProductHref}
                     data-testid="hero-card-inspect-btn"
                     whileHover={
                       prefersReducedMotion ? undefined : { scale: 1.06 }
@@ -787,7 +972,10 @@ export function HeroSection({
                     whileTap={
                       prefersReducedMotion ? undefined : { scale: 0.94 }
                     }
-                    onClick={handleOpenActiveProduct}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleOpenActiveProduct();
+                    }}
                     aria-label={`View ${current.displayName} product page`}
                     className="group absolute right-0 top-0 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/18 bg-white/[0.08] text-white transition-colors duration-200 hover:border-white hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                   >
@@ -795,13 +983,17 @@ export function HeroSection({
                       className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                       aria-hidden="true"
                     />
-                  </motion.button>
+                  </motion.a>
 
                   <div className="flex items-center gap-3.5 pr-11">
                     {/* Studio camera thumbnail */}
-                    <button
-                      type="button"
-                      onClick={handleOpenActiveProduct}
+                    <a
+                      href={activeProductHref}
+                      data-testid="hero-card-thumbnail-link"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleOpenActiveProduct();
+                      }}
                       aria-label={`Open ${current.displayName}`}
                       className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.09] to-white/[0.02] p-1.5 transition-colors hover:border-cyan-300/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
                     >
@@ -828,22 +1020,46 @@ export function HeroSection({
                           aria-hidden="true"
                         />
                       )}
-                    </button>
+                    </a>
 
                     <div className="min-w-0">
-                      <p
-                        data-testid="hero-card-model-name"
-                        className="truncate font-mono text-[11px] font-medium tracking-[0.04em]"
-                        style={{ color: accent.labelText }}
-                      >
-                        {current.displayName}
-                      </p>
-                      <p
-                        data-testid="hero-card-price"
-                        className="mt-0.5 font-mono text-lg font-semibold tracking-tight text-white tabular-nums"
-                      >
-                        {formatRs(current.displayPrice)}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p
+                          data-testid="hero-card-model-name"
+                          className="truncate font-mono text-[11px] font-medium tracking-[0.04em]"
+                          style={{ color: accent.labelText }}
+                        >
+                          {current.displayName}
+                        </p>
+                        {ENABLE_CHRISTMAS_SALE && current.isDiscounted ? (
+                          <span
+                            data-testid="hero-card-christmas-badge"
+                            className="inline-flex shrink-0 items-center rounded-full border border-[#F5D08A]/45 bg-[#8F1222] px-2 py-0.5 text-[10px] font-semibold tracking-[0.02em] text-white"
+                          >
+                            {CHRISTMAS_SALE_CONFIG.dealBadgeLabel}
+                            {current.savingsPercent
+                              ? ` −${current.savingsPercent}%`
+                              : ''}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
+                        <p
+                          data-testid="hero-card-price"
+                          className="font-mono text-lg font-semibold tracking-tight text-white tabular-nums"
+                        >
+                          {formatRs(current.displayPrice)}
+                        </p>
+                        {current.compareAtPrice &&
+                        current.compareAtPrice > current.displayPrice ? (
+                          <span
+                            data-testid="hero-card-compare-price"
+                            className="font-mono text-xs text-slate-400 line-through tabular-nums"
+                          >
+                            {formatRs(current.compareAtPrice)}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
 

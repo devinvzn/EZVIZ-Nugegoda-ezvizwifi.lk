@@ -2,15 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRODUCTS, Product } from '../data/products';
 import {
+  DEFAULT_SHOP_SORT,
   extractQuickSpecs,
   filterAndSortShopProducts,
   formatShopRs,
+  getShopCategorySectionMeta,
   getShopCategoryTag,
+  getShopEffectivePrice,
+  groupShopProductsByCategory,
   isProductAvailable,
   mapProductCategoryToShopFilter,
   mapShopFilterToProductCategory,
   matchesShopCategory,
   paginateShopProducts,
+  resolvePrimaryShopCategory,
+  SHOP_CATEGORY_SECTIONS,
   SHOP_FILTER_TABS,
 } from './shopLogic';
 
@@ -20,13 +26,13 @@ test('formatShopRs formats Sri Lankan Rupee amounts cleanly', () => {
   assert.equal(formatShopRs(-100), 'Rs. 0');
 });
 
-test('SHOP_FILTER_TABS defines all 10 EZVIZ catalog categories starting with All Products and round-trips cleanly', () => {
+test('SHOP_FILTER_TABS defines all 10 EZVIZ catalog categories starting with All Products, Indoor, Outdoor, Dual-Lens, Battery & 4G and round-trips cleanly', () => {
   assert.deepEqual(
     SHOP_FILTER_TABS.map((t) => t.label),
     [
       'All Products',
-      'Outdoor',
       'Indoor',
+      'Outdoor',
       'Dual-Lens',
       'Battery & 4G',
       'Smart Entry',
@@ -147,7 +153,7 @@ test('filterAndSortShopProducts filters by category, search query, and sorts inc
   assert.equal(newestFirst[0].id, 'new');
 });
 
-test('isProductAvailable reflects Shopify availableForSale / inStock and price > 0', () => {
+test('isProductAvailable reflects Shopify availableForSale / inStock, price > 0, and variant stock', () => {
   assert.equal(
     isProductAvailable({ ...PRODUCTS[0], inStock: true, basePrice: 17020 }),
     true
@@ -160,6 +166,164 @@ test('isProductAvailable reflects Shopify availableForSale / inStock and price >
     isProductAvailable({ ...PRODUCTS[0], inStock: true, basePrice: 0 }),
     false
   );
+  assert.equal(
+    isProductAvailable({
+      ...PRODUCTS[0],
+      inStock: true,
+      basePrice: 17020,
+      variants: [
+        {
+          id: 'v1',
+          label: 'Default',
+          priceDelta: 0,
+          availableForSale: false,
+          note: 'Out of stock',
+        },
+      ],
+    }),
+    false
+  );
+});
+
+test('DEFAULT_SHOP_SORT is price-asc and filterAndSortShopProducts always pushes out-of-stock items to the bottom while sorting in-stock items lowest to highest price', () => {
+  assert.equal(DEFAULT_SHOP_SORT, 'price-asc');
+
+  const makeItem = (overrides: Partial<Product> & { id: string }): Product => ({
+    ...PRODUCTS[0],
+    variants: [
+      {
+        id: 'v1',
+        label: 'Standard',
+        priceDelta: 0,
+        availableForSale: overrides.inStock ?? true,
+        note: 'Standard unit',
+      },
+    ],
+    compareAtPrice: undefined,
+    createdAt: '2026-01-01T00:00:00Z',
+    featuredRank: 10,
+    ...overrides,
+  });
+
+  const mixedCatalog: Product[] = [
+    makeItem({
+      id: 'oos-cheapest',
+      name: 'Cheap Out of Stock Camera',
+      inStock: false,
+      basePrice: 4500,
+      featuredRank: 1,
+      createdAt: '2026-12-05T00:00:00Z',
+    }),
+    makeItem({
+      id: 'in-stock-premium',
+      name: 'Flagship In Stock Camera',
+      inStock: true,
+      basePrice: 38500,
+      featuredRank: 2,
+      createdAt: '2026-06-01T00:00:00Z',
+    }),
+    makeItem({
+      id: 'oos-zero-price',
+      name: 'Coming Soon Camera',
+      inStock: true,
+      basePrice: 0,
+      featuredRank: 3,
+    }),
+    makeItem({
+      id: 'in-stock-budget',
+      name: 'Budget In Stock Camera',
+      inStock: true,
+      basePrice: 9900,
+      featuredRank: 5,
+      createdAt: '2026-03-01T00:00:00Z',
+    }),
+    makeItem({
+      id: 'in-stock-mid',
+      name: 'Midrange In Stock Camera',
+      inStock: true,
+      basePrice: 18500,
+      featuredRank: 4,
+      createdAt: '2026-11-01T00:00:00Z',
+    }),
+    makeItem({
+      id: 'oos-all-variants-sold',
+      name: 'Variants Sold Out Camera',
+      inStock: true,
+      basePrice: 7500,
+      featuredRank: 2,
+      variants: [
+        {
+          id: 'v1',
+          label: 'Standard',
+          priceDelta: 0,
+          availableForSale: false,
+          note: 'Sold out',
+        },
+      ],
+    }),
+  ];
+
+  // Default price-asc: all in-stock sorted lowest -> highest, then all out-of-stock at the bottom
+  const asc = filterAndSortShopProducts(mixedCatalog, {
+    filter: 'all',
+    query: '',
+    sort: DEFAULT_SHOP_SORT,
+  });
+  assert.deepEqual(
+    asc.map((p) => p.id),
+    [
+      'in-stock-budget',
+      'in-stock-mid',
+      'in-stock-premium',
+      'oos-cheapest',
+      'oos-all-variants-sold',
+      'oos-zero-price',
+    ]
+  );
+  // Verify effective prices of in-stock items are strictly ascending
+  const inStockSlice = asc.filter((p) => isProductAvailable(p));
+  for (let i = 1; i < inStockSlice.length; i += 1) {
+    assert.ok(
+      getShopEffectivePrice(inStockSlice[i - 1]) <=
+        getShopEffectivePrice(inStockSlice[i])
+    );
+  }
+
+  // Price high-to-low STILL keeps out-of-stock items pushed to the bottom
+  const desc = filterAndSortShopProducts(mixedCatalog, {
+    filter: 'all',
+    query: '',
+    sort: 'price-desc',
+  });
+  assert.deepEqual(desc.slice(0, 3).map((p) => p.id), [
+    'in-stock-premium',
+    'in-stock-mid',
+    'in-stock-budget',
+  ]);
+  assert.equal(isProductAvailable(desc[3]), false);
+  assert.equal(isProductAvailable(desc[4]), false);
+  assert.equal(isProductAvailable(desc[5]), false);
+
+  // Featured & Newest STILL keep out-of-stock items pushed to the bottom
+  const featured = filterAndSortShopProducts(mixedCatalog, {
+    filter: 'all',
+    query: '',
+    sort: 'featured',
+  });
+  assert.deepEqual(featured.slice(0, 3).map((p) => p.id), [
+    'in-stock-premium',
+    'in-stock-mid',
+    'in-stock-budget',
+  ]);
+  assert.equal(isProductAvailable(featured[3]), false);
+
+  const newest = filterAndSortShopProducts(mixedCatalog, {
+    filter: 'all',
+    query: '',
+    sort: 'newest',
+  });
+  assert.equal(newest[0].id, 'in-stock-mid');
+  assert.equal(isProductAvailable(newest[3]), false);
 });
 
 test('extractQuickSpecs and getShopCategoryTag return clean uppercase tags and max 3 quick specs', () => {
@@ -180,3 +344,187 @@ test('paginateShopProducts slices smoothly and computes remaining items accurate
   assert.equal(allLoaded.hasMore, false);
   assert.equal(allLoaded.remainingCount, 0);
 });
+
+test('groupShopProductsByCategory orders groups starting Indoor -> Outdoor -> Dual-Lens -> Battery & 4G with zero duplicates and in-stock prioritized within every group', () => {
+  assert.deepEqual(
+    SHOP_CATEGORY_SECTIONS.slice(0, 4).map((s) => s.id),
+    ['indoor', 'outdoor', 'dual-lens', 'battery-4g']
+  );
+  assert.equal(getShopCategorySectionMeta('indoor').fullTitle, 'Indoor Cameras');
+
+  const base = PRODUCTS[0];
+  const make = (overrides: Partial<Product> & { id: string; name: string }): Product => ({
+    ...base,
+    sku: overrides.id.toUpperCase(),
+    variants: [
+      {
+        id: `${overrides.id}-v1`,
+        label: 'Standard',
+        priceDelta: 0,
+        availableForSale: overrides.inStock ?? true,
+        note: 'Standard',
+      },
+    ],
+    compareAtPrice: undefined,
+    shopifyProductType: undefined,
+    shopifyTags: undefined,
+    shopifyCollections: undefined,
+    shortSpec: 'EZVIZ Wi-Fi',
+    tagline: 'EZVIZ Smart Device',
+    description: 'Genuine EZVIZ hardware',
+    ...overrides,
+  });
+
+  const sampleCatalog: Product[] = [
+    make({
+      id: 'outdoor-oos-cheap',
+      name: 'EZVIZ H8c 1080p Outdoor Camera',
+      category: 'outdoor-ptz',
+      inStock: false,
+      basePrice: 8000,
+    }),
+    make({
+      id: 'outdoor-in-high',
+      name: 'EZVIZ H8c Pro 4K Outdoor PTZ',
+      category: 'outdoor-ptz',
+      inStock: true,
+      basePrice: 28000,
+    }),
+    make({
+      id: 'outdoor-in-low',
+      name: 'EZVIZ H3c 2K Outdoor Bullet',
+      category: 'outdoor-ptz',
+      inStock: true,
+      basePrice: 14500,
+    }),
+    make({
+      id: 'indoor-oos',
+      name: 'EZVIZ C6N Indoor Camera',
+      category: 'indoor',
+      inStock: false,
+      basePrice: 6500,
+    }),
+    make({
+      id: 'indoor-in',
+      name: 'EZVIZ H6c Pro 2K Indoor Pan & Tilt',
+      category: 'indoor',
+      shortSpec: '2K+ · microSD 512GB',
+      inStock: true,
+      basePrice: 11500,
+    }),
+    make({
+      id: 'dual-in',
+      name: 'EZVIZ H9c Dual-Lens 3K',
+      category: 'dual-bullet',
+      inStock: true,
+      basePrice: 24500,
+    }),
+    make({
+      id: 'battery-in',
+      name: 'EZVIZ EB8 4G Battery Camera',
+      category: 'poe-4g',
+      inStock: true,
+      basePrice: 39500,
+    }),
+    make({
+      id: 'entry-in',
+      name: 'EZVIZ HP7 Video Doorphone',
+      category: 'doorbell',
+      inStock: true,
+      basePrice: 44098,
+    }),
+    make({
+      id: 'acc-in',
+      name: 'Kingston 128GB MicroSD Card',
+      category: 'nvr-storage',
+      inStock: true,
+      basePrice: 3500,
+    }),
+  ];
+
+  // Indoor camera mentioning microSD in shortSpec stays in Indoor, not NVR & Accessories
+  assert.equal(resolvePrimaryShopCategory(sampleCatalog[4]), 'indoor');
+
+  const groups = groupShopProductsByCategory(sampleCatalog, {
+    query: '',
+    sort: DEFAULT_SHOP_SORT,
+  });
+
+  // Exact sequential order with empty groups (smart-cleaning, smart-home, sensors) omitted
+  assert.deepEqual(
+    groups.map((g) => g.meta.id),
+    ['indoor', 'outdoor', 'dual-lens', 'battery-4g', 'smart-entry', 'nvr-accessories']
+  );
+
+  // Every product appears exactly once across all groups
+  const flattenedIds = groups.flatMap((g) => g.products.map((p) => p.id));
+  assert.equal(flattenedIds.length, sampleCatalog.length);
+  assert.equal(new Set(flattenedIds).size, sampleCatalog.length);
+
+  // Inside Indoor group: in-stock item appears ahead of cheaper out-of-stock item
+  const indoorGroup = groups[0];
+  assert.deepEqual(
+    indoorGroup.products.map((p) => p.id),
+    ['indoor-in', 'indoor-oos']
+  );
+  assert.equal(indoorGroup.inStockCount, 1);
+  assert.equal(indoorGroup.outOfStockCount, 1);
+
+  // Inside Outdoor group: in-stock items sorted lowest-to-highest, then out-of-stock at bottom
+  const outdoorGroup = groups[1];
+  assert.deepEqual(
+    outdoorGroup.products.map((p) => p.id),
+    ['outdoor-in-low', 'outdoor-in-high', 'outdoor-oos-cheap']
+  );
+  assert.equal(outdoorGroup.inStockCount, 2);
+  assert.equal(outdoorGroup.outOfStockCount, 1);
+
+  // Search query returns only groups with matching products
+  const h8cGroups = groupShopProductsByCategory(sampleCatalog, {
+    query: 'H8c',
+    sort: 'price-desc',
+  });
+  assert.deepEqual(
+    h8cGroups.map((g) => g.meta.id),
+    ['outdoor']
+  );
+  assert.deepEqual(
+    h8cGroups[0].products.map((p) => p.id),
+    ['outdoor-in-high', 'outdoor-oos-cheap']
+  );
+
+  // Regression: single-lens H3C bullet camera with synthesized categoryLabel "Dual-Lens & Bullet" stays in Outdoor,
+  // while Smoke Sensor and Home Gateway Controller land in Sensors / Smart Home even when Shopify maps them to nvr-storage
+  const h3cBullet = make({
+    id: 'h3c-2mp',
+    name: 'H3C (2MP) COLOR',
+    category: 'dual-bullet',
+    categoryLabel: 'Dual-Lens & Bullet',
+    shortSpec: 'Outdoor Bullet Camera',
+    inStock: true,
+    basePrice: 12000,
+  });
+  const smokeSensor = make({
+    id: 'smoke-sensor',
+    name: 'SMOKE SENSOR',
+    category: 'nvr-storage',
+    categoryLabel: 'NVR & Accessories',
+    shortSpec: 'Smart Home Sensor',
+    inStock: false,
+    basePrice: 13020,
+  });
+  const homeGateway = make({
+    id: 'home-gateway',
+    name: 'Home Gateway Controller',
+    category: 'nvr-storage',
+    categoryLabel: 'NVR & Accessories',
+    shortSpec: 'Smart Home Sensor',
+    inStock: false,
+    basePrice: 17400,
+  });
+
+  assert.equal(resolvePrimaryShopCategory(h3cBullet), 'outdoor');
+  assert.equal(resolvePrimaryShopCategory(smokeSensor), 'sensors');
+  assert.equal(resolvePrimaryShopCategory(homeGateway), 'smart-home');
+});
+

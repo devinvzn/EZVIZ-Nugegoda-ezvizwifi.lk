@@ -6,11 +6,13 @@ import {
   ArrowUpRight,
   ShieldCheck,
 } from 'lucide-react';
-import { Product } from '../../data/products';
+import { Product, ProductCategory } from '../../data/products';
 import {
   ADVANTAGE_CARDS,
   AdvantageSlideItem,
   getAdvantagePair,
+  getShowcaseProductHref,
+  resolveShowcaseProduct,
   stepCircularIndex,
 } from '../../utils/landingLogic';
 import { EASE_CINEMATIC, ScrollReveal } from '../MotionPrimitives';
@@ -18,7 +20,7 @@ import { EASE_CINEMATIC, ScrollReveal } from '../MotionPrimitives';
 interface AdvantagesCarouselSectionProps {
   products: Product[];
   onInspectProduct: (product: Product) => void;
-  onExploreProducts?: () => void;
+  onExploreProducts?: (category?: 'all' | ProductCategory) => void;
 }
 
 export function AdvantagesCarouselSection({
@@ -36,14 +38,19 @@ export function AdvantagesCarouselSection({
     [slideIndex]
   );
 
+  const resolveCardProduct = (item: AdvantageSlideItem): Product | null =>
+    resolveShowcaseProduct(products, {
+      preferredHandles: item.preferredHandles,
+      matchKeywords: item.matchKeywords,
+      fallbackCategories: [item.fallbackCategory],
+    });
+
   const handleOpenProduct = (item: AdvantageSlideItem) => {
-    const target =
-      products.find((p) => p.id === item.productId || p.shopifyHandle === item.productId) ??
-      products[0];
+    const target = resolveCardProduct(item);
     if (target) {
       onInspectProduct(target);
     } else {
-      onExploreProducts?.();
+      onExploreProducts?.(item.fallbackCategory);
     }
   };
 
@@ -116,10 +123,16 @@ export function AdvantagesCarouselSection({
                 const isCyan = card.theme === 'cyan';
                 const isImageRight = card.imageSide === 'right';
                 const isBroken = Boolean(brokenIds[card.id]);
+                const matchedProduct = resolveCardProduct(card);
+                const targetHref = getShowcaseProductHref(
+                  matchedProduct,
+                  card.fallbackCategory
+                );
 
                 return (
                   <article
                     key={card.id}
+                    data-testid={`advantage-card-${card.id}`}
                     className={`group relative flex min-h-[340px] sm:min-h-[360px] flex-col justify-between overflow-hidden rounded-[28px] border bg-[#0A1120]/75 p-6 sm:p-8 backdrop-blur-2xl transition-colors duration-300 ${
                       isCyan
                         ? 'border-cyan-300/20 hover:border-cyan-300/45 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.1)]'
@@ -141,11 +154,15 @@ export function AdvantagesCarouselSection({
                       }}
                     />
 
-                    {/* Top-right circular inspect button (↗) */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenProduct(card)}
-                      aria-label={`Inspect ${card.title}`}
+                    {/* Top-right circular inspect link (↗) */}
+                    <a
+                      href={targetHref}
+                      data-testid={`advantage-inspect-${card.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleOpenProduct(card);
+                      }}
+                      aria-label={`Inspect ${matchedProduct?.name ?? card.title}`}
                       className={`absolute right-6 top-6 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white transition-all duration-200 hover:scale-105 hover:border-white hover:bg-white hover:text-[#05080F] focus-visible:outline-2 focus-visible:outline-offset-2 ${
                         isCyan
                           ? 'focus-visible:outline-cyan-300'
@@ -156,7 +173,7 @@ export function AdvantagesCarouselSection({
                         className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                         aria-hidden="true"
                       />
-                    </button>
+                    </a>
 
                     {/* Inner asymmetric split */}
                     <div
@@ -166,8 +183,17 @@ export function AdvantagesCarouselSection({
                           : 'sm:flex-row'
                       }`}
                     >
-                      {/* Studio Camera Hardware Slot */}
-                      <div className="relative flex h-52 w-52 sm:h-60 sm:w-[44%] shrink-0 items-center justify-center">
+                      {/* Clickable Studio Camera Hardware Slot */}
+                      <a
+                        href={targetHref}
+                        data-testid={`advantage-image-link-${card.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleOpenProduct(card);
+                        }}
+                        aria-label={`View ${matchedProduct?.name ?? card.title}`}
+                        className="relative flex h-52 w-52 sm:h-60 sm:w-[44%] shrink-0 items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
+                      >
                         {!isBroken ? (
                           <img
                             src={card.imageUrl}
@@ -195,7 +221,7 @@ export function AdvantagesCarouselSection({
                             <span className="mt-2 text-xs">{card.eyebrow}</span>
                           </div>
                         )}
-                      </div>
+                      </a>
 
                       {/* Editorial Copy & Highlight Stat */}
                       <div

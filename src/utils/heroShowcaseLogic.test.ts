@@ -94,3 +94,33 @@ test('resolveHeroSlide syncs live Shopify LKR price and handle when matched, and
   assert.equal(resolvedFallback.targetHandle, 'ezviz-h9c-pro-3k');
   assert.equal(resolvedFallback.isLiveShopifyPrice, false);
 });
+
+test('findMatchingShopifyProductForSlide excludes NVRs and memory cards even on broad 4G keywords', () => {
+  const slide4g: HeroCameraSlide = {
+    ...SAMPLE_SLIDE,
+    id: 'ezviz-eb8-4g',
+    model: 'EZVIZ EB8 4G',
+    handle: 'ezviz-eb8-4g',
+    matchKeywords: ['eb8 4g', 'hb8c sp 6mp 4g', '4g'],
+  };
+  const productsWithNvrFirst: Product[] = [
+    {
+      ...MOCK_LIVE_PRODUCTS[0],
+      id: 'shopify-x6-16w-4g',
+      name: 'X6-16W 4G',
+      category: 'nvr-storage',
+      shopifyProductType: 'EZVIZ NVR',
+      shopifyHandle: 'x6-16w-4g',
+    },
+    {
+      ...MOCK_LIVE_PRODUCTS[0],
+      id: 'shopify-hb8c-sp-6mp-4g-wifi',
+      name: 'HB8c/SP 6MP 4G+WIFI',
+      category: 'solar-battery',
+      shopifyProductType: 'Battery & Solar PT Camera',
+      shopifyHandle: 'hb8c-sp-6mp-4g-wifi',
+    },
+  ];
+  const matched = findMatchingShopifyProductForSlide(slide4g, productsWithNvrFirst);
+  assert.equal(matched?.shopifyHandle, 'hb8c-sp-6mp-4g-wifi');
+});

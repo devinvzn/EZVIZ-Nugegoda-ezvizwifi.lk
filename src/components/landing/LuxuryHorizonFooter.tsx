@@ -1,8 +1,15 @@
 import { FormEvent, useState } from 'react';
-import { Check, MessageCircle, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { ProductCategory, STORE_INFO } from '../../data/products';
 import { validateNewsletterEmail } from '../../utils/landingLogic';
 import { PaymentBadgesStrip } from '../PaymentBadgesStrip';
+import {
+  FacebookBrandIcon,
+  InstagramBrandIcon,
+  OFFICIAL_SOCIAL_LINKS,
+  WhatsAppBrandIcon,
+  YouTubeBrandIcon,
+} from '../SocialBrandIcons';
 import { ScrollReveal } from '../MotionPrimitives';
 
 interface LuxuryHorizonFooterProps {
@@ -117,7 +124,7 @@ export function LuxuryHorizonFooter({
                 </li>
                 <li>
                   <a
-                    href="#/products/outdoor-ptz"
+                    href="#/products?category=outdoor-ptz"
                     onClick={(e) => {
                       e.preventDefault();
                       onNavigateProducts('outdoor-ptz');
@@ -129,7 +136,7 @@ export function LuxuryHorizonFooter({
                 </li>
                 <li>
                   <a
-                    href="#/products/dual-bullet"
+                    href="#/products?category=dual-bullet"
                     onClick={(e) => {
                       e.preventDefault();
                       onNavigateProducts('dual-bullet');
@@ -141,7 +148,7 @@ export function LuxuryHorizonFooter({
                 </li>
                 <li>
                   <a
-                    href="#/products/solar-battery"
+                    href="#/products?category=solar-battery"
                     onClick={(e) => {
                       e.preventDefault();
                       onNavigateProducts('solar-battery');
@@ -365,82 +372,49 @@ export function LuxuryHorizonFooter({
             ariaLabel="Supported payment and fulfillment methods"
           />
 
-          {/* Minimalist Social Media Icons */}
-          <div className="flex items-center gap-3">
+          {/* Official Full-Color Social Media Logos */}
+          <div
+            data-testid="footer-social-icons"
+            className="flex items-center gap-2.5"
+          >
             <button
               type="button"
               onClick={onOpenContact}
+              data-testid="footer-whatsapp-btn"
               aria-label="Contact EZVIZ WiFi.lk on WhatsApp"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-slate-300 transition-all duration-200 hover:border-cyan-300/60 hover:bg-white/[0.1] hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#25D366]/65 hover:bg-[#25D366]/12 hover:shadow-[0_0_20px_rgba(37,211,102,0.3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <WhatsAppBrandIcon className="h-[19px] w-[19px]" />
             </button>
             <a
-              href="https://www.instagram.com/ezvizglobal/"
+              href={OFFICIAL_SOCIAL_LINKS.instagram}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
+              data-testid="footer-instagram-link"
               aria-label="EZVIZ on Instagram"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-slate-300 transition-all duration-200 hover:border-cyan-300/60 hover:bg-white/[0.1] hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E1306C]/65 hover:bg-[#E1306C]/12 hover:shadow-[0_0_20px_rgba(225,48,108,0.3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <rect x="2.5" y="2.5" width="19" height="19" rx="5" />
-                <circle cx="12" cy="12" r="4.2" />
-                <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
-              </svg>
+              <InstagramBrandIcon className="h-[19px] w-[19px]" />
             </a>
             <a
-              href="https://www.facebook.com/EZVIZGlobal/"
+              href={OFFICIAL_SOCIAL_LINKS.facebook}
               target="_blank"
-              rel="noreferrer"
-              aria-label="EZVIZ on Facebook"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-slate-300 transition-all duration-200 hover:border-cyan-300/60 hover:bg-white/[0.1] hover:text-white"
+              rel="noopener noreferrer"
+              data-testid="footer-facebook-link"
+              aria-label="Follow EZVIZ WiFi.lk on Facebook"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1877F2]/70 hover:bg-[#1877F2]/14 hover:shadow-[0_0_20px_rgba(24,119,242,0.34)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <path d="M15 3h-3a4 4 0 0 0-4 4v3H5v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h2V3Z" />
-              </svg>
+              <FacebookBrandIcon className="h-[19px] w-[19px]" />
             </a>
             <a
-              href="https://www.youtube.com/@EZVIZGlobal"
+              href={OFFICIAL_SOCIAL_LINKS.youtube}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
+              data-testid="footer-youtube-link"
               aria-label="EZVIZ on YouTube"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-slate-300 transition-all duration-200 hover:border-cyan-300/60 hover:bg-white/[0.1] hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FF0000]/65 hover:bg-[#FF0000]/12 hover:shadow-[0_0_20px_rgba(255,0,0,0.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <rect x="2.5" y="5" width="19" height="14" rx="4" />
-                <polygon
-                  points="10,9.5 15.5,12 10,14.5"
-                  fill="currentColor"
-                  stroke="none"
-                />
-              </svg>
+              <YouTubeBrandIcon className="h-[20px] w-[20px]" />
             </a>
           </div>
         </div>

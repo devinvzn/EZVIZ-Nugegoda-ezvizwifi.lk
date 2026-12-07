@@ -8,6 +8,10 @@ import {
 } from '../../utils/featuredOfferLogic';
 import { formatShopRs } from '../../utils/shopLogic';
 import { buildProductImageAltText } from '../../utils/seoLogic';
+import {
+  CHRISTMAS_SALE_CONFIG,
+  ENABLE_CHRISTMAS_SALE,
+} from '../../config/seasonal';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from '../MotionPrimitives';
 
 interface FeaturedOfferHeroProps {
@@ -50,7 +54,7 @@ export function FeaturedOfferHero({
   return (
     <header
       data-testid="shop-featured-offer-hero"
-      className="relative w-full overflow-hidden bg-gradient-to-b from-[#000000] via-[#03070B] to-[#05080F] pt-24 pb-4 sm:pt-24 sm:pb-5 lg:pt-[96px] lg:pb-5"
+      className="relative w-full overflow-hidden bg-gradient-to-b from-[#000000] via-[#03070B] to-[#05080F] pt-20 pb-4 sm:pt-22 sm:pb-5 lg:pt-[90px] lg:pb-5"
     >
       {/* Ambient obsidian cyan-teal radial backdrop glow */}
       <div
@@ -99,7 +103,11 @@ export function FeaturedOfferHero({
             onMouseLeave={() => setIsPaused(false)}
             onFocusCapture={() => setIsPaused(true)}
             onBlurCapture={() => setIsPaused(false)}
-            className="relative overflow-hidden rounded-[26px] border border-[#13b5c4]/25 bg-gradient-to-br from-[#000000]/96 via-[#04090E]/94 to-[#050A0E]/96 shadow-[0_28px_72px_-26px_rgba(0,0,0,0.94),0_0_48px_-22px_rgba(0,212,255,0.22),inset_0_1px_0_rgba(165,243,252,0.16)] backdrop-blur-2xl"
+            className={`relative overflow-hidden rounded-[26px] border bg-gradient-to-br from-[#000000]/96 via-[#04090E]/94 to-[#050A0E]/96 backdrop-blur-2xl ${
+              ENABLE_CHRISTMAS_SALE && activeOffer.isDiscounted
+                ? 'border-[#F3D19E]/30 shadow-[0_28px_72px_-26px_rgba(0,0,0,0.94),0_0_48px_-22px_rgba(180,24,45,0.34),inset_0_1px_0_rgba(246,214,158,0.2)]'
+                : 'border-[#13b5c4]/25 shadow-[0_28px_72px_-26px_rgba(0,0,0,0.94),0_0_48px_-22px_rgba(0,212,255,0.22),inset_0_1px_0_rgba(165,243,252,0.16)]'
+            }`}
           >
             {/* Soft cyan-teal radial ambient glows inside the card */}
             <div
@@ -152,33 +160,47 @@ export function FeaturedOfferHero({
                 {/* LEFT SIDE: Offer Details, Two-Tone Serif Title, Live LKR Pricing & CTA */}
                 <div className="flex flex-col justify-center lg:col-span-7">
                   {/* Top Badges Row */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      data-testid="featured-offer-eyebrow"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#00d4ff]/45 bg-[#00d4ff]/12 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#7ae9ff] shadow-[0_0_20px_-4px_rgba(0,212,255,0.55)]"
-                    >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {ENABLE_CHRISTMAS_SALE && activeOffer.isDiscounted ? (
                       <span
-                        aria-hidden="true"
-                        className="h-1.5 w-1.5 rounded-full bg-[#00d4ff] shadow-[0_0_8px_#00d4ff]"
-                      />
-                      FEATURED OFFER
-                    </span>
+                        data-testid="featured-offer-eyebrow"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D08A]/50 bg-gradient-to-r from-[#8F1222] to-[#B4182D] px-3 py-1 text-[11px] font-semibold tracking-[0.04em] text-white shadow-[0_0_22px_-4px_rgba(180,24,45,0.75)]"
+                      >
+                        {CHRISTMAS_SALE_CONFIG.dealBadgeLabel}
+                      </span>
+                    ) : (
+                      <span
+                        data-testid="featured-offer-eyebrow"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#00d4ff]/45 bg-[#00d4ff]/12 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#7ae9ff] shadow-[0_0_20px_-4px_rgba(0,212,255,0.55)]"
+                      >
+                        FEATURED OFFER
+                      </span>
+                    )}
 
                     {activeOffer.isDiscounted && activeOffer.savingsPercent ? (
                       <span
                         data-testid="featured-offer-savings"
-                        className="inline-flex items-center rounded-full border border-emerald-400/35 bg-emerald-400/12 px-2.5 py-1 text-[11px] font-semibold tracking-[0.02em] text-emerald-300 tabular-nums"
+                        className="text-xs font-semibold tracking-[0.02em] text-emerald-300 tabular-nums"
                       >
                         Save {activeOffer.savingsPercent}%
+                        {activeOffer.savingsAmount > 0
+                          ? ` (${formatShopRs(activeOffer.savingsAmount)})`
+                          : ''}
                       </span>
                     ) : (
                       <span
                         data-testid="featured-offer-savings"
-                        className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-slate-300"
+                        className="text-xs font-medium text-slate-300"
                       >
                         Flagship Pick
                       </span>
                     )}
+
+                    {ENABLE_CHRISTMAS_SALE && activeOffer.isDiscounted ? (
+                      <span className="text-xs text-[#F5D08A]/90">
+                        · {CHRISTMAS_SALE_CONFIG.shortValidityLabel}
+                      </span>
+                    ) : null}
                   </div>
 
                   {/* Two-Tone High-Contrast Editorial Serif Product Title */}
@@ -207,17 +229,17 @@ export function FeaturedOfferHero({
 
                   {/* Dynamic LKR Pricing Block + KOKO Installment Glass Pill */}
                   <div className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
-                    <div className="flex items-baseline gap-2.5">
+                    <div className="flex flex-wrap items-baseline gap-2.5">
                       <span
                         data-testid="featured-offer-price"
-                        className="text-2xl font-semibold tracking-tight text-white tabular-nums sm:text-[26px]"
+                        className="text-2xl font-semibold tracking-tight text-white tabular-nums sm:text-[28px]"
                       >
                         {formatShopRs(activeOffer.price)}
                       </span>
                       {activeOffer.compareAtPrice ? (
                         <span
                           data-testid="featured-offer-compare-price"
-                          className="text-sm text-slate-500 line-through tabular-nums"
+                          className="text-sm font-medium text-slate-400 line-through tabular-nums sm:text-[15px]"
                         >
                           {formatShopRs(activeOffer.compareAtPrice)}
                         </span>

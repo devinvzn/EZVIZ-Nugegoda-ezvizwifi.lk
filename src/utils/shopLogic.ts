@@ -1,4 +1,5 @@
 import { Product, ProductCategory } from '../data/products';
+import { resolveProductChristmasDeal } from './christmasSaleLogic';
 
 export type ShopFilterCategory =
   | 'all'
@@ -12,17 +13,111 @@ export type ShopFilterCategory =
   | 'sensors'
   | 'nvr-accessories';
 
-export type ShopSortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
+export type ShopSortOption = 'price-asc' | 'price-desc' | 'featured' | 'newest';
+
+export const DEFAULT_SHOP_SORT: ShopSortOption = 'price-asc';
+
+export type ShopCategoryGroupId = Exclude<ShopFilterCategory, 'all'>;
 
 export interface ShopFilterTab {
   id: ShopFilterCategory;
   label: string;
 }
 
+export interface ShopCategorySectionMeta {
+  id: ShopCategoryGroupId;
+  titlePrimary: string;
+  titleAccent: string;
+  fullTitle: string;
+  description: string;
+}
+
+export interface ShopProductGroup {
+  meta: ShopCategorySectionMeta;
+  products: Product[];
+  inStockCount: number;
+  outOfStockCount: number;
+}
+
+export const SHOP_CATEGORY_SECTIONS: readonly ShopCategorySectionMeta[] = [
+  {
+    id: 'indoor',
+    titlePrimary: 'Indoor',
+    titleAccent: 'Cameras',
+    fullTitle: 'Indoor Cameras',
+    description:
+      '360° pan & tilt home domes, compact Wi-Fi monitors, and crisp indoor security.',
+  },
+  {
+    id: 'outdoor',
+    titlePrimary: 'Outdoor',
+    titleAccent: 'Cameras',
+    fullTitle: 'Outdoor Cameras',
+    description:
+      'Weatherproof pan & tilt, fixed bullet, and color night-vision perimeter protection.',
+  },
+  {
+    id: 'dual-lens',
+    titlePrimary: 'Dual-Lens',
+    titleAccent: 'Cameras',
+    fullTitle: 'Dual-Lens Cameras',
+    description:
+      'Co-detecting dual-optics cameras combining wide overview and telephoto tracking.',
+  },
+  {
+    id: 'battery-4g',
+    titlePrimary: 'Battery & 4G',
+    titleAccent: 'Cameras',
+    fullTitle: 'Battery & 4G Cameras',
+    description:
+      'Wire-free rechargeable, solar-ready, and 4G LTE SIM security for any location.',
+  },
+  {
+    id: 'smart-entry',
+    titlePrimary: 'Smart',
+    titleAccent: 'Entry',
+    fullTitle: 'Smart Entry',
+    description:
+      'Fingerprint smart locks, Wi-Fi video doorphones, peepholes, and doorbells.',
+  },
+  {
+    id: 'smart-cleaning',
+    titlePrimary: 'Smart',
+    titleAccent: 'Cleaning',
+    fullTitle: 'Smart Cleaning',
+    description:
+      'Automated robot vacuums, mops, and wet-and-dry cordless floor cleaners.',
+  },
+  {
+    id: 'smart-home',
+    titlePrimary: 'Smart',
+    titleAccent: 'Home',
+    fullTitle: 'Smart Home',
+    description:
+      'Connected smart plugs, home control screens, gateways, and power stations.',
+  },
+  {
+    id: 'sensors',
+    titlePrimary: 'Smart',
+    titleAccent: 'Sensors',
+    fullTitle: 'Smart Sensors',
+    description:
+      'PIR motion detectors, open/close entry sensors, and water-leak alarms.',
+  },
+  {
+    id: 'nvr-accessories',
+    titlePrimary: 'NVR &',
+    titleAccent: 'Accessories',
+    fullTitle: 'NVR & Accessories',
+    description:
+      'Network video recorders, microSD storage cards, solar panels, and mounts.',
+  },
+] as const;
+
 export const SHOP_FILTER_TABS: readonly ShopFilterTab[] = [
   { id: 'all', label: 'All Products' },
-  { id: 'outdoor', label: 'Outdoor' },
   { id: 'indoor', label: 'Indoor' },
+  { id: 'outdoor', label: 'Outdoor' },
   { id: 'dual-lens', label: 'Dual-Lens' },
   { id: 'battery-4g', label: 'Battery & 4G' },
   { id: 'smart-entry', label: 'Smart Entry' },
@@ -33,6 +128,7 @@ export const SHOP_FILTER_TABS: readonly ShopFilterTab[] = [
 ] as const;
 
 export const SHOP_PAGE_SIZE = 12;
+export const SHOP_GROUP_PREVIEW_LIMIT = 6;
 
 export function formatShopRs(amount: number): string {
   const safe = Math.max(0, Math.round(amount));
@@ -164,13 +260,20 @@ export function matchesShopCategory(
         )
       );
 
-    case 'dual-lens':
-      if (/dual[\s-]?lens|triple[\s-]?lens|dual[\s-]?cam|multi[\s-]?lens/.test(shopifyMeta)) {
+    case 'dual-lens': {
+      if (
+        /dual[\s-]?lens|triple[\s-]?lens|dual[\s-]?cam|multi[\s-]?lens/.test(
+          shopifyMeta
+        )
+      ) {
         return true;
       }
-      return /dual[\s-]?lens|triple[\s-]?lens|dual[\s-]?cam|multi[\s-]?lens|\bh9c\b|\bh90\b|\bh7c\b|\bh80x\b|\bhb9\b|\bhb90\b|\bc3x\b/.test(
-        titleAndMeta
+      // Exclude synthesized categoryLabel ("Dual-Lens & Bullet") so single-lens bullet cameras like H3c stay in Outdoor
+      const dualLensSurface = `${product.name} ${product.shortSpec} ${shopifyMeta}`.toLowerCase();
+      return /dual[\s-]?lens|triple[\s-]?lens|dual[\s-]?cam|multi[\s-]?lens|\bh9c\b|\bh90\b|\bh7c\b|\bh80x\b|\bhb9\b|\bhb90\b|\bc3x\b|\d+mp\s*\+\s*\d+mp/.test(
+        dualLensSurface
       );
+    }
 
     case 'battery-4g':
       if (/battery|solar[\s-]?camera|wire[\s-]?free|\b4g\b|\blte\b|\bsim\b/.test(shopifyMeta)) {
@@ -268,8 +371,27 @@ export function matchesShopCategory(
   }
 }
 
+export function getShopEffectivePrice(product: Product): number {
+  const deal = resolveProductChristmasDeal(product);
+  if (Number.isFinite(deal.salePrice) && deal.salePrice > 0) {
+    return deal.salePrice;
+  }
+  if (Number.isFinite(product.basePrice) && product.basePrice > 0) {
+    return product.basePrice;
+  }
+  return 0;
+}
+
 export function isProductAvailable(product: Product): boolean {
-  return Boolean(product.inStock && product.basePrice > 0);
+  if (!product.inStock) return false;
+  if (getShopEffectivePrice(product) <= 0) return false;
+  if (Array.isArray(product.variants) && product.variants.length > 0) {
+    const hasAvailableVariant = product.variants.some(
+      (variant) => variant.availableForSale !== false
+    );
+    if (!hasAvailableVariant) return false;
+  }
+  return true;
 }
 
 export function getShopCategoryTag(product: Product): string {
@@ -382,28 +504,44 @@ export function filterAndSortShopProducts(
   });
 
   const sorted = [...filtered];
-  if (options.sort === 'price-asc') {
-    sorted.sort((a, b) => {
-      const aPrice = a.basePrice > 0 ? a.basePrice : Number.MAX_SAFE_INTEGER;
-      const bPrice = b.basePrice > 0 ? b.basePrice : Number.MAX_SAFE_INTEGER;
-      return aPrice - bPrice;
-    });
-  } else if (options.sort === 'price-desc') {
-    sorted.sort((a, b) => b.basePrice - a.basePrice);
-  } else if (options.sort === 'newest') {
-    sorted.sort((a, b) => {
+  sorted.sort((a, b) => {
+    // Always prioritize in-stock, available products ahead of out-of-stock items
+    const aAvailable = isProductAvailable(a) ? 0 : 1;
+    const bAvailable = isProductAvailable(b) ? 0 : 1;
+    if (aAvailable !== bAvailable) {
+      return aAvailable - bAvailable;
+    }
+
+    if (options.sort === 'price-asc') {
+      const aPrice = getShopEffectivePrice(a) || Number.MAX_SAFE_INTEGER;
+      const bPrice = getShopEffectivePrice(b) || Number.MAX_SAFE_INTEGER;
+      if (aPrice !== bPrice) {
+        return aPrice - bPrice;
+      }
+      return a.featuredRank - b.featuredRank;
+    }
+
+    if (options.sort === 'price-desc') {
+      const aPrice = getShopEffectivePrice(a);
+      const bPrice = getShopEffectivePrice(b);
+      if (aPrice !== bPrice) {
+        return bPrice - aPrice;
+      }
+      return a.featuredRank - b.featuredRank;
+    }
+
+    if (options.sort === 'newest') {
       const aTime = a.createdAt ? Date.parse(a.createdAt) : 0;
       const bTime = b.createdAt ? Date.parse(b.createdAt) : 0;
       if (aTime !== bTime) {
         return bTime - aTime;
       }
-      // Fallback: newer model generations / later catalog entries first
       return b.featuredRank - a.featuredRank;
-    });
-  } else {
-    // Featured: keep best-sellers & in-stock priority cleanly ordered by featuredRank
-    sorted.sort((a, b) => a.featuredRank - b.featuredRank);
-  }
+    }
+
+    // Featured: in-stock items ordered by Shopify best-selling / featured rank
+    return a.featuredRank - b.featuredRank;
+  });
 
   return sorted;
 }
@@ -425,3 +563,116 @@ export function paginateShopProducts<T>(
     remainingCount,
   };
 }
+
+export function getShopCategorySectionMeta(
+  category: ShopCategoryGroupId
+): ShopCategorySectionMeta {
+  return (
+    SHOP_CATEGORY_SECTIONS.find((section) => section.id === category) ??
+    SHOP_CATEGORY_SECTIONS[0]
+  );
+}
+
+/**
+ * Assigns every product to exactly one primary Shop category section so grouped
+ * catalog views have zero duplicate cards and zero dropped items.
+ */
+export function resolvePrimaryShopCategory(
+  product: Product
+): ShopCategoryGroupId {
+  const nameAndType = `${product.name} ${product.shopifyProductType ?? ''} ${(
+    product.shopifyCollections ?? []
+  )
+    .map((c) => `${c.handle} ${c.title}`)
+    .join(' ')}`.toLowerCase();
+
+  // 1. Explicit storage, NVR, and mounting accessories (matched strictly by hardware keywords)
+  const isDedicatedNvrOrStorage =
+    /\bnvr\b|micro[\s-]?sd|sd[\s-]?card|memory[\s-]?card|\bmemory\b|kingston|sandisk|\bhdd\b|hard[\s-]?drive|\bx5s\b|\bx5c\b|\bx6-|\bcs-cm|wall[\s-]?mount|ceiling[\s-]?mount|bracket|solar[\s-]?panel|junction[\s-]?box|power[\s-]?adapter/.test(
+      nameAndType
+    );
+  if (isDedicatedNvrOrStorage && !matchesShopCategory(product, 'smart-entry')) {
+    return 'nvr-accessories';
+  }
+
+  // 2. Specialized non-camera EZVIZ lines (checked before generic nvr-storage fallback so Smoke Sensor & Home Gateway land in Sensors / Smart Home)
+  if (matchesShopCategory(product, 'smart-cleaning')) return 'smart-cleaning';
+  if (
+    /home[\s-]?gateway|\bgateway\b|smart[\s-]?plug|smart[\s-]?bulb|smart[\s-]?switch|air[\s-]?purifier|power[\s-]?station|home[\s-]?screen/.test(
+      nameAndType
+    )
+  ) {
+    return 'smart-home';
+  }
+  if (matchesShopCategory(product, 'sensors')) return 'sensors';
+  if (matchesShopCategory(product, 'smart-entry')) return 'smart-entry';
+  if (matchesShopCategory(product, 'smart-home')) return 'smart-home';
+
+  // 3. Specialized camera groups (Dual-Lens & Battery/4G) before general Indoor/Outdoor
+  if (matchesShopCategory(product, 'dual-lens')) return 'dual-lens';
+  if (matchesShopCategory(product, 'battery-4g')) return 'battery-4g';
+
+  // 4. Core Indoor & Outdoor camera lines
+  if (matchesShopCategory(product, 'indoor')) return 'indoor';
+  if (matchesShopCategory(product, 'outdoor')) return 'outdoor';
+
+  // 5. Fallback for any remaining accessory or uncategorized item
+  if (
+    product.category === 'nvr-storage' ||
+    matchesShopCategory(product, 'nvr-accessories')
+  ) {
+    return 'nvr-accessories';
+  }
+  const mapped = mapProductCategoryToShopFilter(product.category);
+  return mapped === 'all' ? 'nvr-accessories' : mapped;
+}
+
+/**
+ * Groups products sequentially by logical EZVIZ categories (starting with Indoor,
+ * Outdoor, Dual-Lens, Battery & 4G, etc.), omitting empty groups and strictly
+ * prioritizing in-stock items ahead of out-of-stock items inside every group.
+ */
+export function groupShopProductsByCategory(
+  products: readonly Product[],
+  options: {
+    query: string;
+    sort: ShopSortOption;
+  }
+): ShopProductGroup[] {
+  const sortedMatches = filterAndSortShopProducts(products, {
+    filter: 'all',
+    query: options.query,
+    sort: options.sort,
+  });
+
+  const buckets = new Map<ShopCategoryGroupId, Product[]>();
+  for (const section of SHOP_CATEGORY_SECTIONS) {
+    buckets.set(section.id, []);
+  }
+
+  for (const product of sortedMatches) {
+    const groupId = resolvePrimaryShopCategory(product);
+    buckets.get(groupId)?.push(product);
+  }
+
+  const groups: ShopProductGroup[] = [];
+  for (const meta of SHOP_CATEGORY_SECTIONS) {
+    const items = buckets.get(meta.id) ?? [];
+    if (items.length === 0) continue;
+    let inStockCount = 0;
+    for (const item of items) {
+      if (isProductAvailable(item)) {
+        inStockCount += 1;
+      }
+    }
+    groups.push({
+      meta,
+      products: items,
+      inStockCount,
+      outOfStockCount: items.length - inStockCount,
+    });
+  }
+
+  return groups;
+}
+

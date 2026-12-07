@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   Product,
@@ -36,8 +36,12 @@ import {
 } from './utils/pdpLogic';
 import { useSeoMetadata } from './utils/useSeoMetadata';
 import { EASE_CINEMATIC } from './components/MotionPrimitives';
-import { ENABLE_CHRISTMAS_SNOW } from './config/seasonal';
+import {
+  ENABLE_CHRISTMAS_SALE,
+  ENABLE_CHRISTMAS_SNOW,
+} from './config/seasonal';
 import { SnowfallEffect } from './components/SnowfallEffect';
+import { trackMetaPageView } from './utils/metaPixel';
 
 function resolveInitialRoute() {
   if (typeof window === 'undefined') {
@@ -298,6 +302,16 @@ function StorefrontShell({
 
   useSeoMetadata({ page: currentPage }, currentPage !== 'product');
 
+  // Fire Meta Pixel PageView on SPA route transitions (initial load already fired in index.html)
+  const hasMountedRouteRef = useRef(false);
+  useEffect(() => {
+    if (!hasMountedRouteRef.current) {
+      hasMountedRouteRef.current = true;
+      return;
+    }
+    trackMetaPageView();
+  }, [currentPage, selectedCategory, activeProductId]);
+
   const isDarkPage =
     currentPage === 'home' ||
     currentPage === 'about' ||
@@ -328,7 +342,56 @@ function StorefrontShell({
         onOpenCart={openCart}
       />
 
-      <main>
+      <main className={ENABLE_CHRISTMAS_SALE ? 'pt-9' : undefined}>
+        {/* Keep home-storefront mounted in the live document so third-party Shadow DOM widgets
+            (Elfsight Google Reviews) never detach (styled-components Error #17) or lose CSSOM styles */}
+        <div
+          key="home-storefront"
+          hidden={currentPage !== 'home'}
+          aria-hidden={currentPage !== 'home'}
+          className={currentPage === 'home' ? 'block' : 'hidden'}
+        >
+          {/* 1. FULL-BLEED LUXURY DARK HERO SECTION */}
+          <HeroSection
+            products={catalogProducts}
+            isLoading={isCatalogLoading}
+            onExploreProducts={() => navigateProducts('all')}
+            onWhatsAppInquiry={() =>
+              openWhatsAppPreview(
+                'WhatsApp Sales Inquiry',
+                `Hi ${STORE_INFO.brandName} (${STORE_INFO.domain}), I would like a recommendation for original EZVIZ cameras.`
+              )
+            }
+            onInspectProduct={navigateProduct}
+            onNavigateToHandle={navigateProductByHandleOrId}
+            onQuickAdd={handleQuickAdd}
+          />
+
+          {/* 2. ADVANTAGES / FEATURE SHOWCASE CAROUSEL */}
+          <AdvantagesCarouselSection
+            products={catalogProducts}
+            onInspectProduct={navigateProduct}
+            onExploreProducts={(cat) => navigateProducts(cat ?? 'all')}
+          />
+
+          {/* 3. CUSTOMER REVIEWS SECTION ("Buyers On Our Products") */}
+          <CustomerReviewsSection />
+
+          {/* 4. FULL-WIDTH PRODUCT SPOTLIGHT BANNER */}
+          <ProductSpotlightBanner
+            products={catalogProducts}
+            onInspectProduct={navigateProduct}
+            onExploreProducts={(cat) => navigateProducts(cat ?? 'all')}
+          />
+
+          {/* 5. INTERACTIVE FEATURES SECTION */}
+          <InteractiveFeaturesSection
+            products={catalogProducts}
+            onInspectProduct={navigateProduct}
+            onExploreProducts={(cat) => navigateProducts(cat ?? 'all')}
+          />
+        </div>
+
         <AnimatePresence mode="wait">
           {currentPage === 'contact' ? (
             <motion.div
@@ -396,55 +459,7 @@ function StorefrontShell({
                 onWhatsAppOrder={openWhatsAppPreview}
               />
             </motion.div>
-          ) : (
-            <motion.div
-              key="home-storefront"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.26, ease: EASE_CINEMATIC }}
-            >
-              {/* 1. FULL-BLEED LUXURY DARK HERO SECTION */}
-              <HeroSection
-                products={catalogProducts}
-                isLoading={isCatalogLoading}
-                onExploreProducts={() => navigateProducts('all')}
-                onWhatsAppInquiry={() =>
-                  openWhatsAppPreview(
-                    'WhatsApp Sales Inquiry',
-                    `Hi ${STORE_INFO.brandName} (${STORE_INFO.domain}), I would like a recommendation for original EZVIZ cameras.`
-                  )
-                }
-                onInspectProduct={navigateProduct}
-                onNavigateToHandle={navigateProductByHandleOrId}
-                onQuickAdd={handleQuickAdd}
-              />
-
-              {/* 2. ADVANTAGES / FEATURE SHOWCASE CAROUSEL */}
-              <AdvantagesCarouselSection
-                products={catalogProducts}
-                onInspectProduct={navigateProduct}
-                onExploreProducts={() => navigateProducts('all')}
-              />
-
-              {/* 3. CUSTOMER REVIEWS SECTION ("Buyers On Our Products") */}
-              <CustomerReviewsSection />
-
-              {/* 4. FULL-WIDTH PRODUCT SPOTLIGHT BANNER */}
-              <ProductSpotlightBanner
-                products={catalogProducts}
-                onInspectProduct={navigateProduct}
-                onExploreProducts={() => navigateProducts('all')}
-              />
-
-              {/* 5. INTERACTIVE FEATURES SECTION */}
-              <InteractiveFeaturesSection
-                products={catalogProducts}
-                onInspectProduct={navigateProduct}
-                onExploreProducts={() => navigateProducts('all')}
-              />
-            </motion.div>
-          )}
+          ) : null}
         </AnimatePresence>
       </main>
 

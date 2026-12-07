@@ -1,6 +1,19 @@
+import { Product, ProductCategory } from '../data/products';
+import { getProductHandle } from './pdpLogic';
+
+export interface ShowcaseProductMatcher {
+  preferredHandles?: readonly string[];
+  matchKeywords: readonly string[];
+  fallbackCategories?: readonly ProductCategory[];
+  allowAccessories?: boolean;
+}
+
 export interface AdvantageSlideItem {
   id: string;
   productId: string;
+  preferredHandles: readonly string[];
+  matchKeywords: readonly string[];
+  fallbackCategory: ProductCategory;
   theme: 'cyan' | 'indigo';
   imageSide: 'left' | 'right';
   imageUrl: string;
@@ -31,6 +44,9 @@ export interface InteractiveFeatureTab {
   description: string;
   cameraImageUrl: string;
   productId: string;
+  preferredHandles: readonly string[];
+  matchKeywords: readonly string[];
+  fallbackCategory: ProductCategory;
   ctaLabel: string;
 }
 
@@ -39,6 +55,172 @@ export interface NewsletterValidationResult {
   normalizedEmail: string;
   error?: string;
 }
+
+const ACCESSORY_OR_STORAGE_PATTERN =
+  /\b(memory|micro\s*sd|microsd|sd\s*card|kingston|sandisk|lexar|nvr|x5s|x6|gateway|smoke\s*sensor|sensor|rfid|access\s*card|accessories)\b/i;
+
+function normalizeMatchToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Identifies storage cards, NVRs, gateways, sensors, and non-camera accessories so
+ * camera showcase links never accidentally redirect to a memory card or NVR.
+ */
+export function isAccessoryOrStorageProduct(product: Product): boolean {
+  if (product.category === 'nvr-storage' || product.category === 'sensors') {
+    return true;
+  }
+  const combined = `${product.name} ${product.shopifyHandle ?? ''} ${product.shortSpec ?? ''} ${product.shopifyProductType ?? ''}`;
+  if (ACCESSORY_OR_STORAGE_PATTERN.test(combined)) {
+    return true;
+  }
+  // Exact generic "card" access card product
+  if (normalizeMatchToken(product.name) === 'card') {
+    return true;
+  }
+  return false;
+}
+
+function pickBestCandidate(candidates: readonly Product[]): Product | null {
+  if (candidates.length === 0) return null;
+  return (
+    candidates.find((p) => p.inStock && p.basePrice > 0) ??
+    candidates.find((p) => p.basePrice > 0) ??
+    candidates[0] ??
+    null
+  );
+}
+
+/**
+ * Dynamically resolves the best matching live Shopify Product for any homepage
+ * hero, advantage card, spotlight banner, or interactive feature tab.
+ * Never falls back blindly to `products[0]` (which may be a memory card or accessory).
+ */
+export function resolveShowcaseProduct(
+  products: readonly Product[],
+  matcher: ShowcaseProductMatcher
+): Product | null {
+  if (!Array.isArray(products) || products.length === 0) {
+    return null;
+  }
+
+  const eligibleProducts = matcher.allowAccessories
+    ? products
+    : products.filter((p) => !isAccessoryOrStorageProduct(p));
+
+  if (eligibleProducts.length === 0) {
+    return null;
+  }
+
+  // 1. Exact Shopify handle or ID match in priority order
+  for (const rawHandle of matcher.preferredHandles ?? []) {
+    const target = rawHandle.trim().toLowerCase();
+    if (!target) continue;
+    const stripped = target.replace(/^shopify-/, '');
+    const exactMatch = eligibleProducts.find((p) => {
+      const handle = p.shopifyHandle?.trim().toLowerCase();
+      const id = p.id.trim().toLowerCase();
+      return (
+        handle === target ||
+        handle === stripped ||
+        id === target ||
+        id === `shopify-${stripped}`
+      );
+    });
+    if (exactMatch) {
+      return exactMatch;
+    }
+  }
+
+  // 2. Ordered keyword matching against live Shopify title, handle, SKU, and shortSpec
+  for (const rawKeyword of matcher.matchKeywords) {
+    const normalized = normalizeMatchToken(rawKeyword);
+    if (!normalized) continue;
+    const tokens = normalized.split(' ').filter(Boolean);
+
+    const matches = eligibleProducts.filter((product) => {
+      const haystack = normalizeMatchToken(
+        `${product.name} ${product.shopifyHandle ?? ''} ${product.sku} ${product.shortSpec ?? ''}`
+      );
+      return tokens.every((token) => haystack.includes(token));
+    });
+
+    const best = pickBestCandidate(matches);
+    if (best) {
+      return best;
+    }
+  }
+
+  // 3. Fallback to first matching camera category (preferring in-stock priced cameras)
+  for (const category of matcher.fallbackCategories ?? []) {
+    const inCategory = eligibleProducts.filter((p) => p.category === category);
+    const best = pickBestCandidate(inCategory);
+    if (best) {
+      return best;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Builds a clean hash href directly to the resolved live Shopify product page,
+ * or safely to the relevant Shop category if the catalog is still loading / unmatched.
+ */
+export function getShowcaseProductHref(
+  product: Product | null,
+  fallbackCategory: 'all' | ProductCategory = 'all'
+): string {
+  if (product) {
+    return `#/products/${encodeURIComponent(getProductHandle(product))}`;
+  }
+  if (fallbackCategory !== 'all') {
+    return `#/products?category=${encodeURIComponent(fallbackCategory)}`;
+  }
+  return '#/products';
+}
+
+export const SPOTLIGHT_MATCHERS: {
+  dualLens: ShowcaseProductMatcher;
+  panTilt: ShowcaseProductMatcher;
+} = {
+  dualLens: {
+    preferredHandles: [
+      'h90-5mp-5mp',
+      'h904mp-4mp',
+      'h90f-3k',
+      'h80x',
+      'h9c-3mp-3mp',
+    ],
+    matchKeywords: [
+      'h90 5mp',
+      'h90 4mp',
+      'h90f',
+      'h90',
+      'h80x',
+      'h9c 3mp',
+      'h9c',
+      'dual lens',
+    ],
+    fallbackCategories: ['dual-bullet', 'outdoor-ptz'],
+  },
+  panTilt: {
+    preferredHandles: ['h8c-pro-8mp', 'h8c-pro-5mp', 'h8c-pro-3mp'],
+    matchKeywords: [
+      'h8c pro 8mp',
+      'h8c pro 4k',
+      'h8c pro 5mp',
+      'h8c pro 3mp',
+      'h8c pro',
+      'h8c',
+    ],
+    fallbackCategories: ['outdoor-ptz', 'dual-bullet'],
+  },
+};
 
 /**
  * Pure circular index stepper supporting positive or negative deltas.
@@ -121,7 +303,10 @@ export function validateNewsletterEmail(
 export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
   {
     id: 'panoramic-360',
-    productId: 'ezviz-h8c-pro-4k',
+    productId: 'h8c-pro-8mp',
+    preferredHandles: ['h8c-pro-8mp', 'ezviz-h8c-pro-4k', 'h8c-pro-5mp', 'h8c-pro-3mp'],
+    matchKeywords: ['h8c pro 8mp', 'h8c pro 4k', 'h8c pro 5mp', 'h8c pro 3mp', 'h8c pro'],
+    fallbackCategory: 'outdoor-ptz',
     theme: 'cyan',
     imageSide: 'left',
     imageUrl: '/src/assets/images/official/h8c-pro-4k.png',
@@ -134,7 +319,10 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
   },
   {
     id: 'color-night-ai',
-    productId: 'ezviz-h90-dual-2k',
+    productId: 'h90-5mp-5mp',
+    preferredHandles: ['h90-5mp-5mp', 'h904mp-4mp', 'h90f-3k', 'h80x', 'h9c-3mp-3mp'],
+    matchKeywords: ['h90 5mp', 'h90 4mp', 'h90f', 'h90', 'h80x', 'h9c'],
+    fallbackCategory: 'dual-bullet',
     theme: 'indigo',
     imageSide: 'right',
     imageUrl: '/src/assets/images/official/h90-dual.png',
@@ -148,7 +336,10 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
   },
   {
     id: 'solar-24-7',
-    productId: 'ezviz-eb5-4k',
+    productId: 'eb5-4k-black',
+    preferredHandles: ['eb5-4k-black', 'ezviz-eb5-4k', 'hb8c-sp-6mp-4g-wifi', 'hb8c-sp-4mp-4g-wifi'],
+    matchKeywords: ['eb5 4k', 'eb5', 'hb8c sp 6mp', 'hb8c sp 4mp', 'solar'],
+    fallbackCategory: 'solar-battery',
     theme: 'cyan',
     imageSide: 'left',
     imageUrl: '/src/assets/images/official/eb5-4k.png',
@@ -161,7 +352,10 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
   },
   {
     id: 'active-defense',
-    productId: 'ezviz-h8-pro-3k',
+    productId: 'h8c-pro-5mp',
+    preferredHandles: ['h8c-pro-5mp', 'h8c-pro-3mp', 'h8c-pro-8mp', 'ezviz-h8-pro-3k'],
+    matchKeywords: ['h8 pro 3k', 'h8c pro 5mp', 'h8c pro 3mp', 'h8c pro'],
+    fallbackCategory: 'outdoor-ptz',
     theme: 'indigo',
     imageSide: 'right',
     imageUrl: '/src/assets/images/official/h8-pro-3k.png',
@@ -238,7 +432,10 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     description:
       'Capture license plates, facial details, and perimeter movement with crisp high-dynamic-range imaging while H.265 compression cuts storage usage in half.',
     cameraImageUrl: '/src/assets/images/official/h8c-pro-4k.png',
-    productId: 'ezviz-h8c-pro-4k',
+    productId: 'h8c-pro-8mp',
+    preferredHandles: ['h8c-pro-8mp', 'ezviz-h8c-pro-4k', 'h8c-pro-5mp', 'h8c-pro-3mp'],
+    matchKeywords: ['h8c pro 8mp', 'h8c pro 4k', 'h8c pro 5mp', 'h8c pro 3mp', 'h8c pro'],
+    fallbackCategory: 'outdoor-ptz',
     ctaLabel: 'Explore 4K Cameras',
   },
   {
@@ -250,7 +447,10 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     description:
       'Built-in warm spotlights and sensitive low-light optics switch automatically from stealth infrared to vivid full-color recording the moment motion is detected.',
     cameraImageUrl: '/src/assets/images/official/h80x-dual.png',
-    productId: 'ezviz-h80x-dual',
+    productId: 'h80x',
+    preferredHandles: ['h80x', 'ezviz-h80x-dual', 'h3c-2mp-color'],
+    matchKeywords: ['h80x', 'h3c 5mp color', 'h3c 2mp color', 'color night'],
+    fallbackCategory: 'dual-bullet',
     ctaLabel: 'Explore Night Vision Series',
   },
   {
@@ -262,7 +462,10 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     description:
       'Precision-gasketed enclosures resist driving rain, coastal humidity, and dust storms across Colombo, Kandy, and Galle without fogging or corrosion.',
     cameraImageUrl: '/src/assets/images/official/h90-dual.png',
-    productId: 'ezviz-h90-dual-2k',
+    productId: 'h90-5mp-5mp',
+    preferredHandles: ['h90-5mp-5mp', 'h904mp-4mp', 'h90f-3k', 'h8c-pro-3mp'],
+    matchKeywords: ['h90 5mp', 'h90 4mp', 'h90f', 'h90', 'h8c pro 3mp', 'h8c pro'],
+    fallbackCategory: 'outdoor-ptz',
     ctaLabel: 'Explore Outdoor PTZ',
   },
   {
@@ -274,7 +477,23 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     description:
       'Stream live feeds from anywhere with ultra-low latency, speak through crisp two-way audio, and pair effortlessly with Google Assistant, Alexa, or standalone 4G SIM cards.',
     cameraImageUrl: '/src/assets/images/official/eb5-4k.png',
-    productId: 'ezviz-eb5-4k',
+    productId: 'eb5-4k-black',
+    preferredHandles: [
+      'eb5-4k-black',
+      'hb8c-sp-6mp-4g-wifi',
+      'hb8c-sp-4mp-4g-wifi',
+      'h9c-5mp-5mp-4g-wifi',
+      'h8c5mp-4g-wifi',
+    ],
+    matchKeywords: [
+      'eb5 4k',
+      'eb5',
+      'hb8c sp 6mp',
+      'hb8c sp 4mp',
+      'h9c 5mp 5mp 4g',
+      'h8c 5mp 4g',
+    ],
+    fallbackCategory: 'solar-battery',
     ctaLabel: 'Explore Smart Wi-Fi & 4G',
   },
 ];
