@@ -1,6 +1,7 @@
 import { Product } from '../data/products';
 import {
   buildShopifyCartLines,
+  isQuantityAvailableAccessError,
   isSafeImageUrl,
   isValidShopifyCartGid,
   isValidShopifyCartLineGid,
@@ -66,6 +67,10 @@ interface ProductByHandleQueryData {
     description: string;
     descriptionHtml?: string | null;
     availableForSale: boolean;
+    priceRange?: {
+      minVariantPrice?: { amount: string; currencyCode: string } | null;
+      maxVariantPrice?: { amount: string; currencyCode: string } | null;
+    } | null;
     images?: { nodes: Array<{ url: string; altText?: string | null }> };
     media?: { nodes: RawMediaNode[] };
     variants?: {
@@ -74,6 +79,7 @@ interface ProductByHandleQueryData {
         title: string;
         sku?: string | null;
         availableForSale: boolean;
+        quantityAvailable?: number | null;
         price: { amount: string; currencyCode: string };
         compareAtPrice?: { amount: string; currencyCode: string } | null;
       }>;
@@ -118,7 +124,8 @@ const SHOP_INFO_QUERY = `#graphql
   }
 `;
 
-const PRODUCTS_QUERY = `#graphql
+function buildProductsQuery(includeQuantityAvailable: boolean): string {
+  return `#graphql
   query StorefrontProducts($first: Int!, $after: String) {
     shop {
       name
@@ -146,6 +153,16 @@ const PRODUCTS_QUERY = `#graphql
         productType
         tags
         availableForSale
+        priceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+          maxVariantPrice {
+            amount
+            currencyCode
+          }
+        }
         featuredImage {
           url
           altText
@@ -162,6 +179,7 @@ const PRODUCTS_QUERY = `#graphql
             title
             sku
             availableForSale
+            ${includeQuantityAvailable ? 'quantityAvailable' : ''}
             price {
               amount
               currencyCode
@@ -176,8 +194,10 @@ const PRODUCTS_QUERY = `#graphql
     }
   }
 `;
+}
 
-const PRODUCT_BY_HANDLE_QUERY = `#graphql
+function buildProductByHandleQuery(includeQuantityAvailable: boolean): string {
+  return `#graphql
   query StorefrontProductByHandle($handle: String!) {
     product(handle: $handle) {
       id
@@ -188,6 +208,16 @@ const PRODUCT_BY_HANDLE_QUERY = `#graphql
       description
       descriptionHtml
       availableForSale
+      priceRange {
+        minVariantPrice {
+          amount
+          currencyCode
+        }
+        maxVariantPrice {
+          amount
+          currencyCode
+        }
+      }
       images(first: 12) {
         nodes {
           url
@@ -230,6 +260,7 @@ const PRODUCT_BY_HANDLE_QUERY = `#graphql
           title
           sku
           availableForSale
+          ${includeQuantityAvailable ? 'quantityAvailable' : ''}
           price {
             amount
             currencyCode
@@ -243,6 +274,7 @@ const PRODUCT_BY_HANDLE_QUERY = `#graphql
     }
   }
 `;
+}
 
 const PRODUCT_RECOMMENDATIONS_QUERY = `#graphql
   query StorefrontProductRecommendations($productId: ID!) {
@@ -301,7 +333,8 @@ const CART_CREATE_CHECKOUT_MUTATION = `#graphql
   }
 `;
 
-const CART_FIELDS_FRAGMENT = `#graphql
+function buildCartFieldsFragment(includeQuantityAvailable: boolean): string {
+  return `#graphql
   fragment LuxuryCartFields on Cart {
     id
     checkoutUrl
@@ -336,7 +369,7 @@ const CART_FIELDS_FRAGMENT = `#graphql
             title
             sku
             availableForSale
-            quantityAvailable
+            ${includeQuantityAvailable ? 'quantityAvailable' : ''}
             price {
               amount
               currencyCode
@@ -360,18 +393,22 @@ const CART_FIELDS_FRAGMENT = `#graphql
     }
   }
 `;
+}
 
-const CART_FETCH_QUERY = `#graphql
-  ${CART_FIELDS_FRAGMENT}
+function buildCartFetchQuery(includeQuantityAvailable: boolean): string {
+  return `#graphql
+  ${buildCartFieldsFragment(includeQuantityAvailable)}
   query LuxuryCartFetch($cartId: ID!) {
     cart(id: $cartId) {
       ...LuxuryCartFields
     }
   }
 `;
+}
 
-const CART_CREATE_FULL_MUTATION = `#graphql
-  ${CART_FIELDS_FRAGMENT}
+function buildCartCreateFullMutation(includeQuantityAvailable: boolean): string {
+  return `#graphql
+  ${buildCartFieldsFragment(includeQuantityAvailable)}
   mutation LuxuryCartCreate($input: CartInput!) {
     cartCreate(input: $input) {
       cart {
@@ -384,9 +421,11 @@ const CART_CREATE_FULL_MUTATION = `#graphql
     }
   }
 `;
+}
 
-const CART_LINES_ADD_MUTATION = `#graphql
-  ${CART_FIELDS_FRAGMENT}
+function buildCartLinesAddMutation(includeQuantityAvailable: boolean): string {
+  return `#graphql
+  ${buildCartFieldsFragment(includeQuantityAvailable)}
   mutation LuxuryCartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) {
     cartLinesAdd(cartId: $cartId, lines: $lines) {
       cart {
@@ -399,9 +438,11 @@ const CART_LINES_ADD_MUTATION = `#graphql
     }
   }
 `;
+}
 
-const CART_LINES_UPDATE_MUTATION = `#graphql
-  ${CART_FIELDS_FRAGMENT}
+function buildCartLinesUpdateMutation(includeQuantityAvailable: boolean): string {
+  return `#graphql
+  ${buildCartFieldsFragment(includeQuantityAvailable)}
   mutation LuxuryCartLinesUpdate($cartId: ID!, $lines: [CartLineUpdateInput!]!) {
     cartLinesUpdate(cartId: $cartId, lines: $lines) {
       cart {
@@ -414,9 +455,11 @@ const CART_LINES_UPDATE_MUTATION = `#graphql
     }
   }
 `;
+}
 
-const CART_LINES_REMOVE_MUTATION = `#graphql
-  ${CART_FIELDS_FRAGMENT}
+function buildCartLinesRemoveMutation(includeQuantityAvailable: boolean): string {
+  return `#graphql
+  ${buildCartFieldsFragment(includeQuantityAvailable)}
   mutation LuxuryCartLinesRemove($cartId: ID!, $lineIds: [ID!]!) {
     cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
       cart {
@@ -429,23 +472,77 @@ const CART_LINES_REMOVE_MUTATION = `#graphql
     }
   }
 `;
+}
+
+interface ShopifyGraphqlErrorItem {
+  message: string;
+  extensions?: { code?: string };
+}
+
+interface ShopifyGraphqlResult<T> {
+  data?: T;
+  errors?: ShopifyGraphqlErrorItem[];
+}
+
+let quantityAvailableRestricted = false;
+let loggedMissingConfigDiagnostic = false;
 
 function getClientShopifyConfig() {
   const env = import.meta.env as Record<string, string | undefined>;
   return resolveBrowserShopifyConfig({
+    SHOPIFY_STORE_DOMAIN: env.SHOPIFY_STORE_DOMAIN,
     VITE_SHOPIFY_STORE_DOMAIN: env.VITE_SHOPIFY_STORE_DOMAIN,
-    VITE_SHOPIFY_STOREFRONT_TOKEN: env.VITE_SHOPIFY_STOREFRONT_TOKEN,
+    SHOPIFY_API_VERSION: env.SHOPIFY_API_VERSION,
     VITE_SHOPIFY_API_VERSION: env.VITE_SHOPIFY_API_VERSION,
+    SHOPIFY_STOREFRONT_ACCESS_TOKEN: env.SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+    VITE_SHOPIFY_STOREFRONT_TOKEN: env.VITE_SHOPIFY_STOREFRONT_TOKEN,
+    VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN:
+      env.VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+    __SHOPIFY_PRIVATE_TOKEN_BLOCKED__: env.__SHOPIFY_PRIVATE_TOKEN_BLOCKED__,
   });
+}
+
+function logConfigDiagnosticOnce(
+  config: ReturnType<typeof getClientShopifyConfig>,
+  operation: string
+) {
+  if (loggedMissingConfigDiagnostic) return;
+  loggedMissingConfigDiagnostic = true;
+  if (config.privateTokenRejected) {
+    console.error('[Shopify Storefront] Private/Admin token blocked:', {
+      operation,
+      domain: config.domain,
+      apiVersion: config.apiVersion,
+      message:
+        'A private Shopify token (shpat_/shpss_/shpca_) was detected and blocked from client use. Configure your public Headless Storefront Access Token in SHOPIFY_STOREFRONT_ACCESS_TOKEN.',
+    });
+  } else if (!config.configured) {
+    console.error('[Shopify Storefront] Missing environment configuration:', {
+      operation,
+      domain: config.domain,
+      apiVersion: config.apiVersion,
+      missingVars: config.missingVars,
+    });
+  }
 }
 
 async function shopifyGraphql<T>(
   query: string,
-  variables?: Record<string, unknown>
-): Promise<{ data?: T; errors?: Array<{ message: string }> }> {
+  variables?: Record<string, unknown>,
+  options?: {
+    operationName?: string;
+    suppressQuantityAccessErrorLog?: boolean;
+  }
+): Promise<ShopifyGraphqlResult<T>> {
+  const operationName = options?.operationName ?? 'StorefrontRequest';
   const config = getClientShopifyConfig();
   if (!config.configured || !config.endpoint || !config.token) {
-    throw new Error('Shopify public Storefront API configuration is incomplete.');
+    logConfigDiagnosticOnce(config, operationName);
+    throw new Error(
+      config.privateTokenRejected
+        ? 'Private Shopify token rejected. Provide a public Storefront Access Token.'
+        : `Missing Shopify Storefront env vars: ${config.missingVars.join(', ')}`
+    );
   }
 
   const controller = new AbortController();
@@ -456,8 +553,6 @@ async function shopifyGraphql<T>(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Accept: 'application/json',
-        // Public Storefront API access token header only (never private/Admin tokens)
         'X-Shopify-Storefront-Access-Token': config.token,
       },
       body: JSON.stringify({ query, variables }),
@@ -465,16 +560,86 @@ async function shopifyGraphql<T>(
     });
 
     if (!response.ok) {
-      throw new Error(`Shopify Storefront API responded with HTTP ${response.status}`);
+      const responseText = await response.text().catch(() => '');
+      const snippet = responseText.trim().slice(0, 400);
+      console.error('[Shopify Storefront] HTTP error response:', {
+        operation: operationName,
+        status: response.status,
+        statusText: response.statusText,
+        endpoint: config.endpoint,
+        body: snippet || '(empty body)',
+      });
+      throw new Error(
+        `Shopify Storefront API HTTP ${response.status}${
+          response.statusText ? ` ${response.statusText}` : ''
+        }${snippet ? `: ${snippet}` : ''}`
+      );
     }
 
-    return (await response.json()) as {
-      data?: T;
-      errors?: Array<{ message: string }>;
-    };
+    const payload = (await response.json()) as ShopifyGraphqlResult<T>;
+    if (payload.errors && payload.errors.length > 0) {
+      const isRetryableInventoryError =
+        options?.suppressQuantityAccessErrorLog &&
+        isQuantityAvailableAccessError(payload.errors);
+      if (!isRetryableInventoryError) {
+        console.error('[Shopify Storefront] GraphQL errors:', {
+          operation: operationName,
+          endpoint: config.endpoint,
+          errors: payload.errors.map((e) => ({
+            message: e.message,
+            code: e.extensions?.code,
+          })),
+        });
+      }
+    }
+    return payload;
+  } catch (err) {
+    if (
+      !(err instanceof Error && err.message.startsWith('Shopify Storefront API HTTP'))
+    ) {
+      console.error('[Shopify Storefront] Request failed:', {
+        operation: operationName,
+        endpoint: config.endpoint,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    throw err;
   } finally {
     window.clearTimeout(timeoutId);
   }
+}
+
+async function shopifyGraphqlWithInventoryFallback<T>(
+  operationName: string,
+  buildQuery: (includeQuantityAvailable: boolean) => string,
+  variables?: Record<string, unknown>
+): Promise<ShopifyGraphqlResult<T>> {
+  const tryWithInventory = !quantityAvailableRestricted;
+  const firstResult = await shopifyGraphql<T>(
+    buildQuery(tryWithInventory),
+    variables,
+    {
+      operationName,
+      suppressQuantityAccessErrorLog: tryWithInventory,
+    }
+  );
+
+  if (
+    tryWithInventory &&
+    firstResult.errors &&
+    isQuantityAvailableAccessError(firstResult.errors)
+  ) {
+    quantityAvailableRestricted = true;
+    console.warn(
+      '[Shopify Storefront] `quantityAvailable` is restricted by current Storefront token scopes; retrying without inventory counts.',
+      { operation: operationName }
+    );
+    return shopifyGraphql<T>(buildQuery(false), variables, {
+      operationName: `${operationName}Fallback`,
+    });
+  }
+
+  return firstResult;
 }
 
 async function fetchAllShopifyProductNodes(): Promise<{
@@ -487,19 +652,24 @@ async function fetchAllShopifyProductNodes(): Promise<{
   let shopInfo: ShopQueryData['shop'];
 
   for (let page = 0; page < MAX_SHOPIFY_CATALOG_PAGES; page += 1) {
-    const result: {
-      data?: ProductsQueryData;
-      errors?: Array<{ message: string }>;
-    } = await shopifyGraphql<ProductsQueryData>(PRODUCTS_QUERY, {
-      first: 100,
-      after: cursor,
-    });
+    const result: ShopifyGraphqlResult<ProductsQueryData> =
+      await shopifyGraphqlWithInventoryFallback<ProductsQueryData>(
+        'StorefrontProducts',
+        buildProductsQuery,
+        {
+          first: 100,
+          after: cursor,
+        }
+      );
 
     if (result.errors && result.errors.length > 0) {
+      const firstMsg = result.errors[0]?.message;
       return {
         shop: shopInfo,
         nodes: allNodes,
-        error: 'Shopify Storefront API rejected the catalog query.',
+        error: firstMsg
+          ? `Shopify Storefront API error: ${firstMsg}`
+          : 'Shopify Storefront API rejected the catalog query.',
       };
     }
 
@@ -548,6 +718,7 @@ export async function fetchShopifyStatus(): Promise<ShopifyStoreStatus> {
   const config = getClientShopifyConfig();
 
   if (config.privateTokenRejected) {
+    logConfigDiagnosticOnce(config, 'StorefrontShopStatus');
     return {
       configured: false,
       connected: false,
@@ -555,28 +726,36 @@ export async function fetchShopifyStatus(): Promise<ShopifyStoreStatus> {
       apiVersion: config.apiVersion,
       privateTokenRejected: true,
       error:
-        'Private Shopify tokens are not permitted. Set VITE_SHOPIFY_STOREFRONT_TOKEN to your public Storefront API access token.',
+        'Private Shopify tokens are not permitted. Set SHOPIFY_STOREFRONT_ACCESS_TOKEN (or VITE_SHOPIFY_STOREFRONT_TOKEN) to your public Storefront API access token.',
     };
   }
 
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'StorefrontShopStatus');
     return {
       configured: false,
       connected: false,
       storeDomain: config.domain ?? undefined,
       apiVersion: config.apiVersion,
+      error: `Missing Shopify Storefront env vars: ${config.missingVars.join(', ')}`,
     };
   }
 
   try {
-    const result = await shopifyGraphql<ShopQueryData>(SHOP_INFO_QUERY);
+    const result = await shopifyGraphql<ShopQueryData>(
+      SHOP_INFO_QUERY,
+      undefined,
+      { operationName: 'StorefrontShopStatus' }
+    );
     if (result.errors && result.errors.length > 0) {
       return {
         configured: true,
         connected: false,
         storeDomain: config.domain ?? undefined,
         apiVersion: config.apiVersion,
-        error: 'Unable to authenticate with Shopify Storefront API.',
+        error:
+          result.errors[0]?.message ||
+          'Unable to authenticate with Shopify Storefront API.',
       };
     }
 
@@ -590,14 +769,16 @@ export async function fetchShopifyStatus(): Promise<ShopifyStoreStatus> {
       currencyCode: shop?.paymentSettings?.currencyCode ?? 'LKR',
       shopUrl: shop?.primaryDomain?.url,
     };
-  } catch {
+  } catch (err) {
     return {
       configured: true,
       connected: false,
       storeDomain: config.domain ?? undefined,
       apiVersion: config.apiVersion,
       error:
-        'Could not reach Shopify Storefront API. Verify your VITE_SHOPIFY_STOREFRONT_TOKEN.',
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach Shopify Storefront API. Verify your SHOPIFY_STOREFRONT_ACCESS_TOKEN.',
     };
   }
 }
@@ -606,6 +787,7 @@ export async function fetchShopifyProducts(): Promise<ShopifyCatalogResponse> {
   const config = getClientShopifyConfig();
 
   if (config.privateTokenRejected) {
+    logConfigDiagnosticOnce(config, 'StorefrontProducts');
     return {
       configured: false,
       connected: false,
@@ -614,17 +796,19 @@ export async function fetchShopifyProducts(): Promise<ShopifyCatalogResponse> {
       privateTokenRejected: true,
       products: [],
       error:
-        'Private Shopify tokens are not permitted. Set VITE_SHOPIFY_STOREFRONT_TOKEN to your public Storefront API access token.',
+        'Private Shopify tokens are not permitted. Set SHOPIFY_STOREFRONT_ACCESS_TOKEN (or VITE_SHOPIFY_STOREFRONT_TOKEN) to your public Storefront API access token.',
     };
   }
 
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'StorefrontProducts');
     return {
       configured: false,
       connected: false,
       storeDomain: config.domain ?? undefined,
       apiVersion: config.apiVersion,
       products: [],
+      error: `Missing Shopify Storefront env vars: ${config.missingVars.join(', ')}`,
     };
   }
 
@@ -655,14 +839,17 @@ export async function fetchShopifyProducts(): Promise<ShopifyCatalogResponse> {
       shopUrl: catalogResult.shop?.primaryDomain?.url,
       products: mappedProducts,
     };
-  } catch {
+  } catch (err) {
     return {
       configured: true,
       connected: false,
       storeDomain: config.domain ?? undefined,
       apiVersion: config.apiVersion,
       products: [],
-      error: 'Unable to sync catalog from Shopify right now.',
+      error:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to sync catalog from Shopify right now.',
     };
   }
 }
@@ -677,21 +864,26 @@ export async function fetchShopifyProductByHandle(
 
   const config = getClientShopifyConfig();
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'StorefrontProductByHandle');
     return { configured: false, connected: false, found: false };
   }
 
   try {
-    const detailRes = await shopifyGraphql<ProductByHandleQueryData>(
-      PRODUCT_BY_HANDLE_QUERY,
-      { handle: cleaned }
-    );
+    const detailRes =
+      await shopifyGraphqlWithInventoryFallback<ProductByHandleQueryData>(
+        'StorefrontProductByHandle',
+        buildProductByHandleQuery,
+        { handle: cleaned }
+      );
 
     if (detailRes.errors && detailRes.errors.length > 0) {
       return {
         configured: true,
         connected: false,
         found: false,
-        error: 'Shopify Storefront API rejected the product query.',
+        error:
+          detailRes.errors[0]?.message ||
+          'Shopify Storefront API rejected the product query.',
       };
     }
 
@@ -785,6 +977,11 @@ export async function fetchShopifyProductByHandle(
           v.title && v.title !== 'Default Title' ? v.title : 'Standard Unit',
         sku: v.sku?.trim() || `SHOP-${node.handle.toUpperCase().slice(0, 18)}`,
         availableForSale: Boolean(v.availableForSale),
+        quantityAvailable:
+          typeof v.quantityAvailable === 'number' &&
+          Number.isFinite(v.quantityAvailable)
+            ? v.quantityAvailable
+            : null,
         price,
         compareAtPrice,
         shopifyVariantId: isValidShopifyVariantGid(v.id) ? v.id : undefined,
@@ -795,7 +992,8 @@ export async function fetchShopifyProductByHandle(
     try {
       const recRes = await shopifyGraphql<ProductRecommendationsQueryData>(
         PRODUCT_RECOMMENDATIONS_QUERY,
-        { productId: node.id }
+        { productId: node.id },
+        { operationName: 'StorefrontProductRecommendations' }
       );
       const recNodes = recRes.data?.productRecommendations ?? [];
       relatedProducts = recNodes
@@ -823,12 +1021,15 @@ export async function fetchShopifyProductByHandle(
         relatedProducts,
       },
     };
-  } catch {
+  } catch (err) {
     return {
       configured: true,
       connected: false,
       found: false,
-      error: 'Unable to fetch product details from Shopify right now.',
+      error:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to fetch product details from Shopify right now.',
     };
   }
 }
@@ -847,12 +1048,13 @@ export async function createShopifyCheckout(
 
   const config = getClientShopifyConfig();
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'StorefrontCartCreateCheckout');
     return {
       ok: false,
       code: 'SHOPIFY_NOT_CONFIGURED',
       message: config.privateTokenRejected
-        ? 'Private Shopify tokens are not permitted. Set VITE_SHOPIFY_STOREFRONT_TOKEN to your public Storefront API access token.'
-        : 'Shopify Storefront API token is not configured yet. Add VITE_SHOPIFY_STOREFRONT_TOKEN.',
+        ? 'Private Shopify tokens are not permitted. Set SHOPIFY_STOREFRONT_ACCESS_TOKEN (or VITE_SHOPIFY_STOREFRONT_TOKEN) to your public Storefront API access token.'
+        : 'Shopify Storefront API token is not configured yet. Add SHOPIFY_STOREFRONT_ACCESS_TOKEN.',
     };
   }
 
@@ -864,10 +1066,12 @@ export async function createShopifyCheckout(
     const titleToVariant = new Map<string, string>();
 
     if (needsLookup) {
-      const lookupRes = await shopifyGraphql<ProductsQueryData>(
-        PRODUCTS_QUERY,
-        { first: 100, after: null }
-      );
+      const lookupRes =
+        await shopifyGraphqlWithInventoryFallback<ProductsQueryData>(
+          'StorefrontProductsCheckoutLookup',
+          buildProductsQuery,
+          { first: 100, after: null }
+        );
       const nodes = lookupRes.data?.products?.nodes ?? [];
       for (const node of nodes) {
         const firstAvailable =
@@ -936,7 +1140,8 @@ export async function createShopifyCheckout(
           lines,
           note: noteParts.join(' | ').slice(0, 500),
         },
-      }
+      },
+      { operationName: 'StorefrontCartCreateCheckout' }
     );
 
     const userErrors = cartRes.data?.cartCreate?.userErrors ?? [];
@@ -946,6 +1151,7 @@ export async function createShopifyCheckout(
         code: 'SHOPIFY_API_ERROR',
         message:
           userErrors[0]?.message ||
+          cartRes.errors?.[0]?.message ||
           'Shopify could not create a checkout cart for these items.',
       };
     }
@@ -971,11 +1177,14 @@ export async function createShopifyCheckout(
       matchedItemCount: resolvedItems.length,
       unmatchedItems,
     };
-  } catch {
+  } catch (err) {
     return {
       ok: false,
       code: 'SHOPIFY_API_ERROR',
-      message: 'Could not reach Shopify Checkout right now. Please try again.',
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach Shopify Checkout right now. Please try again.',
     };
   }
 }
@@ -985,6 +1194,7 @@ export async function fetchShopifyCart(
 ): Promise<ShopifyCartApiResponse> {
   const config = getClientShopifyConfig();
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'LuxuryCartFetch');
     return { ok: false, configured: false, connected: false, cart: null };
   }
 
@@ -1000,17 +1210,17 @@ export async function fetchShopifyCart(
   }
 
   try {
-    const gqlRes = await shopifyGraphql<{ cart: ShopifyRawCart | null }>(
-      CART_FETCH_QUERY,
-      { cartId: trimmed }
-    );
+    const gqlRes = await shopifyGraphqlWithInventoryFallback<{
+      cart: ShopifyRawCart | null;
+    }>('LuxuryCartFetch', buildCartFetchQuery, { cartId: trimmed });
     if (gqlRes.errors && gqlRes.errors.length > 0) {
       return {
         ok: false,
         configured: true,
         connected: false,
         code: 'SHOPIFY_API_ERROR',
-        message: 'Could not fetch cart from Shopify.',
+        message:
+          gqlRes.errors[0]?.message || 'Could not fetch cart from Shopify.',
       };
     }
     const mapped = mapShopifyCartResponse(gqlRes.data?.cart, config.domain);
@@ -1020,13 +1230,16 @@ export async function fetchShopifyCart(
       connected: true,
       cart: mapped,
     };
-  } catch {
+  } catch (err) {
     return {
       ok: false,
       configured: true,
       connected: false,
       code: 'SHOPIFY_API_ERROR',
-      message: 'Could not reach Shopify Storefront API.',
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach Shopify Storefront API.',
     };
   }
 }
@@ -1056,12 +1269,14 @@ export async function createShopifyCart(
   }
 
   try {
-    const gqlRes = await shopifyGraphql<{
+    const gqlRes = await shopifyGraphqlWithInventoryFallback<{
       cartCreate: {
         cart: ShopifyRawCart | null;
         userErrors: Array<{ field?: string[]; message: string }>;
       };
-    }>(CART_CREATE_FULL_MUTATION, { input: { lines: sanitized } });
+    }>('LuxuryCartCreate', buildCartCreateFullMutation, {
+      input: { lines: sanitized },
+    });
 
     const userErrors = gqlRes.data?.cartCreate?.userErrors ?? [];
     if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
@@ -1074,7 +1289,10 @@ export async function createShopifyCart(
         configured: true,
         connected: true,
         code: 'SHOPIFY_USER_ERROR',
-        message: userErrors[0]?.message || 'Could not create Shopify cart.',
+        message:
+          userErrors[0]?.message ||
+          gqlRes.errors?.[0]?.message ||
+          'Could not create Shopify cart.',
       };
     }
 
@@ -1099,7 +1317,10 @@ export async function createShopifyCart(
       configured: true,
       connected: false,
       code: 'SHOPIFY_API_ERROR',
-      message: 'Could not reach Shopify Storefront API.',
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach Shopify Storefront API.',
     };
   }
 }
@@ -1110,6 +1331,7 @@ export async function addShopifyCartLines(
 ): Promise<ShopifyCartApiResponse> {
   const config = getClientShopifyConfig();
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'LuxuryCartLinesAdd');
     return {
       ok: false,
       configured: false,
@@ -1131,12 +1353,15 @@ export async function addShopifyCartLines(
   }
 
   try {
-    const gqlRes = await shopifyGraphql<{
+    const gqlRes = await shopifyGraphqlWithInventoryFallback<{
       cartLinesAdd: {
         cart: ShopifyRawCart | null;
         userErrors: Array<{ field?: string[]; message: string }>;
       };
-    }>(CART_LINES_ADD_MUTATION, { cartId: trimmedId, lines: sanitized });
+    }>('LuxuryCartLinesAdd', buildCartLinesAddMutation, {
+      cartId: trimmedId,
+      lines: sanitized,
+    });
 
     const userErrors = gqlRes.data?.cartLinesAdd?.userErrors ?? [];
     if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
@@ -1145,7 +1370,10 @@ export async function addShopifyCartLines(
         configured: true,
         connected: true,
         code: 'SHOPIFY_USER_ERROR',
-        message: userErrors[0]?.message || 'Unable to add item to cart.',
+        message:
+          userErrors[0]?.message ||
+          gqlRes.errors?.[0]?.message ||
+          'Unable to add item to cart.',
       };
     }
 
@@ -1159,13 +1387,16 @@ export async function addShopifyCartLines(
       connected: true,
       cart: mapped,
     };
-  } catch {
+  } catch (err) {
     return {
       ok: false,
       configured: true,
       connected: false,
       code: 'SHOPIFY_API_ERROR',
-      message: 'Could not reach Shopify Storefront API.',
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach Shopify Storefront API.',
     };
   }
 }
@@ -1176,6 +1407,7 @@ export async function updateShopifyCartLines(
 ): Promise<ShopifyCartApiResponse> {
   const config = getClientShopifyConfig();
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'LuxuryCartLinesUpdate');
     return {
       ok: false,
       configured: false,
@@ -1221,12 +1453,15 @@ export async function updateShopifyCartLines(
   }
 
   try {
-    const gqlRes = await shopifyGraphql<{
+    const gqlRes = await shopifyGraphqlWithInventoryFallback<{
       cartLinesUpdate: {
         cart: ShopifyRawCart | null;
         userErrors: Array<{ field?: string[]; message: string }>;
       };
-    }>(CART_LINES_UPDATE_MUTATION, { cartId: trimmedId, lines: cleanLines });
+    }>('LuxuryCartLinesUpdate', buildCartLinesUpdateMutation, {
+      cartId: trimmedId,
+      lines: cleanLines,
+    });
 
     const userErrors = gqlRes.data?.cartLinesUpdate?.userErrors ?? [];
     if ((gqlRes.errors && gqlRes.errors.length > 0) || userErrors.length > 0) {
@@ -1235,7 +1470,10 @@ export async function updateShopifyCartLines(
         configured: true,
         connected: true,
         code: 'SHOPIFY_USER_ERROR',
-        message: userErrors[0]?.message || 'Unable to update cart quantity.',
+        message:
+          userErrors[0]?.message ||
+          gqlRes.errors?.[0]?.message ||
+          'Unable to update cart quantity.',
       };
     }
 
@@ -1249,13 +1487,16 @@ export async function updateShopifyCartLines(
       connected: true,
       cart: mapped,
     };
-  } catch {
+  } catch (err) {
     return {
       ok: false,
       configured: true,
       connected: false,
       code: 'SHOPIFY_API_ERROR',
-      message: 'Could not reach Shopify Storefront API.',
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach Shopify Storefront API.',
     };
   }
 }
@@ -1266,6 +1507,7 @@ export async function removeShopifyCartLines(
 ): Promise<ShopifyCartApiResponse> {
   const config = getClientShopifyConfig();
   if (!config.configured) {
+    logConfigDiagnosticOnce(config, 'LuxuryCartLinesRemove');
     return {
       ok: false,
       configured: false,
@@ -1292,12 +1534,12 @@ export async function removeShopifyCartLines(
   }
 
   try {
-    const gqlRes = await shopifyGraphql<{
+    const gqlRes = await shopifyGraphqlWithInventoryFallback<{
       cartLinesRemove: {
         cart: ShopifyRawCart | null;
         userErrors: Array<{ field?: string[]; message: string }>;
       };
-    }>(CART_LINES_REMOVE_MUTATION, {
+    }>('LuxuryCartLinesRemove', buildCartLinesRemoveMutation, {
       cartId: trimmedId,
       lineIds: lineIds.map((id) => id.trim()),
     });
@@ -1309,7 +1551,10 @@ export async function removeShopifyCartLines(
         configured: true,
         connected: true,
         code: 'SHOPIFY_USER_ERROR',
-        message: userErrors[0]?.message || 'Unable to remove item from cart.',
+        message:
+          userErrors[0]?.message ||
+          gqlRes.errors?.[0]?.message ||
+          'Unable to remove item from cart.',
       };
     }
 
@@ -1323,13 +1568,16 @@ export async function removeShopifyCartLines(
       connected: true,
       cart: mapped,
     };
-  } catch {
+  } catch (err) {
     return {
       ok: false,
       configured: true,
       connected: false,
       code: 'SHOPIFY_API_ERROR',
-      message: 'Could not reach Shopify Storefront API.',
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach Shopify Storefront API.',
     };
   }
 }

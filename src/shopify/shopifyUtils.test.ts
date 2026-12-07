@@ -6,6 +6,7 @@ import {
   DEFAULT_SHOPIFY_API_VERSION,
   DEFAULT_SHOPIFY_STORE_DOMAIN,
   isPrivateShopifyToken,
+  isQuantityAvailableAccessError,
   isSafeCheckoutUrl,
   isValidPublicStorefrontToken,
   isValidShopifyVariantGid,
@@ -373,32 +374,77 @@ test('validateCheckoutRequestBody validates quantities, SKUs, and GIDs strictly'
   );
 });
 
-test('resolveBrowserShopifyConfig builds GraphQL endpoint from VITE_SHOPIFY_* vars and blocks private tokens', () => {
-  const valid = resolveBrowserShopifyConfig({
-    VITE_SHOPIFY_STORE_DOMAIN: 'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/',
+test('resolveBrowserShopifyConfig builds GraphQL endpoint from SHOPIFY_* and VITE_SHOPIFY_* vars and blocks private tokens', () => {
+  const secretPrecedence = resolveBrowserShopifyConfig({
+    SHOPIFY_STORE_DOMAIN: 'https://primary-secret-store.myshopify.com///',
+    VITE_SHOPIFY_STORE_DOMAIN: 'fallback-vite-store.myshopify.com',
+    SHOPIFY_API_VERSION: '2026-10',
+    VITE_SHOPIFY_API_VERSION: '2025-01',
+    SHOPIFY_STOREFRONT_ACCESS_TOKEN: 'aa11bb22cc33dd44ee55ff6677889900',
     VITE_SHOPIFY_STOREFRONT_TOKEN: '9b2f8d4e1a7c5e3f6a8b0c2d4e6f8a1b',
-    VITE_SHOPIFY_API_VERSION: '2026-10',
   });
-  assert.equal(valid.configured, true);
-  assert.equal(valid.privateTokenRejected, false);
-  assert.equal(valid.domain, 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com');
-  assert.equal(valid.apiVersion, '2026-10');
+  assert.equal(secretPrecedence.configured, true);
+  assert.equal(secretPrecedence.privateTokenRejected, false);
+  assert.equal(secretPrecedence.domain, 'primary-secret-store.myshopify.com');
+  assert.equal(secretPrecedence.token, 'aa11bb22cc33dd44ee55ff6677889900');
+  assert.equal(secretPrecedence.apiVersion, '2026-10');
   assert.equal(
-    valid.endpoint,
-    'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/api/2026-10/graphql.json'
+    secretPrecedence.endpoint,
+    'https://primary-secret-store.myshopify.com/api/2026-10/graphql.json'
   );
+  assert.deepEqual(secretPrecedence.missingVars, []);
+
+  const viteFallback = resolveBrowserShopifyConfig({
+    VITE_SHOPIFY_STORE_DOMAIN: 'https://ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com/',
+    VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN: '9b2f8d4e1a7c5e3f6a8b0c2d4e6f8a1b',
+  });
+  assert.equal(viteFallback.configured, true);
+  assert.equal(viteFallback.domain, 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com');
+  assert.equal(viteFallback.apiVersion, '2026-10');
+  assert.equal(viteFallback.token, '9b2f8d4e1a7c5e3f6a8b0c2d4e6f8a1b');
 
   const rejected = resolveBrowserShopifyConfig({
-    VITE_SHOPIFY_STORE_DOMAIN: 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com',
-    VITE_SHOPIFY_STOREFRONT_TOKEN: 'shpat_secret_private_admin_token',
-    VITE_SHOPIFY_API_VERSION: '2026-10',
+    SHOPIFY_STORE_DOMAIN: 'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com',
+    SHOPIFY_STOREFRONT_ACCESS_TOKEN: 'shpat_secret_private_admin_token',
+    SHOPIFY_API_VERSION: '2026-10',
   });
   assert.equal(rejected.configured, false);
   assert.equal(rejected.privateTokenRejected, true);
   assert.equal(rejected.token, null);
 
+  const viteBlockedFlag = resolveBrowserShopifyConfig({
+    __SHOPIFY_PRIVATE_TOKEN_BLOCKED__: 'true',
+  });
+  assert.equal(viteBlockedFlag.configured, false);
+  assert.equal(viteBlockedFlag.privateTokenRejected, true);
+
   const defaults = resolveBrowserShopifyConfig({});
   assert.equal(defaults.configured, false);
   assert.equal(defaults.domain, DEFAULT_SHOPIFY_STORE_DOMAIN);
   assert.equal(defaults.apiVersion, DEFAULT_SHOPIFY_API_VERSION);
+  assert.ok(defaults.missingVars.length > 0);
+});
+
+test('isQuantityAvailableAccessError detects inventory scope restriction errors without false positives', () => {
+  assert.equal(
+    isQuantityAvailableAccessError([
+      {
+        message:
+          'Access denied for quantityAvailable field. Required access: `unauthenticated_read_product_inventory` access scope.',
+        extensions: { code: 'ACCESS_DENIED' },
+      },
+    ]),
+    true
+  );
+  assert.equal(
+    isQuantityAvailableAccessError([
+      { message: 'Field quantityAvailable does not exist on type ProductVariant' },
+    ]),
+    true
+  );
+  assert.equal(
+    isQuantityAvailableAccessError([{ message: 'Invalid product handle' }]),
+    false
+  );
+  assert.equal(isQuantityAvailableAccessError([]), false);
 });

@@ -114,7 +114,7 @@ export function buildStoreHash(route: {
 
 export type SortOption = 'featured' | 'price-asc' | 'price-desc';
 export type DeliveryZone = 'pickup' | 'colombo' | 'islandwide';
-export type PaymentMethod = 'cod' | 'bank-transfer' | 'store-pickup' | 'shopify';
+export type PaymentMethod = 'bank-transfer' | 'store-pickup' | 'shopify';
 
 export interface CartItem {
   key: string;
@@ -318,8 +318,6 @@ export function generateOrderNumber(existingOrderCount: number, now = new Date()
 
 export function getPaymentMethodLabel(method: PaymentMethod): string {
   switch (method) {
-    case 'cod':
-      return 'Cash on Delivery (COD)';
     case 'bank-transfer':
       return 'Bank Transfer (Commercial Bank)';
     case 'store-pickup':

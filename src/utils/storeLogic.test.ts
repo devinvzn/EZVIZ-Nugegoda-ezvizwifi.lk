@@ -132,7 +132,7 @@ test('Sri Lankan phone and checkout form validation catch missing/invalid inputs
   const emptyDeliveryForm: CheckoutFormValues = {
     fullName: '',
     phone: '077',
-    paymentMethod: 'cod',
+    paymentMethod: 'bank-transfer',
     deliveryZone: 'colombo',
     district: '',
     address: '',

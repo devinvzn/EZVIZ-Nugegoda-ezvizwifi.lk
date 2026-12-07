@@ -10,6 +10,7 @@ export interface ShopifyRawVariantNode {
   title: string;
   sku?: string | null;
   availableForSale: boolean;
+  quantityAvailable?: number | null;
   price: ShopifyMoney;
   compareAtPrice?: ShopifyMoney | null;
 }
@@ -29,6 +30,10 @@ export interface ShopifyRawProductNode {
   productType?: string | null;
   tags?: string[] | null;
   availableForSale: boolean;
+  priceRange?: {
+    minVariantPrice?: ShopifyMoney | null;
+    maxVariantPrice?: ShopifyMoney | null;
+  } | null;
   featuredImage?: {
     url: string;
     altText?: string | null;
@@ -116,6 +121,7 @@ export interface ShopifyProductDetailVariant {
   title: string;
   sku: string;
   availableForSale: boolean;
+  quantityAvailable?: number | null;
   price: number;
   compareAtPrice?: number;
   shopifyVariantId?: string;
@@ -306,10 +312,8 @@ export function normalizeShopifyDomain(raw: string | undefined): string | null {
     cleaned = cleaned.slice('http://'.length);
   }
 
-  // Strip a single trailing slash only
-  if (cleaned.endsWith('/')) {
-    cleaned = cleaned.slice(0, -1);
-  }
+  // Strip trailing slashes if pasted with a trailing slash
+  cleaned = cleaned.replace(/\/+$/, '');
 
   // Reject path segments, credentials, ports, query strings, fragments, or whitespace
   if (/[/?#@:\s\\]/.test(cleaned) || cleaned.includes('..')) {
@@ -621,10 +625,15 @@ export function mapShopifyProductToStoreProduct(
   const prices = rawVariants
     .map((v) => parseMoneyAmount(v.price?.amount))
     .filter((p) => p > 0);
-  const basePrice = prices.length > 0 ? Math.min(...prices) : 0;
+  const priceRangeMin = parseMoneyAmount(
+    node.priceRange?.minVariantPrice?.amount
+  );
+  const basePrice = prices.length > 0 ? Math.min(...prices) : priceRangeMin;
 
   const currencyCode =
-    rawVariants.find((v) => v.price?.currencyCode)?.price.currencyCode || 'LKR';
+    rawVariants.find((v) => v.price?.currencyCode)?.price.currencyCode ||
+    node.priceRange?.minVariantPrice?.currencyCode ||
+    'LKR';
 
   const firstCompare = rawVariants
     .map((v) => parseMoneyAmount(v.compareAtPrice?.amount))
@@ -1044,9 +1053,14 @@ export function mapShopifyCartResponse(
 }
 
 export interface BrowserShopifyEnvInput {
+  SHOPIFY_STORE_DOMAIN?: string;
   VITE_SHOPIFY_STORE_DOMAIN?: string;
-  VITE_SHOPIFY_STOREFRONT_TOKEN?: string;
+  SHOPIFY_API_VERSION?: string;
   VITE_SHOPIFY_API_VERSION?: string;
+  SHOPIFY_STOREFRONT_ACCESS_TOKEN?: string;
+  VITE_SHOPIFY_STOREFRONT_TOKEN?: string;
+  VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN?: string;
+  __SHOPIFY_PRIVATE_TOKEN_BLOCKED__?: string;
 }
 
 export interface BrowserShopifyConfig {
@@ -1056,26 +1070,90 @@ export interface BrowserShopifyConfig {
   apiVersion: string;
   endpoint: string | null;
   privateTokenRejected: boolean;
+  missingVars: string[];
+}
+
+/**
+ * Detects GraphQL errors triggered when a public Storefront access token lacks
+ * the `unauthenticated_read_product_inventory` scope required for `quantityAvailable`.
+ */
+export function isQuantityAvailableAccessError(
+  errors?: ReadonlyArray<{
+    message?: string;
+    extensions?: { code?: string };
+  }>
+): boolean {
+  if (!Array.isArray(errors) || errors.length === 0) return false;
+  return errors.some((err) => {
+    const msg = typeof err?.message === 'string' ? err.message : '';
+    return (
+      /quantityAvailable/i.test(msg) ||
+      /unauthenticated_read_product_inventory/i.test(msg)
+    );
+  });
 }
 
 /**
  * Resolves and validates browser-side Shopify Storefront API settings
- * from VITE_SHOPIFY_* environment variables. Strictly blocks private/Admin tokens.
+ * from SHOPIFY_* and VITE_SHOPIFY_* environment variables.
+ * Strictly blocks private/Admin tokens (shpat_*, shpss_*, shpca_*).
  */
 export function resolveBrowserShopifyConfig(
   env: BrowserShopifyEnvInput
 ): BrowserShopifyConfig {
+  const rawDomain =
+    (typeof env.SHOPIFY_STORE_DOMAIN === 'string' &&
+      env.SHOPIFY_STORE_DOMAIN.trim()) ||
+    (typeof env.VITE_SHOPIFY_STORE_DOMAIN === 'string' &&
+      env.VITE_SHOPIFY_STORE_DOMAIN.trim()) ||
+    '';
+
   const domain =
-    normalizeShopifyDomain(env.VITE_SHOPIFY_STORE_DOMAIN) ||
+    normalizeShopifyDomain(rawDomain) ||
     normalizeShopifyDomain(DEFAULT_SHOPIFY_STORE_DOMAIN);
-  const rawToken =
-    typeof env.VITE_SHOPIFY_STOREFRONT_TOKEN === 'string'
-      ? env.VITE_SHOPIFY_STOREFRONT_TOKEN.trim()
-      : '';
-  const apiVersion = normalizeShopifyApiVersion(env.VITE_SHOPIFY_API_VERSION);
-  const privateTokenRejected = isPrivateShopifyToken(rawToken);
+
+  const tokenCandidates = [
+    env.SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+    env.VITE_SHOPIFY_STOREFRONT_TOKEN,
+    env.VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+  ];
+
+  let rawToken = '';
+  let privateTokenRejected = env.__SHOPIFY_PRIVATE_TOKEN_BLOCKED__ === 'true';
+
+  for (const candidate of tokenCandidates) {
+    if (typeof candidate !== 'string') continue;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    if (isPrivateShopifyToken(trimmed)) {
+      privateTokenRejected = true;
+      continue;
+    }
+    rawToken = trimmed;
+    privateTokenRejected = false;
+    break;
+  }
+
+  const rawApiVersion =
+    (typeof env.SHOPIFY_API_VERSION === 'string' &&
+      env.SHOPIFY_API_VERSION.trim()) ||
+    (typeof env.VITE_SHOPIFY_API_VERSION === 'string' &&
+      env.VITE_SHOPIFY_API_VERSION.trim()) ||
+    undefined;
+
+  const apiVersion = normalizeShopifyApiVersion(rawApiVersion);
   const token = isValidPublicStorefrontToken(rawToken) ? rawToken : null;
   const configured = Boolean(domain && token && !privateTokenRejected);
+
+  const missingVars: string[] = [];
+  if (!domain) {
+    missingVars.push('SHOPIFY_STORE_DOMAIN / VITE_SHOPIFY_STORE_DOMAIN');
+  }
+  if (!token && !privateTokenRejected) {
+    missingVars.push(
+      'SHOPIFY_STOREFRONT_ACCESS_TOKEN / VITE_SHOPIFY_STOREFRONT_TOKEN / VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN'
+    );
+  }
 
   return {
     configured,
@@ -1085,5 +1163,6 @@ export function resolveBrowserShopifyConfig(
     endpoint:
       domain ? `https://${domain}/api/${apiVersion}/graphql.json` : null,
     privateTokenRejected,
+    missingVars,
   };
 }

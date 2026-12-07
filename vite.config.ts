@@ -6,46 +6,70 @@ import { defineConfig, loadEnv } from 'vite';
 
 const PRIVATE_SHOPIFY_TOKEN_PATTERN = /^shp(?:at|ss|ca)_/i;
 
-function pickPublicToken(...candidates: Array<string | undefined>): string {
+function pickPublicToken(...candidates: Array<string | undefined>): {
+  token: string;
+  privateTokenDetected: boolean;
+} {
+  let privateTokenDetected = false;
   for (const candidate of candidates) {
     const trimmed = candidate?.trim();
-    if (trimmed && !PRIVATE_SHOPIFY_TOKEN_PATTERN.test(trimmed)) {
-      return trimmed;
+    if (!trimmed) continue;
+    if (PRIVATE_SHOPIFY_TOKEN_PATTERN.test(trimmed)) {
+      privateTokenDetected = true;
+      continue;
     }
+    return { token: trimmed, privateTokenDetected: false };
   }
-  return '';
+  return { token: '', privateTokenDetected };
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', '');
+  const fileEnv = loadEnv(mode, process.cwd(), '');
+  const env: Record<string, string | undefined> = {
+    ...fileEnv,
+    ...process.env,
+  };
 
-  // Prefer explicit VITE_SHOPIFY_* vars; safely fall back to non-private SHOPIFY_* public vars if set
+  // Expose AI Studio Secrets with VITE_SHOPIFY_* fallbacks (never hardcode access tokens)
   const resolvedDomain =
-    env.VITE_SHOPIFY_STORE_DOMAIN?.trim() ||
     env.SHOPIFY_STORE_DOMAIN?.trim() ||
-    'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com';
+    env.VITE_SHOPIFY_STORE_DOMAIN?.trim() ||
+    '';
   const resolvedApiVersion =
-    env.VITE_SHOPIFY_API_VERSION?.trim() ||
     env.SHOPIFY_API_VERSION?.trim() ||
+    env.VITE_SHOPIFY_API_VERSION?.trim() ||
     '2026-10';
-  const resolvedPublicToken = pickPublicToken(
+  const { token: resolvedPublicToken, privateTokenDetected } = pickPublicToken(
+    env.SHOPIFY_STOREFRONT_ACCESS_TOKEN,
     env.VITE_SHOPIFY_STOREFRONT_TOKEN,
-    env.SHOPIFY_STOREFRONT_TOKEN,
-    env.SHOPIFY_STOREFRONT_ACCESS_TOKEN
+    env.VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+    env.SHOPIFY_STOREFRONT_TOKEN
   );
 
-  const define: Record<string, string> = {};
-  if (!env.VITE_SHOPIFY_STORE_DOMAIN?.trim() && resolvedDomain) {
+  const define: Record<string, string> = {
+    'import.meta.env.SHOPIFY_API_VERSION': JSON.stringify(resolvedApiVersion),
+    'import.meta.env.VITE_SHOPIFY_API_VERSION':
+      JSON.stringify(resolvedApiVersion),
+  };
+
+  if (resolvedDomain) {
+    define['import.meta.env.SHOPIFY_STORE_DOMAIN'] =
+      JSON.stringify(resolvedDomain);
     define['import.meta.env.VITE_SHOPIFY_STORE_DOMAIN'] =
       JSON.stringify(resolvedDomain);
   }
-  if (!env.VITE_SHOPIFY_API_VERSION?.trim() && resolvedApiVersion) {
-    define['import.meta.env.VITE_SHOPIFY_API_VERSION'] =
-      JSON.stringify(resolvedApiVersion);
-  }
-  if (!env.VITE_SHOPIFY_STOREFRONT_TOKEN?.trim() && resolvedPublicToken) {
+
+  if (resolvedPublicToken) {
+    define['import.meta.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN'] =
+      JSON.stringify(resolvedPublicToken);
     define['import.meta.env.VITE_SHOPIFY_STOREFRONT_TOKEN'] =
       JSON.stringify(resolvedPublicToken);
+    define['import.meta.env.VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN'] =
+      JSON.stringify(resolvedPublicToken);
+  } else if (privateTokenDetected) {
+    // Signal client diagnostics without ever exposing the private token value
+    define['import.meta.env.__SHOPIFY_PRIVATE_TOKEN_BLOCKED__'] =
+      JSON.stringify('true');
   }
 
   return {

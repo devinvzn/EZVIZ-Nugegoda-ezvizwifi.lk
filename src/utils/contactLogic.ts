@@ -40,7 +40,7 @@ export const CONTACT_FAQ_ITEMS: readonly ContactFaqItem[] = [
     id: 'payment-delivery-methods',
     question: 'What payment and delivery methods do you accept?',
     answer:
-      'You can pay via Credit / Debit Card (Visa & Mastercard), KOKO Pay (3 interest-free installments), or Cash on Delivery (COD) anywhere across Sri Lanka. Prefer collecting in person? Simply choose Store Pickup at checkout to collect your sealed EZVIZ camera directly from our Nugegoda showroom.',
+      'You can pay via Credit / Debit Card (Visa & Mastercard), KOKO Pay (3 interest-free installments), or Bank Transfer anywhere across Sri Lanka. Prefer paying and collecting in person? Simply choose Store Pickup at checkout to pay at store and collect your sealed EZVIZ camera directly from our Nugegoda showroom.',
   },
   {
     id: 'genuine-warranty',

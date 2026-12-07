@@ -135,7 +135,7 @@ function buildLocalBusinessSchema(origin: string): Record<string, unknown> {
     email: STORE_INFO.email,
     priceRange: 'LKR',
     currenciesAccepted: 'LKR',
-    paymentAccepted: 'Visa, Mastercard, KOKO Pay, Cash on Delivery, Store Pickup',
+    paymentAccepted: 'Visa, Mastercard, KOKO Pay, Bank Transfer, Store Pickup',
     address: {
       '@type': 'PostalAddress',
       streetAddress: '75A Mirihana Rd',
@@ -197,7 +197,7 @@ function buildProductSeoDescription(
     ? `${product.name} (${variant})`
     : product.name;
 
-  const raw = `Buy genuine ${nameWithVariant}${pricePhrase} at EZVIZ Sri Lanka Nugegoda. Authentic smart home security with local warranty, KOKO 3x 0% & islandwide COD.`;
+  const raw = `Buy genuine ${nameWithVariant}${pricePhrase} at EZVIZ Sri Lanka Nugegoda. Authentic smart home security with local warranty, KOKO 3x 0% & fast delivery.`;
   return clampSeoLength(raw, 158);
 }
 
@@ -337,7 +337,7 @@ export function buildPageSeoMeta({
   // Default: Home page
   const title = 'EZVIZ Sri Lanka | Smart Home Security & WiFi Cameras';
   const description =
-    'Shop genuine EZVIZ Sri Lanka WiFi cameras in Nugegoda. Compare CCTV price in Sri Lanka with 2-year local warranty, KOKO 0% installments & islandwide COD.';
+    'Shop genuine EZVIZ Sri Lanka WiFi cameras in Nugegoda. Compare CCTV price in Sri Lanka with 2-year local warranty, KOKO 0% installments & fast delivery.';
   const websiteSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',

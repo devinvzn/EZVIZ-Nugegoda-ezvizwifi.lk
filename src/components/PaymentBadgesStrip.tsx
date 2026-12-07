@@ -11,15 +11,17 @@ interface PaymentBadgesStripProps {
   className?: string;
 }
 
-function PaymentBadgeMark({ id }: { id: PaymentMethodId }) {
+function PaymentBadgeMark({ id, compact = false }: { id: PaymentMethodId; compact?: boolean }) {
   switch (id) {
     case 'visa':
       return (
         <svg
           viewBox="0 0 40 14"
+          width="34"
+          height="12"
           fill="none"
           aria-hidden="true"
-          className="h-3 w-auto shrink-0"
+          className={compact ? 'h-[11px] w-auto shrink-0' : 'h-3 w-auto shrink-0'}
         >
           {/* Minimal official-style italic VISA wordmark */}
           <path
@@ -47,9 +49,11 @@ function PaymentBadgeMark({ id }: { id: PaymentMethodId }) {
       return (
         <svg
           viewBox="0 0 24 16"
+          width="21"
+          height="14"
           fill="none"
           aria-hidden="true"
-          className="h-3.5 w-auto shrink-0"
+          className={compact ? 'h-3 w-auto shrink-0' : 'h-3.5 w-auto shrink-0'}
         >
           <circle cx="9.2" cy="8" r="5.6" fill="#EB001B" fillOpacity="0.86" />
           <circle cx="14.8" cy="8" r="5.6" fill="#F79E1B" fillOpacity="0.86" />
@@ -67,7 +71,9 @@ function PaymentBadgeMark({ id }: { id: PaymentMethodId }) {
           src="/images/koko-logo.png"
           alt="KOKO"
           draggable={false}
-          className="h-[18px] w-auto shrink-0 object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]"
+          className={`${
+            compact ? 'h-[16px]' : 'h-[18px]'
+          } w-auto shrink-0 object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]`}
         />
       );
 
@@ -75,13 +81,19 @@ function PaymentBadgeMark({ id }: { id: PaymentMethodId }) {
       return (
         <svg
           viewBox="0 0 16 16"
+          width="14"
+          height="14"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.4"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 text-slate-300/85"
+          className={
+            compact
+              ? 'h-3 w-3 shrink-0 text-slate-300/85'
+              : 'h-3.5 w-3.5 shrink-0 text-slate-300/85'
+          }
         >
           <path d="M2.2 6.2L8 2.6l5.8 3.6H2.2Z" />
           <path d="M4 6.5v4.8M8 6.5v4.8M12 6.5v4.8" />
@@ -89,35 +101,23 @@ function PaymentBadgeMark({ id }: { id: PaymentMethodId }) {
         </svg>
       );
 
-    case 'cod':
-      return (
-        <svg
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 text-slate-300/85"
-        >
-          <rect x="1.8" y="3.8" width="12.4" height="8.4" rx="1.6" />
-          <circle cx="8" cy="8" r="1.9" />
-          <path d="M4 6.2v.1M12 9.7v.1" />
-        </svg>
-      );
-
     case 'pay-at-store':
       return (
         <svg
           viewBox="0 0 16 16"
+          width="14"
+          height="14"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.4"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 text-slate-300/85"
+          className={
+            compact
+              ? 'h-3 w-3 shrink-0 text-slate-300/85'
+              : 'h-3.5 w-3.5 shrink-0 text-slate-300/85'
+          }
         >
           <path d="M2.4 6.2l.9-3.1h9.4l.9 3.1" />
           <path d="M2.2 6.2a2.1 2.1 0 0 0 3.9 0 2.1 2.1 0 0 0 3.8 0 2.1 2.1 0 0 0 3.9 0" />
@@ -134,15 +134,26 @@ export function PaymentBadgesStrip({
   ariaLabel = 'Accepted payment and fulfillment methods',
   className = '',
 }: PaymentBadgesStripProps) {
-  const isCompactPill = variant === 'cart' || variant === 'pdp';
-  const gapClass = variant === 'cart' ? 'gap-1.5' : 'gap-2';
+  const isPdp = variant === 'pdp';
+  const isCart = variant === 'cart';
+  const layoutClass = isPdp
+    ? 'flex-wrap lg:flex-nowrap gap-1.5 lg:gap-1.5'
+    : isCart
+      ? 'flex-wrap gap-1.5'
+      : 'flex-wrap gap-2';
+
+  const pillSizeClass = isPdp
+    ? 'h-6.5 gap-1 px-2 lg:px-1.5 xl:px-2 text-[10px]'
+    : isCart
+      ? 'h-6.5 gap-1.5 px-2.5 text-[10.5px]'
+      : 'h-7 gap-1.5 px-2.5 text-[11px]';
 
   return (
     <div
       data-testid={testId}
       role="list"
       aria-label={ariaLabel}
-      className={`flex flex-wrap items-center justify-center ${gapClass} ${className}`}
+      className={`flex items-center justify-center ${layoutClass} ${className}`}
     >
       {ACCEPTED_PAYMENT_METHODS.map((method) => {
         const isVisa = method.id === 'visa';
@@ -153,13 +164,9 @@ export function PaymentBadgesStrip({
             key={method.id}
             role="listitem"
             aria-label={method.ariaLabel}
-            className={`inline-flex cursor-default select-none items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] font-sans font-medium leading-none tracking-[0.01em] text-slate-300/90 backdrop-blur-md ${
-              isCompactPill
-                ? 'h-6.5 px-2.5 text-[10.5px]'
-                : 'h-7 px-2.5 text-[11px]'
-            }`}
+            className={`inline-flex shrink-0 cursor-default select-none items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] font-sans font-medium leading-none tracking-[0.01em] text-slate-300/90 backdrop-blur-md ${pillSizeClass}`}
           >
-            <PaymentBadgeMark id={method.id} />
+            <PaymentBadgeMark id={method.id} compact={isPdp} />
             {isKoko ? null : isVisa ? (
               <span className="sr-only">{method.label}</span>
             ) : (

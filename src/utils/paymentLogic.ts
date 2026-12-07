@@ -3,7 +3,6 @@ export type PaymentMethodId =
   | 'mastercard'
   | 'koko'
   | 'bank-transfer'
-  | 'cod'
   | 'pay-at-store';
 
 export interface PaymentMethodBadge {
@@ -36,11 +35,6 @@ export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
     ariaLabel: 'Bank Transfer accepted',
   },
   {
-    id: 'cod',
-    label: 'COD',
-    ariaLabel: 'Cash on Delivery (COD) accepted',
-  },
-  {
     id: 'pay-at-store',
     label: 'Pay at Store',
     ariaLabel: 'Pay at Store accepted at Nugegoda showroom',
@@ -52,7 +46,6 @@ export const PAYMENT_BADGE_LABELS = [
   'Mastercard',
   'KOKO',
   'Bank Transfer',
-  'COD',
   'Pay at Store',
 ] as const;
 
