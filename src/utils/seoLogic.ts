@@ -337,7 +337,7 @@ export function buildPageSeoMeta({
   // Default: Home page
   const title = 'EZVIZ Sri Lanka | Smart Home Security & WiFi Cameras';
   const description =
-    'Shop genuine EZVIZ Sri Lanka WiFi cameras in Nugegoda. Compare CCTV price in Sri Lanka with 2-year local warranty, KOKO 0% installments & fast delivery.';
+    'Shop genuine EZVIZ Sri Lanka WiFi cameras in Nugegoda. Best CCTV price in Sri Lanka with KOKO 0% installments, Bank Transfer & islandwide delivery.';
   const websiteSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
