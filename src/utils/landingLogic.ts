@@ -172,7 +172,7 @@ export function resolveShowcaseProduct(
 }
 
 /**
- * Builds a clean hash href directly to the resolved live Shopify product page,
+ * Builds a clean href directly to the resolved live Shopify product page,
  * or safely to the relevant Shop category if the catalog is still loading / unmatched.
  */
 export function getShowcaseProductHref(
@@ -180,12 +180,12 @@ export function getShowcaseProductHref(
   fallbackCategory: 'all' | ProductCategory = 'all'
 ): string {
   if (product) {
-    return `#/products/${encodeURIComponent(getProductHandle(product))}`;
+    return `/products/${encodeURIComponent(getProductHandle(product))}`;
   }
   if (fallbackCategory !== 'all') {
-    return `#/products?category=${encodeURIComponent(fallbackCategory)}`;
+    return `/products?category=${encodeURIComponent(fallbackCategory)}`;
   }
-  return '#/products';
+  return '/products';
 }
 
 export const SPOTLIGHT_MATCHERS: {

@@ -114,43 +114,79 @@ export function parseStoreHash(rawHash: string): StoreRoute {
   return { page: 'home', category: 'all', section };
 }
 
-export function buildStoreHash(route: {
+export function buildStorePath(route: {
   page: StorePage;
   category?: 'all' | ProductCategory;
   productId?: string;
   section?: string;
 }): string {
   if (route.page === 'refund-policy') {
-    return '#/refund-policy';
+    return '/refund-policy';
   }
   if (route.page === 'privacy-policy') {
-    return '#/privacy-policy';
+    return '/privacy-policy';
   }
   if (route.page === 'terms') {
-    return '#/terms';
+    return '/terms';
   }
   if (route.page === 'about') {
-    return '#/about';
+    return '/about';
   }
   if (route.page === 'contact') {
     if (route.section) {
-      return `#/contact?section=${encodeURIComponent(route.section)}`;
+      return `/contact?section=${encodeURIComponent(route.section)}`;
     }
-    return '#/contact';
+    return '/contact';
   }
   if (route.page === 'product' && route.productId) {
-    return `#/products/${encodeURIComponent(route.productId)}`;
+    return `/products/${encodeURIComponent(route.productId)}`;
   }
   if (route.page === 'products') {
     if (route.category && route.category !== 'all') {
-      return `#/products?category=${encodeURIComponent(route.category)}`;
+      return `/products?category=${encodeURIComponent(route.category)}`;
     }
-    return '#/products';
+    return '/products';
   }
   if (route.section) {
-    return `#${route.section}`;
+    return `/#${route.section}`;
   }
-  return '#/';
+  return '/';
+}
+
+export function parseStoreLocation(
+  pathname: string,
+  search = '',
+  hash = ''
+): StoreRoute {
+  const cleanHash = (hash || '').trim();
+  // Backward-compatible redirect support for legacy hash URLs (e.g. #/products, #/about)
+  if (cleanHash.startsWith('#/')) {
+    return parseStoreHash(cleanHash);
+  }
+
+  const normalizedPath = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (normalizedPath !== '/') {
+    return parseStoreHash(`${normalizedPath}${search || ''}`);
+  }
+
+  if (cleanHash && cleanHash !== '#') {
+    return parseStoreHash(cleanHash);
+  }
+
+  return { page: 'home', category: 'all' };
+}
+
+export function buildStoreHash(route: {
+  page: StorePage;
+  category?: 'all' | ProductCategory;
+  productId?: string;
+  section?: string;
+}): string {
+  const path = buildStorePath(route);
+  if (path.startsWith('/#')) {
+    return path.slice(1);
+  }
+  return `#${path}`;
 }
 
 export type SortOption = 'featured' | 'price-asc' | 'price-desc';

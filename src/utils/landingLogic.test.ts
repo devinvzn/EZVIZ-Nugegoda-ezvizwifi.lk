@@ -256,10 +256,10 @@ test('resolveShowcaseProduct never falls back to memory card when no camera matc
   assert.equal(resolved, null);
   assert.equal(
     getShowcaseProductHref(resolved, 'outdoor-ptz'),
-    '#/products?category=outdoor-ptz'
+    '/products?category=outdoor-ptz'
   );
   assert.equal(
     getShowcaseProductHref(REALISTIC_SHOPIFY_CATALOG[2], 'outdoor-ptz'),
-    '#/products/h8c-pro-8mp'
+    '/products/h8c-pro-8mp'
   );
 });

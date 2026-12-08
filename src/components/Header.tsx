@@ -218,7 +218,7 @@ export function Header({
             className="hidden min-w-0 items-center justify-start gap-6 text-[13px] tracking-[0.02em] lg:flex lg:gap-7 xl:gap-10 xl:text-[13.5px]"
           >
             <a
-              href="#/"
+              href="/"
               onClick={(e) => {
                 e.preventDefault();
                 onNavigateHome();
@@ -242,7 +242,7 @@ export function Header({
             </a>
 
             <a
-              href="#/about"
+              href="/about"
               onClick={(e) => {
                 e.preventDefault();
                 if (onNavigateAbout) {
@@ -270,7 +270,7 @@ export function Header({
             </a>
 
             <a
-              href="#/contact?section=contact-faq"
+              href="/contact?section=contact-faq"
               onClick={(e) => {
                 e.preventDefault();
                 if (onNavigateSupport) {
@@ -287,7 +287,7 @@ export function Header({
 
           {/* COL 2 (DEAD-CENTER BRAND LOGO ON DESKTOP, LEFT ON MOBILE) */}
           <motion.a
-            href="#/"
+            href="/"
             data-testid="navbar-brand-logo"
             onClick={(e) => {
               e.preventDefault();
@@ -314,7 +314,7 @@ export function Header({
               className="hidden items-center gap-5 text-[13px] tracking-[0.02em] lg:flex lg:gap-6 xl:gap-9 xl:text-[13.5px]"
             >
               <a
-                href="#/products"
+                href="/products"
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigateProducts('all');
@@ -436,7 +436,7 @@ export function Header({
               </div>
 
               <a
-                href="#/contact"
+                href="/contact"
                 onClick={(e) => {
                   e.preventDefault();
                   if (onOpenContact) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PRODUCTS, STORE_INFO } from '../data/products';
 import {
   buildStoreHash,
+  buildStorePath,
   buildWhatsAppCartMessage,
   buildWhatsAppUrl,
   calculateCartTotals,
@@ -13,6 +14,7 @@ import {
   generateOrderNumber,
   isValidSriLankanPhone,
   parseStoreHash,
+  parseStoreLocation,
   validateCheckoutForm,
 } from './storeLogic';
 
@@ -261,4 +263,43 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
     buildStoreHash({ page: 'product', productId: 'ezviz-h8c-pro-4k' }),
     '#/products/ezviz-h8c-pro-4k'
   );
+
+  // Clean URLs (History API) without hash fragments
+  assert.equal(buildStorePath({ page: 'home' }), '/');
+  assert.equal(buildStorePath({ page: 'about' }), '/about');
+  assert.equal(buildStorePath({ page: 'contact' }), '/contact');
+  assert.equal(
+    buildStorePath({ page: 'contact', section: 'contact-faq' }),
+    '/contact?section=contact-faq'
+  );
+  assert.equal(buildStorePath({ page: 'products', category: 'all' }), '/products');
+  assert.equal(
+    buildStorePath({ page: 'products', category: 'memory-cards' }),
+    '/products?category=memory-cards'
+  );
+  assert.equal(
+    buildStorePath({ page: 'product', productId: 'ezviz-h8c-pro-4k' }),
+    '/products/ezviz-h8c-pro-4k'
+  );
+  assert.equal(buildStorePath({ page: 'refund-policy' }), '/refund-policy');
+  assert.equal(buildStorePath({ page: 'privacy-policy' }), '/privacy-policy');
+  assert.equal(buildStorePath({ page: 'terms' }), '/terms');
+
+  assert.deepEqual(parseStoreLocation('/products', '?category=outdoor-ptz', ''), {
+    page: 'products',
+    category: 'outdoor-ptz',
+  });
+  assert.deepEqual(parseStoreLocation('/products/h9c-3mp-3mp', '', ''), {
+    page: 'product',
+    category: 'all',
+    productId: 'h9c-3mp-3mp',
+  });
+  assert.deepEqual(parseStoreLocation('/refund-policy', '', ''), {
+    page: 'refund-policy',
+    category: 'all',
+  });
+  assert.deepEqual(parseStoreLocation('/', '', '#/about'), {
+    page: 'about',
+    category: 'all',
+  });
 });

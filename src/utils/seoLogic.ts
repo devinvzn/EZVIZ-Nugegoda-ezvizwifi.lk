@@ -250,7 +250,7 @@ export function buildPageSeoMeta({
       },
       offers: {
         '@type': 'Offer',
-        url: `${cleanOrigin}/#/products/${handle}`,
+        url: `${cleanOrigin}/products/${handle}`,
         priceCurrency: 'LKR',
         price: priceValue > 0 ? String(Math.round(priceValue)) : undefined,
         availability: product.inStock

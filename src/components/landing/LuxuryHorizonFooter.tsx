@@ -86,7 +86,7 @@ export function LuxuryHorizonFooter({
           <div className="lg:col-span-8">
             <div className="mb-8 flex flex-col items-start">
               <a
-                href="#/"
+                href="/"
                 data-testid="footer-brand-logo"
                 onClick={(e) => {
                   e.preventDefault();
@@ -117,7 +117,7 @@ export function LuxuryHorizonFooter({
                 <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
                   <li>
                     <a
-                      href="#/products"
+                      href="/products"
                       onClick={(e) => {
                         e.preventDefault();
                         onNavigateProducts('all');
@@ -129,7 +129,7 @@ export function LuxuryHorizonFooter({
                   </li>
                   <li>
                     <a
-                      href="#/products?category=outdoor-ptz"
+                      href="/products?category=outdoor-ptz"
                       onClick={(e) => {
                         e.preventDefault();
                         onNavigateProducts('outdoor-ptz');
@@ -141,7 +141,7 @@ export function LuxuryHorizonFooter({
                   </li>
                   <li>
                     <a
-                      href="#/products?category=dual-bullet"
+                      href="/products?category=dual-bullet"
                       onClick={(e) => {
                         e.preventDefault();
                         onNavigateProducts('dual-bullet');
@@ -153,7 +153,7 @@ export function LuxuryHorizonFooter({
                   </li>
                   <li>
                     <a
-                      href="#/products?category=solar-battery"
+                      href="/products?category=solar-battery"
                       onClick={(e) => {
                         e.preventDefault();
                         onNavigateProducts('solar-battery');
@@ -165,7 +165,7 @@ export function LuxuryHorizonFooter({
                   </li>
                   <li>
                     <a
-                      href="#/products?category=memory-cards"
+                      href="/products?category=memory-cards"
                       onClick={(e) => {
                         e.preventDefault();
                         onNavigateProducts('memory-cards');

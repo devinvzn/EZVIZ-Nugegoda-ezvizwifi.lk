@@ -311,7 +311,7 @@ export function HeroSection({
     return () => window.cancelAnimationFrame(rafId);
   }, [isPaused, activeIndex]);
 
-  const activeProductHref = `#/products/${encodeURIComponent(current.targetHandle)}`;
+  const activeProductHref = `/products/${encodeURIComponent(current.targetHandle)}`;
 
   const handleOpenActiveProduct = () => {
     if (matchedProduct) {

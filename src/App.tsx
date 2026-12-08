@@ -6,8 +6,8 @@ import {
   STORE_INFO,
 } from './data/products';
 import {
-  buildStoreHash,
-  parseStoreHash,
+  buildStorePath,
+  parseStoreLocation,
   StorePage,
 } from './utils/storeLogic';
 import { Header } from './components/Header';
@@ -49,31 +49,11 @@ function resolveRouteFromLocation() {
   if (typeof window === 'undefined') {
     return { page: 'home' as StorePage, category: 'all' as const };
   }
-  if (window.location.hash) {
-    return parseStoreHash(window.location.hash);
-  }
-  const path = window.location.pathname.replace(/\/+$/, '');
-  const lowerPath = path.toLowerCase();
-  if (
-    lowerPath === '/refund-policy' ||
-    lowerPath === '/return-policy' ||
-    lowerPath === '/returns-policy' ||
-    lowerPath === '/warranty-policy' ||
-    lowerPath === '/privacy-policy' ||
-    lowerPath === '/privacy' ||
-    lowerPath === '/terms' ||
-    lowerPath === '/terms-and-conditions' ||
-    lowerPath === '/terms-of-service' ||
-    lowerPath === '/about' ||
-    lowerPath === '/contact' ||
-    lowerPath === '/support' ||
-    lowerPath === '/products' ||
-    lowerPath === '/shop' ||
-    /^\/products?\/[^/]+$/i.test(path)
-  ) {
-    return parseStoreHash(`#${path}${window.location.search || ''}`);
-  }
-  return parseStoreHash('');
+  return parseStoreLocation(
+    window.location.pathname,
+    window.location.search,
+    window.location.hash
+  );
 }
 
 interface StorefrontShellProps {
@@ -118,6 +98,14 @@ function StorefrontShell({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Automatically upgrade any legacy #/... bookmarked URLs to clean URLs on load
+  useEffect(() => {
+    if (window.location.hash.startsWith('#/')) {
+      const upgradedPath = buildStorePath(resolveRouteFromLocation());
+      window.history.replaceState(null, '', upgradedPath);
+    }
+  }, []);
+
   useEffect(() => {
     const syncRouteFromBrowser = () => {
       const next = resolveRouteFromLocation();
@@ -159,21 +147,17 @@ function StorefrontShell({
     };
   }, []);
 
-  const pushHashRoute = useCallback((nextHash: string) => {
-    const targetUrl = `/${nextHash}`;
-    if (
-      window.location.pathname !== '/' ||
-      window.location.hash !== nextHash
-    ) {
-      window.history.pushState(null, '', targetUrl);
+  const pushCleanRoute = useCallback((nextUrl: string) => {
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (currentUrl !== nextUrl) {
+      window.history.pushState(null, '', nextUrl);
     }
   }, []);
 
   const navigateHome = useCallback(
     (section?: string) => {
       setCurrentPage('home');
-      const nextHash = buildStoreHash({ page: 'home', section });
-      pushHashRoute(nextHash);
+      pushCleanRoute(buildStorePath({ page: 'home', section }));
       if (section) {
         window.setTimeout(() => {
           document
@@ -184,19 +168,19 @@ function StorefrontShell({
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [pushHashRoute]
+    [pushCleanRoute]
   );
 
   const navigateAbout = useCallback(() => {
     setCurrentPage('about');
-    pushHashRoute(buildStoreHash({ page: 'about' }));
+    pushCleanRoute(buildStorePath({ page: 'about' }));
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [pushHashRoute]);
+  }, [pushCleanRoute]);
 
   const navigateContact = useCallback(
     (section?: string) => {
       setCurrentPage('contact');
-      pushHashRoute(buildStoreHash({ page: 'contact', section }));
+      pushCleanRoute(buildStorePath({ page: 'contact', section }));
       if (section) {
         window.setTimeout(() => {
           document
@@ -207,26 +191,26 @@ function StorefrontShell({
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
     },
-    [pushHashRoute]
+    [pushCleanRoute]
   );
 
-  const navigatePolicy = useCallback((policy: LegalPolicyPageId) => {
-    setCurrentPage(policy);
-    const targetPath = `/${policy}`;
-    if (window.location.pathname !== targetPath || window.location.hash) {
-      window.history.pushState(null, '', targetPath);
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  const navigatePolicy = useCallback(
+    (policy: LegalPolicyPageId) => {
+      setCurrentPage(policy);
+      pushCleanRoute(buildStorePath({ page: policy }));
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [pushCleanRoute]
+  );
 
   const navigateProducts = useCallback(
     (category: 'all' | ProductCategory = 'all') => {
       setSelectedCategory(category);
       setCurrentPage('products');
-      pushHashRoute(buildStoreHash({ page: 'products', category }));
+      pushCleanRoute(buildStorePath({ page: 'products', category }));
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [pushHashRoute]
+    [pushCleanRoute]
   );
 
   const navigateProduct = useCallback(
@@ -234,10 +218,10 @@ function StorefrontShell({
       const handle = getProductHandle(product);
       setActiveProductId(handle);
       setCurrentPage('product');
-      pushHashRoute(buildStoreHash({ page: 'product', productId: handle }));
+      pushCleanRoute(buildStorePath({ page: 'product', productId: handle }));
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [pushHashRoute]
+    [pushCleanRoute]
   );
 
   const navigateProductByHandleOrId = useCallback(
@@ -255,9 +239,10 @@ function StorefrontShell({
   const handleProductsCategoryChange = useCallback(
     (category: 'all' | ProductCategory) => {
       setSelectedCategory(category);
-      const nextHash = buildStoreHash({ page: 'products', category });
-      if (window.location.hash !== nextHash) {
-        window.history.replaceState(null, '', nextHash);
+      const nextUrl = buildStorePath({ page: 'products', category });
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (currentUrl !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
       }
     },
     []
