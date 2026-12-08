@@ -7,8 +7,16 @@ import {
   useReducedMotion,
   useSpring,
 } from 'motion/react';
-import { ArrowUpRight, Check, ShieldCheck, ShoppingBag } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Check,
+  GitCompareArrows,
+  ShieldCheck,
+  ShoppingBag,
+} from 'lucide-react';
 import { Product } from '../../data/products';
+import { useComparison } from '../../context/ComparisonContext';
+import { isComparableCameraProduct } from '../../utils/comparisonLogic';
 import {
   extractQuickSpecs,
   formatShopRs,
@@ -70,6 +78,9 @@ export function LuxuryShopProductCard({
   const quickSpecs = extractQuickSpecs(product);
   const deal = resolveProductChristmasDeal(product);
   const showChristmasDeal = ENABLE_CHRISTMAS_SALE && deal.isDiscounted;
+  const { isCompared, toggleCompare } = useComparison();
+  const canCompare = isComparableCameraProduct(product);
+  const compared = canCompare && isCompared(product.id);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (prefersReducedMotion || !available) return;
@@ -276,6 +287,38 @@ export function LuxuryShopProductCard({
             </div>
           )}
         </button>
+        {/* Bottom-right subtle Compare Camera toggle (cameras only, excluded on memory cards) */}
+        {canCompare ? (
+          <motion.button
+            type="button"
+            onClick={() => toggleCompare(product)}
+            whileHover={prefersReducedMotion ? undefined : { scale: 1.04 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+            transition={SPRING_SNAPPY}
+            aria-pressed={compared}
+            aria-label={
+              compared
+                ? `Remove ${product.name} from comparison`
+                : `Add ${product.name} to comparison`
+            }
+            data-testid={`compare-toggle-${product.id}`}
+            className={`absolute bottom-3 right-3.5 z-20 inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium backdrop-blur-md transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
+              compared
+                ? 'border-cyan-300/75 bg-cyan-400/20 text-cyan-100 shadow-[0_0_20px_-6px_rgba(34,211,238,0.65)]'
+                : 'border-white/12 bg-[#05080F]/72 text-slate-300 hover:border-cyan-300/50 hover:bg-cyan-400/12 hover:text-white'
+            }`}
+          >
+            {compared ? (
+              <Check className="h-3 w-3 shrink-0 text-cyan-300" aria-hidden="true" />
+            ) : (
+              <GitCompareArrows
+                className="h-3 w-3 shrink-0 text-slate-400"
+                aria-hidden="true"
+              />
+            )}
+            <span>{compared ? 'Comparing' : 'Compare'}</span>
+          </motion.button>
+        ) : null}
       </div>
 
       {/* BOTTOM: Category Tag, Title, Quick Specs, Price + Add to Cart */}

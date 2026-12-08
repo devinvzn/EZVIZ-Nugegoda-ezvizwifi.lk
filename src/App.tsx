@@ -24,9 +24,12 @@ import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
 import { LegalPolicyPage } from './components/LegalPolicyPage';
 import { CartDrawer } from './components/CartDrawer';
+import { ComparisonDockBar } from './components/ComparisonDockBar';
+import { ProductComparisonModal } from './components/ProductComparisonModal';
 import { WhatsAppPreviewModal } from './components/WhatsAppPreviewModal';
 import { isLegalPolicyPage, LegalPolicyPageId } from './data/legalPolicies';
 import { CartProvider, useCart } from './context/CartContext';
+import { ComparisonProvider } from './context/ComparisonContext';
 import {
   DEFAULT_SHOPIFY_STORE_DOMAIN,
   ShopifyStoreStatus,
@@ -524,6 +527,14 @@ function StorefrontShell({
         }
       />
 
+      {/* Floating EZVIZ Camera Comparison Dock & Side-by-Side Modal */}
+      <ComparisonDockBar />
+      <ProductComparisonModal
+        onInspectProduct={navigateProduct}
+        onQuickAdd={handleQuickAdd}
+        onBrowseCameras={() => navigateProducts('all')}
+      />
+
       {/* WhatsApp Order Preview Modal */}
       <WhatsAppPreviewModal
         open={waPreview.open}
@@ -597,12 +608,14 @@ export default function App() {
         shopifyConnected={shopifyStatus.connected}
         shopifyStoreDomain={shopifyStatus.storeDomain}
       >
-        <StorefrontShell
-          catalogProducts={catalogProducts}
-          isCatalogLoading={isCatalogLoading}
-          shopifyStatus={shopifyStatus}
-          onRetrySync={loadShopifyCatalog}
-        />
+        <ComparisonProvider catalogProducts={catalogProducts}>
+          <StorefrontShell
+            catalogProducts={catalogProducts}
+            isCatalogLoading={isCatalogLoading}
+            shopifyStatus={shopifyStatus}
+            onRetrySync={loadShopifyCatalog}
+          />
+        </ComparisonProvider>
       </CartProvider>
     </MotionConfig>
   );

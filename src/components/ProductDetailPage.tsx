@@ -10,6 +10,7 @@ import {
   Box,
   Check,
   ChevronRight,
+  GitCompareArrows,
   Loader2,
   Minus,
   Package,
@@ -20,6 +21,9 @@ import {
 } from 'lucide-react';
 import { Product, ProductCategory } from '../data/products';
 import { getProductDetailProfile } from '../data/productDetailProfile';
+import { useComparison } from '../context/ComparisonContext';
+import { isComparableCameraProduct } from '../utils/comparisonLogic';
+import { isCameraStorageCalculable } from '../utils/storageCalculatorLogic';
 import {
   ShopifyProductDetailData,
   ShopifyStoreStatus,
@@ -48,6 +52,7 @@ import {
 import { useSeoMetadata } from '../utils/useSeoMetadata';
 import { trackMetaViewContent } from '../utils/metaPixel';
 import { PdpVisualStage } from './pdp/PdpVisualStage';
+import { MemoryCardStorageCalculator } from './pdp/MemoryCardStorageCalculator';
 import { LuxuryShopProductCard } from './shop/LuxuryShopProductCard';
 import { PaymentBadgesStrip } from './PaymentBadgesStrip';
 import {
@@ -105,6 +110,12 @@ export function ProductDetailPage({
   onBuyNow,
 }: ProductDetailPageProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const {
+    comparedProducts,
+    isCompared,
+    toggleCompare,
+    openComparisonModal,
+  } = useComparison();
   const [liveDetail, setLiveDetail] = useState<ShopifyProductDetailData | null>(
     null
   );
@@ -301,6 +312,10 @@ export function ProductDetailPage({
   const savingsPct = calculateSavingsPercent(unitPrice, compareAtPrice);
   const isAvailable = Boolean(activeVariant?.availableForSale && unitPrice > 0);
   const hasMultipleVariants = variants.length > 1;
+  const showStorageCalculator = isCameraStorageCalculable(resolvedProduct);
+  const canCompareCamera = isComparableCameraProduct(resolvedProduct);
+  const isCurrentCompared =
+    canCompareCamera && isCompared(resolvedProduct.id);
 
   const resolveCartVariantId = () => {
     const matched = resolvedProduct.variants.find(
@@ -845,6 +860,52 @@ export function ProductDetailPage({
                     </button>
                   </div>
                 )}
+
+                {/* Compare Camera Action Row */}
+                {canCompareCamera ? (
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      data-testid="pdp-compare-toggle-btn"
+                      aria-pressed={isCurrentCompared}
+                      onClick={() => toggleCompare(resolvedProduct)}
+                      className={`inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
+                        isCurrentCompared
+                          ? 'border-cyan-300/60 bg-cyan-400/14 text-cyan-100 hover:bg-cyan-400/20'
+                          : 'border-white/[0.1] bg-white/[0.02] text-slate-300 hover:border-cyan-300/45 hover:bg-white/[0.06] hover:text-white'
+                      }`}
+                    >
+                      {isCurrentCompared ? (
+                        <>
+                          <Check
+                            className="h-3.5 w-3.5 text-cyan-300"
+                            aria-hidden="true"
+                          />
+                          <span>Added to Comparison</span>
+                        </>
+                      ) : (
+                        <>
+                          <GitCompareArrows
+                            className="h-3.5 w-3.5 text-cyan-300"
+                            aria-hidden="true"
+                          />
+                          <span>Compare This Camera</span>
+                        </>
+                      )}
+                    </button>
+
+                    {comparedProducts.length > 0 ? (
+                      <button
+                        type="button"
+                        data-testid="pdp-open-compare-btn"
+                        onClick={openComparisonModal}
+                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-cyan-300/45 bg-cyan-400/10 px-4 text-xs font-semibold text-cyan-200 transition-colors hover:bg-cyan-300 hover:text-[#05080F] whitespace-nowrap tabular-nums"
+                      >
+                        Compare ({comparedProducts.length})
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               {/* Unified Accepted Payment Logos Strip directly under Buy Now */}
@@ -1102,6 +1163,17 @@ export function ProductDetailPage({
               )}
             </AnimatePresence>
           </div>
+
+          {/* Integrated EZVIZ Memory Card Storage Calculator (Auto-detects active camera bitrate) */}
+          {showStorageCalculator ? (
+            <div className="mt-10">
+              <MemoryCardStorageCalculator
+                product={resolvedProduct}
+                catalogProducts={allProducts}
+                onBrowseMemoryCards={() => onBackToProducts('memory-cards')}
+              />
+            </div>
+          ) : null}
         </section>
 
         {/* 4. "YOU MAY ALSO LIKE" RELATED CAMERAS SECTION */}

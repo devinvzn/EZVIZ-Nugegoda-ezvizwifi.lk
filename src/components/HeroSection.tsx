@@ -793,13 +793,15 @@ export function HeroSection({
             {/* SOCIAL PROOF BADGE (BOTTOM LEFT) */}
             <motion.button
               type="button"
+              data-testid="hero-reviews-badge"
+              aria-label="20+ Trusted Reviews — scroll to Buyers On Our Products"
               onClick={handleScrollToReviews}
               initial={
                 prefersReducedMotion ? false : { opacity: 0, y: 20 }
               }
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, delay: 0.2, ease: CINEMATIC_EASE }}
-              className="lg:pointer-events-auto order-2 sm:order-1 group flex items-center gap-3.5 self-start rounded-2xl border border-white/[0.11] bg-white/[0.045] px-4 py-3 text-left backdrop-blur-xl transition-colors duration-300 hover:border-white/25 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+              className="lg:pointer-events-auto order-2 sm:order-1 group flex cursor-pointer items-center gap-3.5 self-start rounded-2xl border border-white/[0.11] bg-white/[0.045] px-4 py-3 text-left backdrop-blur-xl transition-colors duration-300 hover:border-white/25 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
             >
               <div className="flex -space-x-2.5 shrink-0">
                 {REVIEWER_AVATARS.map((avatar) => (
@@ -827,7 +829,7 @@ export function HeroSection({
                   ))}
                 </div>
                 <p className="mt-1 text-xs sm:text-[13px] font-medium text-white tracking-[0.01em] whitespace-nowrap">
-                  2,500+ Trusted Reviews
+                  20+ Trusted Reviews
                 </p>
                 <p className="text-[11px] text-slate-400 whitespace-nowrap">
                   Verified Sri Lanka Homes &amp; Offices
