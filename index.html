@@ -83,6 +83,61 @@
       fbq('track', 'PageView');
     </script>
     <!-- End Meta Pixel Code -->
+    <!-- Prevent same-frame ResizeObserver feedback loops from third-party widgets (e.g. Elfsight) -->
+    <script>
+      (function (w) {
+        if (w.__ezvizResizeObserverGuardInstalled) return;
+        w.__ezvizResizeObserverGuardInstalled = true;
+        var NativeRO = w.ResizeObserver;
+        if (
+          typeof NativeRO === 'function' &&
+          typeof w.requestAnimationFrame === 'function' &&
+          typeof w.cancelAnimationFrame === 'function'
+        ) {
+          w.ResizeObserver = function SafeResizeObserver(callback) {
+            var rafId = null;
+            var disconnected = false;
+            var nativeObserver = new NativeRO(function (entries, observer) {
+              if (disconnected) return;
+              if (rafId !== null) w.cancelAnimationFrame(rafId);
+              rafId = w.requestAnimationFrame(function () {
+                rafId = null;
+                if (!disconnected) callback(entries, observer);
+              });
+            });
+            this.observe = function (target, options) {
+              disconnected = false;
+              nativeObserver.observe(target, options);
+            };
+            this.unobserve = function (target) {
+              nativeObserver.unobserve(target);
+            };
+            this.disconnect = function () {
+              disconnected = true;
+              if (rafId !== null) {
+                w.cancelAnimationFrame(rafId);
+                rafId = null;
+              }
+              nativeObserver.disconnect();
+            };
+          };
+        }
+        w.addEventListener(
+          'error',
+          function (event) {
+            var msg = event && typeof event.message === 'string' ? event.message : '';
+            if (
+              msg.indexOf('ResizeObserver loop completed with undelivered notifications') !== -1 ||
+              msg.indexOf('ResizeObserver loop limit exceeded') !== -1
+            ) {
+              event.stopImmediatePropagation();
+              event.preventDefault();
+            }
+          },
+          true
+        );
+      })(window);
+    </script>
     <!-- Elfsight Google Reviews | Untitled Google Reviews -->
     <script src="https://elfsightcdn.com/platform.js" async></script>
   </head>
