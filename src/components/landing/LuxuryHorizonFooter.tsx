@@ -1,6 +1,11 @@
 import { FormEvent, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { ProductCategory, STORE_INFO } from '../../data/products';
+import {
+  LEGAL_POLICY_LINKS,
+  LegalPolicyPageId,
+  OFFICIAL_BUSINESS_INFO,
+} from '../../data/legalPolicies';
 import { validateNewsletterEmail } from '../../utils/landingLogic';
 import { PaymentBadgesStrip } from '../PaymentBadgesStrip';
 import {
@@ -15,6 +20,7 @@ import { ScrollReveal } from '../MotionPrimitives';
 interface LuxuryHorizonFooterProps {
   onNavigateHome: (section?: string) => void;
   onNavigateProducts: (category?: 'all' | ProductCategory) => void;
+  onNavigatePolicy: (policy: LegalPolicyPageId) => void;
   onOpenContact: () => void;
   onOpenLogoKit: () => void;
 }
@@ -22,15 +28,13 @@ interface LuxuryHorizonFooterProps {
 export function LuxuryHorizonFooter({
   onNavigateHome,
   onNavigateProducts,
+  onNavigatePolicy,
   onOpenContact,
   onOpenLogoKit,
 }: LuxuryHorizonFooterProps) {
   const [email, setEmail] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [subscribedEmail, setSubscribedEmail] = useState<string | null>(null);
-  const [activeLegal, setActiveLegal] = useState<'terms' | 'privacy' | null>(
-    null
-  );
 
   const handleSubscribe = (e: FormEvent) => {
     e.preventDefault();
@@ -75,11 +79,11 @@ export function LuxuryHorizonFooter({
         className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-cyan-400/20 via-cyan-300/5 to-transparent"
       />
 
-      <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        {/* TOP ROW: Brand Logo + 3 Navigation Columns Left, Newsletter Subscribe Right */}
+      <div className="relative z-10 mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+        {/* TOP ROW: Brand Logo + 4 Navigation Columns Left, Newsletter Subscribe Right */}
         <ScrollReveal className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-8">
-          {/* Brand Logo + 3 Clean Navigation Columns */}
-          <div className="lg:col-span-7">
+          {/* Brand Logo + 4 Clean Navigation Columns */}
+          <div className="lg:col-span-8">
             <div className="mb-8 flex flex-col items-start">
               <a
                 href="#/"
@@ -88,187 +92,218 @@ export function LuxuryHorizonFooter({
                   e.preventDefault();
                   onNavigateHome();
                 }}
-                aria-label="EZVIZ WiFi Nugegoda Home"
+                aria-label="EZVIZWIFI Nugegoda Home"
                 className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
               >
                 <img
                   src="/logo.png"
-                  alt="EZVIZ WiFi Nugegoda"
+                  alt="EZVIZWIFI Nugegoda"
                   className="h-9 w-auto object-contain mix-blend-lighten select-none"
                 />
               </a>
-              <p className="mt-2.5 max-w-sm text-xs leading-relaxed text-slate-400">
-                Genuine EZVIZ smart Wi-Fi, 4G, and dual-lens security cameras
-                with local warranty and islandwide Sri Lanka delivery.
+              <p className="mt-2.5 max-w-md text-xs leading-relaxed text-slate-400">
+                {OFFICIAL_BUSINESS_INFO.businessName} — Genuine EZVIZ smart
+                Wi-Fi, 4G, and dual-lens security cameras with 2-Year Warranty
+                and islandwide Sri Lanka delivery.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 sm:gap-6">
               {/* Column 1: Shop */}
               <div>
                 <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
                   Shop
                 </h3>
-              <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
-                <li>
-                  <a
-                    href="#/products"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateProducts('all');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    All Cameras
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#/products?category=outdoor-ptz"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateProducts('outdoor-ptz');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    Outdoor Pan &amp; Tilt
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#/products?category=dual-bullet"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateProducts('dual-bullet');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    Dual-Lens Series
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#/products?category=solar-battery"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateProducts('solar-battery');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    Solar &amp; Battery Kits
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#/products?category=memory-cards"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateProducts('memory-cards');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    Memory Cards
-                  </a>
-                </li>
-              </ul>
-            </div>
+                <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
+                  <li>
+                    <a
+                      href="#/products"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateProducts('all');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      All Cameras
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#/products?category=outdoor-ptz"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateProducts('outdoor-ptz');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      Outdoor Pan &amp; Tilt
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#/products?category=dual-bullet"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateProducts('dual-bullet');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      Dual-Lens Series
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#/products?category=solar-battery"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateProducts('solar-battery');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      Solar &amp; Battery Kits
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#/products?category=memory-cards"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateProducts('memory-cards');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      Memory Cards
+                    </a>
+                  </li>
+                </ul>
+              </div>
 
-            {/* Column 2: Support */}
-            <div>
-              <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
-                Support
-              </h3>
-              <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
-                <li>
-                  <a
-                    href="#advantages"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateHome('advantages');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    2-Year Local Warranty
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#features"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateHome('features');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    Camera Features
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#reviews"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigateHome('reviews');
-                    }}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    Customer Reviews
-                  </a>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenLogoKit}
-                    className="text-left transition-colors hover:text-cyan-300"
-                  >
-                    Brand Logo Kit
-                  </button>
-                </li>
-              </ul>
-            </div>
+              {/* Column 2: Policies */}
+              <div data-testid="footer-policies-column">
+                <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
+                  Policies
+                </h3>
+                <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
+                  {LEGAL_POLICY_LINKS.map((policyLink) => (
+                    <li key={policyLink.id}>
+                      <a
+                        href={policyLink.path}
+                        data-testid={`footer-policy-${policyLink.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigatePolicy(policyLink.id);
+                        }}
+                        className="transition-colors hover:text-cyan-300"
+                      >
+                        {policyLink.footerLabel}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-            {/* Column 3: Contact Us */}
-            <div className="col-span-2 sm:col-span-1">
-              <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
-                Contact Us
-              </h3>
-              <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
-                <li className="leading-snug text-slate-300">
-                  {STORE_INFO.addressLine1}
-                </li>
-                <li>
-                  <a
-                    href={`tel:${STORE_INFO.displayPhone.replace(/\s+/g, '')}`}
-                    className="font-mono text-xs sm:text-sm tabular-nums transition-colors hover:text-cyan-300"
-                  >
-                    {STORE_INFO.displayPhone}
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href={`mailto:${STORE_INFO.email}`}
-                    className="transition-colors hover:text-cyan-300"
-                  >
-                    {STORE_INFO.email}
-                  </a>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenContact}
-                    className="text-left text-cyan-300 transition-colors hover:text-white"
-                  >
-                    WhatsApp Sales Desk
-                  </button>
-                </li>
-              </ul>
-            </div>
+              {/* Column 3: Support */}
+              <div>
+                <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
+                  Support
+                </h3>
+                <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
+                  <li>
+                    <a
+                      href="/refund-policy"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigatePolicy('refund-policy');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      2-Year Local Warranty
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#features"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateHome('features');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      Camera Features
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#reviews"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateHome('reviews');
+                      }}
+                      className="transition-colors hover:text-cyan-300"
+                    >
+                      Customer Reviews
+                    </a>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={onOpenLogoKit}
+                      className="text-left transition-colors hover:text-cyan-300"
+                    >
+                      Brand Logo Kit
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Column 4: Contact Us */}
+              <div data-testid="footer-contact-column">
+                <h3 className="text-xs font-semibold tracking-[0.12em] text-white">
+                  Contact Us
+                </h3>
+                <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
+                  <li className="font-medium leading-snug text-white">
+                    {OFFICIAL_BUSINESS_INFO.businessName}
+                  </li>
+                  <li className="leading-snug text-slate-300">
+                    {OFFICIAL_BUSINESS_INFO.addressShort}
+                  </li>
+                  <li>
+                    <a
+                      href={OFFICIAL_BUSINESS_INFO.phoneTelHref}
+                      data-testid="footer-phone-link"
+                      className="font-mono text-xs sm:text-sm tabular-nums text-slate-200 transition-colors hover:text-cyan-300"
+                    >
+                      {OFFICIAL_BUSINESS_INFO.phoneLocal}
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href={OFFICIAL_BUSINESS_INFO.emailHref}
+                      data-testid="footer-email-link"
+                      className="break-all transition-colors hover:text-cyan-300"
+                    >
+                      {OFFICIAL_BUSINESS_INFO.email}
+                    </a>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={onOpenContact}
+                      data-testid="footer-whatsapp-text-btn"
+                      className="whitespace-nowrap text-left text-[13px] text-cyan-300 transition-colors hover:text-white"
+                    >
+                      WhatsApp · {STORE_INFO.displayPhone}
+                    </button>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
 
           {/* Right: Newsletter Subscription Block */}
-          <div className="lg:col-span-5 lg:pl-4">
-            <h3 className="font-serif-editorial text-3xl font-light leading-tight tracking-[-0.01em] text-white sm:text-[34px]">
+          <div className="lg:col-span-4 lg:pl-2">
+            <h3 className="font-serif-editorial text-3xl font-light leading-tight tracking-[-0.01em] text-white sm:text-[32px]">
               Subscribe to get Our Newsletter
             </h3>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
@@ -294,7 +329,7 @@ export function LuxuryHorizonFooter({
                     setEmail(e.target.value);
                     if (errorMsg) setErrorMsg(null);
                   }}
-                  placeholder="Enter your email address"
+                  placeholder="Enter your email"
                   autoComplete="email"
                   className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm text-[#05080F] placeholder:text-slate-500 focus:outline-none"
                 />
@@ -332,49 +367,42 @@ export function LuxuryHorizonFooter({
           </div>
         </ScrollReveal>
 
-        {/* Optional expandable inline Terms / Privacy note so legal links work cleanly */}
-        {activeLegal ? (
-          <div className="mt-8 flex items-start justify-between gap-4 rounded-2xl border border-white/12 bg-[#0A1324]/85 px-5 py-4 text-xs leading-relaxed text-slate-300 backdrop-blur-xl">
-            <p>
-              {activeLegal === 'terms'
-                ? 'Terms of Service: All EZVIZ cameras supplied by EZVIZ WiFi.lk (75A Mirihana Rd, Nugegoda) include an official 2-year local hardware replacement warranty against manufacturing defects. Same-day Colombo dispatch applies to confirmed orders placed before 3:00 PM.'
-                : 'Privacy Policy: We use your contact details solely to process orders, schedule certified installations, and send product updates when requested. Camera cloud footage remains encrypted inside your private EZVIZ account.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setActiveLegal(null)}
-              aria-label="Close legal summary"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-slate-300 hover:border-white/40 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
-
-        {/* THIN HORIZONTAL DIVIDER ROW: Copyright + Terms/Privacy Left, Payment Methods Center, Social Icons Right */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-5 border-t border-white/[0.1] py-6 text-xs text-slate-400 lg:flex-row">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 lg:justify-start">
-            <span className="text-slate-300">© 2026 EZVIZ WiFi.lk</span>
-            <button
-              type="button"
-              onClick={() =>
-                setActiveLegal((prev) => (prev === 'terms' ? null : 'terms'))
-              }
+        {/* THIN HORIZONTAL DIVIDER ROW: Copyright + Policy Links Left, Payment Methods Center, Social Icons Right */}
+        <div className="mt-14 flex flex-col items-center justify-between gap-5 border-t border-white/[0.1] py-6 text-xs text-slate-400 xl:flex-row">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 xl:justify-start">
+            <span className="text-slate-300">
+              © 2026 {OFFICIAL_BUSINESS_INFO.businessName}
+            </span>
+            <a
+              href="/refund-policy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePolicy('refund-policy');
+              }}
               className="transition-colors hover:text-white"
             >
-              Terms
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setActiveLegal((prev) =>
-                  prev === 'privacy' ? null : 'privacy'
-                )
-              }
+              Refund Policy
+            </a>
+            <a
+              href="/privacy-policy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePolicy('privacy-policy');
+              }}
               className="transition-colors hover:text-white"
             >
               Privacy
-            </button>
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePolicy('terms');
+              }}
+              className="transition-colors hover:text-white"
+            >
+              Terms
+            </a>
           </div>
 
           {/* Refined Non-Interactive Dark-Glass Payment Trust Badges */}

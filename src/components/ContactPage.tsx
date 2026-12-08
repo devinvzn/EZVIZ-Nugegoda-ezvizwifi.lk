@@ -13,11 +13,12 @@ import {
 } from 'lucide-react';
 import {
   buildContactInquirySummary,
+  CONTACT_ADDRESS_SHORT,
   CONTACT_BUSINESS_HOURS,
+  CONTACT_BUSINESS_NAME,
   CONTACT_EMAIL,
   CONTACT_FAQ_ITEMS,
   CONTACT_HOTLINE_DISPLAY,
-  CONTACT_SERVICE_AREA,
   CONTACT_WHATSAPP_DISPLAY,
   ContactFormErrors,
   ContactFormValues,
@@ -155,12 +156,11 @@ function ContactSpotlightCard({
 
   return (
     <motion.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.62,
-        delay: prefersReducedMotion ? 0 : index * 0.07,
+        duration: 0.45,
+        delay: prefersReducedMotion ? 0 : index * 0.05,
         ease: CINEMATIC_EASE,
       }}
     >
@@ -293,7 +293,7 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
           transition={{ duration: 0.6, ease: CINEMATIC_EASE }}
           className="font-mono text-[11px] font-medium uppercase tracking-[0.24em] text-cyan-300/90"
         >
-          Contact &amp; Technical Support
+          {CONTACT_BUSINESS_NAME} · Contact &amp; Support
         </motion.p>
 
         <h1
@@ -333,7 +333,9 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
           className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-slate-300/85 sm:text-base"
         >
           Need help choosing the right EZVIZ camera, checking stock, or setting
-          up your device? Our team is ready to help.
+          up your device? Visit {CONTACT_BUSINESS_NAME} at{' '}
+          {CONTACT_ADDRESS_SHORT} ({CONTACT_BUSINESS_HOURS}) or reach our team
+          directly.
         </motion.p>
       </section>
 
@@ -372,8 +374,8 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
               icon={<Phone className="h-5 w-5" aria-hidden="true" />}
               eyebrow="Call / Hotline"
               title={CONTACT_HOTLINE_DISPLAY}
-              subtitle={CONTACT_BUSINESS_HOURS}
-              actionLabel="Call EZVIZ WiFi.lk Hotline"
+              subtitle={`${CONTACT_BUSINESS_HOURS} (9:00 AM – 8:00 PM)`}
+              actionLabel={`Call ${CONTACT_BUSINESS_NAME} at ${CONTACT_HOTLINE_DISPLAY}`}
               href="tel:+94742854085"
               prefersReducedMotion={prefersReducedMotion}
             />
@@ -384,7 +386,7 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
               icon={<Mail className="h-5 w-5" aria-hidden="true" />}
               eyebrow="Email Support"
               title={CONTACT_EMAIL}
-              subtitle="Order updates, technical documentation & dealer quotations."
+              subtitle="Order updates, warranty support & dealer quotations."
               actionLabel={`Email ${CONTACT_EMAIL}`}
               href={`mailto:${CONTACT_EMAIL}`}
               prefersReducedMotion={prefersReducedMotion}
@@ -394,10 +396,10 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
               testId="contact-card-location"
               index={3}
               icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
-              eyebrow="Location / Service Area"
-              title={CONTACT_SERVICE_AREA}
-              subtitle="Dispatched sealed from Nugegoda with tracked 24–48h nationwide courier."
-              actionLabel="View islandwide delivery details"
+              eyebrow={`Showroom · ${CONTACT_BUSINESS_NAME}`}
+              title={CONTACT_ADDRESS_SHORT}
+              subtitle={`${CONTACT_BUSINESS_HOURS} · Walk-in pickup & islandwide Sri Lanka delivery.`}
+              actionLabel="View showroom and delivery details"
               prefersReducedMotion={prefersReducedMotion}
               onAction={() => scrollToFaq('islandwide-delivery')}
             />
@@ -409,7 +411,7 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
             >
               <div className="min-w-0">
                 <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#00d4ff]/90">
-                  Nugegoda Showroom Social
+                  {CONTACT_BUSINESS_NAME}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-300">
                   Follow EZVIZ WiFi.lk updates &amp; offers
@@ -480,10 +482,9 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
 
           {/* RIGHT COLUMN: Luxury Dark Glassmorphism Contact Form */}
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.72, delay: 0.1, ease: CINEMATIC_EASE }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.08, ease: CINEMATIC_EASE }}
             className="relative overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#08101E]/85 p-6 backdrop-blur-2xl shadow-[0_32px_80px_-20px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.11)] sm:p-8 lg:col-span-7 lg:p-9"
           >
             {/* Specular cyan hairline top accent */}
@@ -662,7 +663,7 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
                           onChange={(e) =>
                             handleFieldChange('phone', e.target.value)
                           }
-                          placeholder="+94 7X XXX XXXX"
+                          placeholder="074 285 4085"
                           autoComplete="tel"
                           aria-invalid={Boolean(errors.phone)}
                           className={`${inputBaseClass} ${
@@ -828,13 +829,7 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
         aria-labelledby="contact-faq-heading"
         className="relative z-10 mx-auto max-w-[900px] px-4 pb-24 pt-20 sm:px-6 sm:pb-28 sm:pt-24 lg:px-8"
       >
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.7, ease: CINEMATIC_EASE }}
-          className="text-center"
-        >
+        <div className="text-center">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-300/90">
             Support Knowledge Base
           </p>
@@ -849,23 +844,15 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
             Quick answers on genuine EZVIZ warranties, islandwide delivery,
             storage options, and effortless mobile app setup.
           </p>
-        </motion.div>
+        </div>
 
         <div className="mt-11 space-y-3.5">
-          {CONTACT_FAQ_ITEMS.map((item, idx) => {
+          {CONTACT_FAQ_ITEMS.map((item) => {
             const isExpanded = openFaqId === item.id;
             return (
-              <motion.div
+              <div
                 key={item.id}
                 data-testid={`contact-faq-${item.id}`}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{
-                  duration: 0.55,
-                  delay: prefersReducedMotion ? 0 : idx * 0.05,
-                  ease: CINEMATIC_EASE,
-                }}
                 className={`overflow-hidden rounded-2xl border backdrop-blur-xl transition-all duration-300 ${
                   isExpanded
                     ? 'border-cyan-300/45 bg-[#0A1426]/90 shadow-[0_0_34px_rgba(34,211,238,0.16),inset_0_1px_0_rgba(165,243,252,0.16)]'
@@ -934,7 +921,7 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
                     </motion.div>
                   ) : null}
                 </AnimatePresence>
-              </motion.div>
+              </div>
             );
           })}
         </div>

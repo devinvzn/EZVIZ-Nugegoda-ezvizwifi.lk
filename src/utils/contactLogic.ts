@@ -1,8 +1,11 @@
-export const CONTACT_WHATSAPP_DISPLAY = '+94 7X XXX XXXX';
-export const CONTACT_HOTLINE_DISPLAY = '+94 7X XXX XXXX';
-export const CONTACT_BUSINESS_HOURS = 'Mon–Sat, 9:00 AM – 7:00 PM';
-export const CONTACT_EMAIL = 'support@ezvizwifi.lk';
-export const CONTACT_SERVICE_AREA = 'Islandwide Delivery Across Sri Lanka';
+export const CONTACT_BUSINESS_NAME = 'EZVIZWIFI Nugegoda';
+export const CONTACT_ADDRESS_SHORT = '75A Mirihana Rd, Nugegoda 10250';
+export const CONTACT_ADDRESS_FULL = '75A Mirihana Rd, Nugegoda 10250, Sri Lanka';
+export const CONTACT_WHATSAPP_DISPLAY = '074 285 4085 (+94 74 285 4085)';
+export const CONTACT_HOTLINE_DISPLAY = '074 285 4085';
+export const CONTACT_BUSINESS_HOURS = 'Open daily until 8:00 PM';
+export const CONTACT_EMAIL = 'info@ezvizwifi.lk';
+export const CONTACT_SERVICE_AREA = '75A Mirihana Rd, Nugegoda 10250';
 
 export const INQUIRY_TYPE_OPTIONS = [
   'Product Recommendation',
@@ -40,7 +43,7 @@ export const CONTACT_FAQ_ITEMS: readonly ContactFaqItem[] = [
     id: 'payment-delivery-methods',
     question: 'What payment and delivery methods do you accept?',
     answer:
-      'You can pay via Credit / Debit Card (Visa & Mastercard), KOKO Pay (3 interest-free installments), or Bank Transfer anywhere across Sri Lanka. Prefer paying and collecting in person? Simply choose Store Pickup at checkout to pay at store and collect your sealed EZVIZ camera directly from our Nugegoda showroom.',
+      'We accept secure online Credit / Debit Cards (Visa & Mastercard) and LankaQR via PayHere, as well as Direct Bank Transfer across Sri Lanka (Cash on Delivery / COD is not available). Prefer collecting in person? Visit EZVIZWIFI Nugegoda at 75A Mirihana Rd, Nugegoda 10250 (open daily until 8:00 PM) for showroom pickup.',
   },
   {
     id: 'genuine-warranty',

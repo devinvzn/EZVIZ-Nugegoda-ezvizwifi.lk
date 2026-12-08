@@ -1,8 +1,9 @@
 export type PaymentMethodId =
   | 'visa'
   | 'mastercard'
-  | 'koko'
+  | 'lankaqr'
   | 'bank-transfer'
+  | 'koko'
   | 'pay-at-store';
 
 export interface PaymentMethodBadge {
@@ -16,23 +17,28 @@ export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
   {
     id: 'visa',
     label: 'Visa',
-    ariaLabel: 'Visa accepted',
+    ariaLabel: 'Visa accepted via PayHere',
   },
   {
     id: 'mastercard',
     label: 'Mastercard',
-    ariaLabel: 'Mastercard accepted',
+    ariaLabel: 'Mastercard accepted via PayHere',
+  },
+  {
+    id: 'lankaqr',
+    label: 'LankaQR',
+    ariaLabel: 'LankaQR accepted via PayHere',
+  },
+  {
+    id: 'bank-transfer',
+    label: 'Bank Transfer',
+    ariaLabel: 'Bank Transfer accepted',
   },
   {
     id: 'koko',
     label: 'KOKO',
     ariaLabel: 'KOKO 3x interest-free installments accepted',
     logoSrc: '/images/koko-logo.png',
-  },
-  {
-    id: 'bank-transfer',
-    label: 'Bank Transfer',
-    ariaLabel: 'Bank Transfer accepted',
   },
   {
     id: 'pay-at-store',
@@ -44,8 +50,9 @@ export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
 export const PAYMENT_BADGE_LABELS = [
   'Visa',
   'Mastercard',
-  'KOKO',
+  'LankaQR',
   'Bank Transfer',
+  'KOKO',
   'Pay at Store',
 ] as const;
 

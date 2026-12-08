@@ -36,7 +36,15 @@ const sampleProduct: Product = {
 };
 
 test('every static route has unique SEO title <= 60 chars, description <= 160 chars, and Sri Lankan local keywords', () => {
-  const routes = ['home', 'products', 'about', 'contact'] as const;
+  const routes = [
+    'home',
+    'products',
+    'about',
+    'contact',
+    'refund-policy',
+    'privacy-policy',
+    'terms',
+  ] as const;
   const metas = routes.map((page) => buildPageSeoMeta({ page }));
 
   const uniqueTitles = new Set(metas.map((m) => m.title));
@@ -64,9 +72,16 @@ test('every static route has unique SEO title <= 60 chars, description <= 160 ch
   assert.match(combinedCopy, /Smart Home Security/i);
   assert.match(combinedCopy, /CCTV Price in Sri Lanka/i);
 
-  // Contact page embeds FAQPage JSON-LD
+  // Contact page embeds FAQPage JSON-LD and updated LocalBusiness schema
   const contactMeta = buildPageSeoMeta({ page: 'contact' });
   assert.ok(contactMeta.jsonLd.some((schema) => schema['@type'] === 'FAQPage'));
+  const storeLd = contactMeta.jsonLd.find(
+    (schema) => schema['@type'] === 'ElectronicsStore'
+  ) as Record<string, unknown> | undefined;
+  assert.ok(storeLd);
+  assert.equal(storeLd.name, 'EZVIZWIFI Nugegoda');
+  assert.match(String(storeLd.paymentAccepted), /LankaQR/i);
+  assert.match(String(storeLd.paymentAccepted), /PayHere/i);
 });
 
 test('PDP SEO meta enforces <= 60 char title, <= 160 char description, live LKR price, and Product JSON-LD', () => {

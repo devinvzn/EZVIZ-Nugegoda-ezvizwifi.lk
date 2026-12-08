@@ -31,8 +31,8 @@ export interface BuildPageSeoInput {
   origin?: string;
 }
 
-const SITE_NAME = 'EZVIZ WiFi Nugegoda';
-const DEFAULT_ORIGIN = 'https://ezvizwifi.lk';
+const SITE_NAME = 'EZVIZWIFI Nugegoda';
+const DEFAULT_ORIGIN = 'https://www.ezvizwifi.lk';
 const DEFAULT_OG_IMAGE = '/logo.png';
 
 const CATEGORY_DESCRIPTOR_MAP: Record<ProductCategory, string> = {
@@ -139,7 +139,8 @@ function buildLocalBusinessSchema(origin: string): Record<string, unknown> {
     email: STORE_INFO.email,
     priceRange: 'LKR',
     currenciesAccepted: 'LKR',
-    paymentAccepted: 'Visa, Mastercard, KOKO Pay, Bank Transfer, Store Pickup',
+    paymentAccepted:
+      'Visa, Mastercard, LankaQR, PayHere, Bank Transfer, KOKO Pay, Store Pickup',
     address: {
       '@type': 'PostalAddress',
       streetAddress: '75A Mirihana Rd',
@@ -162,9 +163,10 @@ function buildLocalBusinessSchema(origin: string): Record<string, unknown> {
           'Thursday',
           'Friday',
           'Saturday',
+          'Sunday',
         ],
         opens: '09:00',
-        closes: '19:00',
+        closes: '20:00',
       },
     ],
   };
@@ -335,6 +337,57 @@ export function buildPageSeoMeta({
       ogSiteName: SITE_NAME,
       canonicalPath: '/contact',
       jsonLd: [faqSchema, localBusiness],
+    };
+  }
+
+  if (page === 'refund-policy') {
+    const title = 'Return, Refund & Warranty Policy | EZVIZWIFI Nugegoda';
+    const description =
+      'Review our 7-day DOA/sealed return window, 2-Year EZVIZ camera warranty, and 5–10 business day refund processing via PayHere or bank transfer at ezvizwifi.lk.';
+    return {
+      title,
+      description,
+      ogType: 'website',
+      ogTitle: title,
+      ogDescription: description,
+      ogImage: DEFAULT_OG_IMAGE,
+      ogSiteName: SITE_NAME,
+      canonicalPath: '/refund-policy',
+      jsonLd: [localBusiness],
+    };
+  }
+
+  if (page === 'privacy-policy') {
+    const title = 'Privacy Policy | EZVIZWIFI Nugegoda Sri Lanka';
+    const description =
+      'Learn how EZVIZWIFI Nugegoda protects your personal data, secures online Visa, Mastercard & LankaQR payments via PayHere, and handles order information.';
+    return {
+      title,
+      description,
+      ogType: 'website',
+      ogTitle: title,
+      ogDescription: description,
+      ogImage: DEFAULT_OG_IMAGE,
+      ogSiteName: SITE_NAME,
+      canonicalPath: '/privacy-policy',
+      jsonLd: [localBusiness],
+    };
+  }
+
+  if (page === 'terms') {
+    const title = 'Terms & Conditions | EZVIZWIFI Nugegoda Sri Lanka';
+    const description =
+      'Terms & Conditions for ezvizwifi.lk covering LKR pricing, PayHere Card/LankaQR & Bank Transfer payments (no COD), delivery, warranty & Sri Lankan law.';
+    return {
+      title,
+      description,
+      ogType: 'website',
+      ogTitle: title,
+      ogDescription: description,
+      ogImage: DEFAULT_OG_IMAGE,
+      ogSiteName: SITE_NAME,
+      canonicalPath: '/terms',
+      jsonLd: [localBusiness],
     };
   }
 

@@ -93,7 +93,7 @@ export interface CustomerReview {
 }
 
 export const STORE_INFO = {
-  brandName: 'EZVIZ Nugegoda',
+  brandName: 'EZVIZWIFI Nugegoda',
   domain: 'ezvizwifi.lk',
   whatsappNumber: '94742854085',
   displayPhone: '074 285 4085',
@@ -101,8 +101,8 @@ export const STORE_INFO = {
   email: 'info@ezvizwifi.lk',
   addressLine1: '75A Mirihana Rd, Nugegoda 10250',
   addressLine2: 'Walk-in showroom & stock pickup',
-  hoursWeekday: 'Mon – Sat: 9:30 AM – 7:00 PM',
-  hoursSunday: 'Sunday: 10:30 AM – 4:00 PM (Pre-arranged pickup)',
+  hoursWeekday: 'Open daily until 8:00 PM',
+  hoursSunday: 'Open daily · 9:00 AM – 8:00 PM',
   bankDetails: {
     bankName: 'Commercial Bank of Ceylon PLC',
     branch: 'Nugegoda Super Grade Branch',

@@ -225,9 +225,29 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
     section: 'contact-faq',
   });
 
+  assert.deepEqual(parseStoreHash('#/refund-policy'), {
+    page: 'refund-policy',
+    category: 'all',
+  });
+  assert.deepEqual(parseStoreHash('/privacy-policy'), {
+    page: 'privacy-policy',
+    category: 'all',
+  });
+  assert.deepEqual(parseStoreHash('#/terms'), {
+    page: 'terms',
+    category: 'all',
+  });
+  assert.deepEqual(parseStoreHash('/terms-and-conditions'), {
+    page: 'terms',
+    category: 'all',
+  });
+
   assert.equal(buildStoreHash({ page: 'home' }), '#/');
   assert.equal(buildStoreHash({ page: 'about' }), '#/about');
   assert.equal(buildStoreHash({ page: 'contact' }), '#/contact');
+  assert.equal(buildStoreHash({ page: 'refund-policy' }), '#/refund-policy');
+  assert.equal(buildStoreHash({ page: 'privacy-policy' }), '#/privacy-policy');
+  assert.equal(buildStoreHash({ page: 'terms' }), '#/terms');
   assert.equal(
     buildStoreHash({ page: 'contact', section: 'contact-faq' }),
     '#/contact?section=contact-faq'

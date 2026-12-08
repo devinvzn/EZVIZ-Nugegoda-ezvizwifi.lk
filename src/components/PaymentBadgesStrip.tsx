@@ -65,6 +65,54 @@ function PaymentBadgeMark({ id, compact = false }: { id: PaymentMethodId; compac
         </svg>
       );
 
+    case 'lankaqr':
+      return (
+        <svg
+          viewBox="0 0 16 16"
+          width="14"
+          height="14"
+          fill="none"
+          aria-hidden="true"
+          className={compact ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
+        >
+          <rect
+            x="1.75"
+            y="1.75"
+            width="4.5"
+            height="4.5"
+            rx="0.9"
+            stroke="#38BDF8"
+            strokeWidth="1.4"
+          />
+          <rect x="3.35" y="3.35" width="1.3" height="1.3" fill="#38BDF8" />
+          <rect
+            x="9.75"
+            y="1.75"
+            width="4.5"
+            height="4.5"
+            rx="0.9"
+            stroke="#34D399"
+            strokeWidth="1.4"
+          />
+          <rect x="11.35" y="3.35" width="1.3" height="1.3" fill="#34D399" />
+          <rect
+            x="1.75"
+            y="9.75"
+            width="4.5"
+            height="4.5"
+            rx="0.9"
+            stroke="#F59E0B"
+            strokeWidth="1.4"
+          />
+          <rect x="3.35" y="11.35" width="1.3" height="1.3" fill="#F59E0B" />
+          <path
+            d="M9.75 9.75h1.8v1.8h-1.8zM12.45 9.75h1.8v1.8h-1.8zM9.75 12.45h1.8v1.8h-1.8zM12.45 12.45h1.8v1.8h-1.8z"
+            fill="#E2E8F0"
+            fillOpacity="0.9"
+          />
+        </svg>
+      );
+
     case 'koko':
       return (
         <img
@@ -137,13 +185,13 @@ export function PaymentBadgesStrip({
   const isPdp = variant === 'pdp';
   const isCart = variant === 'cart';
   const layoutClass = isPdp
-    ? 'flex-wrap lg:flex-nowrap gap-1.5 lg:gap-1.5'
+    ? 'flex-wrap gap-1.5'
     : isCart
       ? 'flex-wrap gap-1.5'
       : 'flex-wrap gap-2';
 
   const pillSizeClass = isPdp
-    ? 'h-6.5 gap-1 px-2 lg:px-1.5 xl:px-2 text-[10px]'
+    ? 'h-6.5 gap-1 px-2 text-[10px]'
     : isCart
       ? 'h-6.5 gap-1.5 px-2.5 text-[10.5px]'
       : 'h-7 gap-1.5 px-2.5 text-[11px]';

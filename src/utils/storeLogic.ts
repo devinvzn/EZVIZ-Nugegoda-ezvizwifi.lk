@@ -1,6 +1,14 @@
 import { CATEGORY_OPTIONS, Product, ProductCategory, STORE_INFO } from '../data/products';
 
-export type StorePage = 'home' | 'products' | 'product' | 'about' | 'contact';
+export type StorePage =
+  | 'home'
+  | 'products'
+  | 'product'
+  | 'about'
+  | 'contact'
+  | 'refund-policy'
+  | 'privacy-policy'
+  | 'terms';
 
 export interface StoreRoute {
   page: StorePage;
@@ -15,6 +23,30 @@ export function parseStoreHash(rawHash: string): StoreRoute {
   const cleaned = rawHash.replace(/^#/, '').trim();
   if (!cleaned || cleaned === '/' || cleaned === 'top') {
     return { page: 'home', category: 'all' };
+  }
+
+  const [pathOnly] = cleaned.split('?');
+  const normalizedPath = pathOnly.replace(/^\/+|\/+$/g, '').toLowerCase();
+
+  if (
+    normalizedPath === 'refund-policy' ||
+    normalizedPath === 'return-policy' ||
+    normalizedPath === 'returns-policy' ||
+    normalizedPath === 'warranty-policy'
+  ) {
+    return { page: 'refund-policy', category: 'all' };
+  }
+
+  if (normalizedPath === 'privacy-policy' || normalizedPath === 'privacy') {
+    return { page: 'privacy-policy', category: 'all' };
+  }
+
+  if (
+    normalizedPath === 'terms' ||
+    normalizedPath === 'terms-and-conditions' ||
+    normalizedPath === 'terms-of-service'
+  ) {
+    return { page: 'terms', category: 'all' };
   }
 
   if (
@@ -88,6 +120,15 @@ export function buildStoreHash(route: {
   productId?: string;
   section?: string;
 }): string {
+  if (route.page === 'refund-policy') {
+    return '#/refund-policy';
+  }
+  if (route.page === 'privacy-policy') {
+    return '#/privacy-policy';
+  }
+  if (route.page === 'terms') {
+    return '#/terms';
+  }
   if (route.page === 'about') {
     return '#/about';
   }

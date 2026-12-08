@@ -2,13 +2,26 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildContactInquirySummary,
+  CONTACT_ADDRESS_SHORT,
+  CONTACT_BUSINESS_HOURS,
+  CONTACT_BUSINESS_NAME,
+  CONTACT_EMAIL,
   CONTACT_FAQ_ITEMS,
+  CONTACT_HOTLINE_DISPLAY,
   INQUIRY_TYPE_OPTIONS,
   INITIAL_CONTACT_FORM,
   validateContactForm,
 } from './contactLogic';
 
 describe('contactLogic validation and datasets', () => {
+  it('matches official Google Business Profile details for EZVIZWIFI Nugegoda', () => {
+    assert.equal(CONTACT_BUSINESS_NAME, 'EZVIZWIFI Nugegoda');
+    assert.equal(CONTACT_ADDRESS_SHORT, '75A Mirihana Rd, Nugegoda 10250');
+    assert.equal(CONTACT_HOTLINE_DISPLAY, '074 285 4085');
+    assert.equal(CONTACT_EMAIL, 'info@ezvizwifi.lk');
+    assert.equal(CONTACT_BUSINESS_HOURS, 'Open daily until 8:00 PM');
+  });
+
   it('provides all 5 required inquiry types and core FAQ questions', () => {
     assert.deepEqual(INQUIRY_TYPE_OPTIONS, [
       'Product Recommendation',

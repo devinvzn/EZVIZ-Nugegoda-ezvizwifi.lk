@@ -22,8 +22,10 @@ import { ProductsPage } from './components/ProductsPage';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
+import { LegalPolicyPage } from './components/LegalPolicyPage';
 import { CartDrawer } from './components/CartDrawer';
 import { WhatsAppPreviewModal } from './components/WhatsAppPreviewModal';
+import { isLegalPolicyPage, LegalPolicyPageId } from './data/legalPolicies';
 import { CartProvider, useCart } from './context/CartContext';
 import {
   DEFAULT_SHOPIFY_STORE_DOMAIN,
@@ -43,7 +45,7 @@ import {
 import { SnowfallEffect } from './components/SnowfallEffect';
 import { trackMetaPageView } from './utils/metaPixel';
 
-function resolveInitialRoute() {
+function resolveRouteFromLocation() {
   if (typeof window === 'undefined') {
     return { page: 'home' as StorePage, category: 'all' as const };
   }
@@ -53,6 +55,15 @@ function resolveInitialRoute() {
   const path = window.location.pathname.replace(/\/+$/, '');
   const lowerPath = path.toLowerCase();
   if (
+    lowerPath === '/refund-policy' ||
+    lowerPath === '/return-policy' ||
+    lowerPath === '/returns-policy' ||
+    lowerPath === '/warranty-policy' ||
+    lowerPath === '/privacy-policy' ||
+    lowerPath === '/privacy' ||
+    lowerPath === '/terms' ||
+    lowerPath === '/terms-and-conditions' ||
+    lowerPath === '/terms-of-service' ||
     lowerPath === '/about' ||
     lowerPath === '/contact' ||
     lowerPath === '/support' ||
@@ -78,7 +89,7 @@ function StorefrontShell({
   shopifyStatus,
   onRetrySync,
 }: StorefrontShellProps) {
-  const initialRoute = resolveInitialRoute();
+  const initialRoute = resolveRouteFromLocation();
   const { totalQuantity, openCart, addItem } = useCart();
 
   const [currentPage, setCurrentPage] = useState<StorePage>(initialRoute.page);
@@ -108,10 +119,10 @@ function StorefrontShell({
   }, []);
 
   useEffect(() => {
-    const handleHashChange = () => {
-      const next = parseStoreHash(window.location.hash);
+    const syncRouteFromBrowser = () => {
+      const next = resolveRouteFromLocation();
       setCurrentPage(next.page);
-      if (next.page === 'about') {
+      if (isLegalPolicyPage(next.page) || next.page === 'about') {
         window.scrollTo({ top: 0, behavior: 'auto' });
       } else if (next.page === 'contact') {
         if (next.section) {
@@ -140,76 +151,94 @@ function StorefrontShell({
       }
     };
 
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('hashchange', syncRouteFromBrowser);
+    window.addEventListener('popstate', syncRouteFromBrowser);
+    return () => {
+      window.removeEventListener('hashchange', syncRouteFromBrowser);
+      window.removeEventListener('popstate', syncRouteFromBrowser);
+    };
   }, []);
 
-  const navigateHome = useCallback((section?: string) => {
-    setCurrentPage('home');
-    const nextHash = buildStoreHash({ page: 'home', section });
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
-    }
-    if (section) {
-      window.setTimeout(() => {
-        document
-          .getElementById(section)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 40);
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  const pushHashRoute = useCallback((nextHash: string) => {
+    const targetUrl = `/${nextHash}`;
+    if (
+      window.location.pathname !== '/' ||
+      window.location.hash !== nextHash
+    ) {
+      window.history.pushState(null, '', targetUrl);
     }
   }, []);
+
+  const navigateHome = useCallback(
+    (section?: string) => {
+      setCurrentPage('home');
+      const nextHash = buildStoreHash({ page: 'home', section });
+      pushHashRoute(nextHash);
+      if (section) {
+        window.setTimeout(() => {
+          document
+            .getElementById(section)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 40);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [pushHashRoute]
+  );
 
   const navigateAbout = useCallback(() => {
     setCurrentPage('about');
-    const nextHash = buildStoreHash({ page: 'about' });
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
+    pushHashRoute(buildStoreHash({ page: 'about' }));
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pushHashRoute]);
+
+  const navigateContact = useCallback(
+    (section?: string) => {
+      setCurrentPage('contact');
+      pushHashRoute(buildStoreHash({ page: 'contact', section }));
+      if (section) {
+        window.setTimeout(() => {
+          document
+            .getElementById(section)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 90);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [pushHashRoute]
+  );
+
+  const navigatePolicy = useCallback((policy: LegalPolicyPageId) => {
+    setCurrentPage(policy);
+    const targetPath = `/${policy}`;
+    if (window.location.pathname !== targetPath || window.location.hash) {
+      window.history.pushState(null, '', targetPath);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
-
-  const navigateContact = useCallback((section?: string) => {
-    setCurrentPage('contact');
-    const nextHash = buildStoreHash({ page: 'contact', section });
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
-    }
-    if (section) {
-      window.setTimeout(() => {
-        document
-          .getElementById(section)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 90);
-    } else {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
   }, []);
 
   const navigateProducts = useCallback(
     (category: 'all' | ProductCategory = 'all') => {
       setSelectedCategory(category);
       setCurrentPage('products');
-      const nextHash = buildStoreHash({ page: 'products', category });
-      if (window.location.hash !== nextHash) {
-        window.history.pushState(null, '', nextHash);
-      }
+      pushHashRoute(buildStoreHash({ page: 'products', category }));
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    []
+    [pushHashRoute]
   );
 
-  const navigateProduct = useCallback((product: Product) => {
-    const handle = getProductHandle(product);
-    setActiveProductId(handle);
-    setCurrentPage('product');
-    const nextHash = buildStoreHash({ page: 'product', productId: handle });
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  const navigateProduct = useCallback(
+    (product: Product) => {
+      const handle = getProductHandle(product);
+      setActiveProductId(handle);
+      setCurrentPage('product');
+      pushHashRoute(buildStoreHash({ page: 'product', productId: handle }));
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [pushHashRoute]
+  );
 
   const navigateProductByHandleOrId = useCallback(
     (handleOrId: string) => {
@@ -317,7 +346,8 @@ function StorefrontShell({
     currentPage === 'about' ||
     currentPage === 'contact' ||
     currentPage === 'products' ||
-    currentPage === 'product';
+    currentPage === 'product' ||
+    isLegalPolicyPage(currentPage);
 
   return (
     <div
@@ -459,6 +489,21 @@ function StorefrontShell({
                 onWhatsAppOrder={openWhatsAppPreview}
               />
             </motion.div>
+          ) : isLegalPolicyPage(currentPage) ? (
+            <motion.div
+              key={`policy-${currentPage}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+            >
+              <LegalPolicyPage
+                policyId={currentPage}
+                onNavigatePolicy={navigatePolicy}
+                onNavigateHome={() => navigateHome()}
+                onOpenWhatsApp={openWhatsAppPreview}
+              />
+            </motion.div>
           ) : null}
         </AnimatePresence>
       </main>
@@ -467,9 +512,10 @@ function StorefrontShell({
       <LuxuryHorizonFooter
         onNavigateHome={navigateHome}
         onNavigateProducts={navigateProducts}
+        onNavigatePolicy={navigatePolicy}
         onOpenContact={() =>
           openWhatsAppPreview(
-            'Contact EZVIZ Nugegoda Sales Desk',
+            'Contact EZVIZWIFI Nugegoda Sales Desk',
             `Hi ${STORE_INFO.brandName} (${STORE_INFO.domain}), I would like help choosing an EZVIZ Wi-Fi security camera.`
           )
         }
