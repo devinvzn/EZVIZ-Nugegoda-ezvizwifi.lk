@@ -448,3 +448,70 @@ test('isQuantityAvailableAccessError detects inventory scope restriction errors 
   );
   assert.equal(isQuantityAvailableAccessError([]), false);
 });
+
+test('mapShopifyProductToStoreProduct maps Kingston, Lexar, and Memory Cards collection items to memory-cards without mixing cameras', () => {
+  const kingstonNode: ShopifyRawProductNode = {
+    id: 'gid://shopify/Product/777001',
+    handle: 'kingston-canvas-select-plus-64gb',
+    title: 'Kingston Canvas Select Plus 64GB microSDXC 100MB/s',
+    description: 'Genuine high-speed microSDXC memory card for CCTV.',
+    productType: 'Memory Cards',
+    tags: ['Kingston', 'microSD'],
+    collections: {
+      nodes: [{ handle: 'memory-cards', title: 'Memory Cards' }],
+    },
+    availableForSale: true,
+    featuredImage: {
+      url: 'https://cdn.shopify.com/s/files/1/0001/kingston-64gb.png',
+      altText: 'Kingston 64GB microSDXC',
+    },
+    variants: {
+      nodes: [
+        {
+          id: 'gid://shopify/ProductVariant/777101',
+          title: 'Default Title',
+          sku: 'SDCS2-64GB',
+          availableForSale: true,
+          price: { amount: '3200.00', currencyCode: 'LKR' },
+        },
+      ],
+    },
+  };
+
+  const lexarNode: ShopifyRawProductNode = {
+    id: 'gid://shopify/Product/777002',
+    handle: 'lexar-633x-128gb-microsd',
+    title: 'Lexar 633x 128GB microSDXC Memory Card',
+    description: 'Lexar High-Performance 633x UHS-I card.',
+    productType: 'Accessories',
+    tags: ['Lexar'],
+    availableForSale: true,
+    featuredImage: {
+      url: 'https://cdn.shopify.com/s/files/1/0001/lexar-128gb.png',
+      altText: 'Lexar 128GB microSDXC',
+    },
+    variants: {
+      nodes: [
+        {
+          id: 'gid://shopify/ProductVariant/777102',
+          title: 'Default Title',
+          sku: 'LSDMI128BB633A',
+          availableForSale: true,
+          price: { amount: '4900.00', currencyCode: 'LKR' },
+        },
+      ],
+    },
+  };
+
+  const mappedKingston = mapShopifyProductToStoreProduct(kingstonNode, 1);
+  const mappedLexar = mapShopifyProductToStoreProduct(lexarNode, 2);
+
+  assert.equal(mappedKingston.category, 'memory-cards');
+  assert.equal(mappedKingston.categoryLabel, 'Memory Cards');
+  assert.equal(mappedKingston.installationEligible, false);
+
+  assert.equal(mappedLexar.category, 'memory-cards');
+  assert.equal(mappedLexar.categoryLabel, 'Memory Cards');
+  assert.equal(mappedLexar.installationEligible, false);
+});
+

@@ -158,6 +158,18 @@ export function LuxuryHorizonFooter({
                     Solar &amp; Battery Kits
                   </a>
                 </li>
+                <li>
+                  <a
+                    href="#/products?category=memory-cards"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigateProducts('memory-cards');
+                    }}
+                    className="transition-colors hover:text-cyan-300"
+                  >
+                    Memory Cards
+                  </a>
+                </li>
               </ul>
             </div>
 

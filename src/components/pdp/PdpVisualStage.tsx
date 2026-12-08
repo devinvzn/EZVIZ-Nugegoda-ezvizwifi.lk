@@ -173,7 +173,7 @@ export function PdpVisualStage({
                             }
                           : undefined
                       }
-                      className={`max-h-[340px] sm:max-h-[390px] w-auto max-w-full rounded-2xl object-contain select-none transition-transform duration-300 ease-out will-change-transform ${
+                      className={`max-h-[340px] sm:max-h-[390px] w-auto max-w-full border-0 bg-transparent object-contain select-none transition-transform duration-300 ease-out will-change-transform ${
                         isAvailable
                           ? 'drop-shadow-[0_28px_40px_rgba(0,0,0,0.85)]'
                           : 'opacity-50 grayscale-[35%] drop-shadow-[0_18px_28px_rgba(0,0,0,0.7)]'
@@ -243,7 +243,7 @@ export function PdpVisualStage({
                     onError={() =>
                       setBrokenIds((prev) => ({ ...prev, [item.id]: true }))
                     }
-                    className="h-full w-full object-contain"
+                    className="h-full w-full border-0 bg-transparent object-contain"
                   />
                 ) : (
                   <ShieldCheck
@@ -350,7 +350,7 @@ export function PdpVisualStage({
                     src={currentMedia.url}
                     alt={currentMedia.alt}
                     referrerPolicy="no-referrer"
-                    className="max-h-[66vh] w-auto max-w-full object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)]"
+                    className="max-h-[66vh] w-auto max-w-full border-0 bg-transparent object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)]"
                   />
                 )}
               </div>

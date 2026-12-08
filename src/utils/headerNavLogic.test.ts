@@ -29,8 +29,8 @@ function makeProduct(overrides: Partial<Product>): Product {
   };
 }
 
-test('HEADER_CATEGORY_ITEMS contains all 10 EZVIZ catalog categories in exact order and maps to Shop filters', () => {
-  assert.equal(HEADER_CATEGORY_ITEMS.length, 10);
+test('HEADER_CATEGORY_ITEMS contains all 11 EZVIZ catalog categories including Memory Cards and maps uniquely to Shop filters', () => {
+  assert.equal(HEADER_CATEGORY_ITEMS.length, 11);
   assert.deepEqual(
     HEADER_CATEGORY_ITEMS.map((c) => c.label),
     [
@@ -43,15 +43,16 @@ test('HEADER_CATEGORY_ITEMS contains all 10 EZVIZ catalog categories in exact or
       'Smart Cleaning',
       'Smart Home',
       'Sensors',
+      'Memory Cards',
       'NVR & Accessories',
     ]
   );
 
-  // Every header category maps uniquely onto the 10 Shop filter tabs
+  // Every header category maps uniquely onto the 11 Shop filter tabs
   const mappedShopFilters = HEADER_CATEGORY_ITEMS.map((item) =>
     mapProductCategoryToShopFilter(item.category)
   );
-  assert.equal(new Set(mappedShopFilters).size, 10);
+  assert.equal(new Set(mappedShopFilters).size, 11);
 });
 
 test('searchHeaderProducts matches live Shopify products by title and model SKU and ranks exact/prefix matches first', () => {

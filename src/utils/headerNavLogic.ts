@@ -63,10 +63,16 @@ export const HEADER_CATEGORY_ITEMS: readonly HeaderCategoryItem[] = [
     shortNote: 'Motion, door & leak detectors',
   },
   {
+    id: 'memory-cards',
+    label: 'Memory Cards',
+    category: 'memory-cards',
+    shortNote: 'Kingston & Lexar microSD cards',
+  },
+  {
     id: 'nvr-accessories',
     label: 'NVR & Accessories',
     category: 'nvr-storage',
-    shortNote: 'NVRs, MicroSD cards & mounts',
+    shortNote: 'NVRs, solar panels & mounts',
   },
 ] as const;
 

@@ -46,6 +46,7 @@ const CATEGORY_DESCRIPTOR_MAP: Record<ProductCategory, string> = {
   'smart-cleaning': 'EZVIZ Smart Robot Vacuum & Cleaner',
   'smart-home': 'EZVIZ Smart Home Device',
   sensors: 'EZVIZ Smart Security Sensor',
+  'memory-cards': 'Original High-Speed microSD Memory Card',
   'nvr-storage': 'EZVIZ Security Storage & NVR Recorder',
 };
 

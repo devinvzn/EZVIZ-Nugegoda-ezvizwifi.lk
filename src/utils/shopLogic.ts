@@ -11,6 +11,7 @@ export type ShopFilterCategory =
   | 'smart-cleaning'
   | 'smart-home'
   | 'sensors'
+  | 'memory-cards'
   | 'nvr-accessories';
 
 export type ShopSortOption = 'price-asc' | 'price-desc' | 'featured' | 'newest';
@@ -105,12 +106,20 @@ export const SHOP_CATEGORY_SECTIONS: readonly ShopCategorySectionMeta[] = [
       'PIR motion detectors, open/close entry sensors, and water-leak alarms.',
   },
   {
+    id: 'memory-cards',
+    titlePrimary: 'Memory',
+    titleAccent: 'Cards',
+    fullTitle: 'Memory Cards',
+    description:
+      'Original Kingston and Lexar high-speed microSD cards built for 24/7 CCTV recording.',
+  },
+  {
     id: 'nvr-accessories',
     titlePrimary: 'NVR &',
     titleAccent: 'Accessories',
     fullTitle: 'NVR & Accessories',
     description:
-      'Network video recorders, microSD storage cards, solar panels, and mounts.',
+      'Network video recorders, solar panels, brackets, mounts, and power kits.',
   },
 ] as const;
 
@@ -124,6 +133,7 @@ export const SHOP_FILTER_TABS: readonly ShopFilterTab[] = [
   { id: 'smart-cleaning', label: 'Smart Cleaning' },
   { id: 'smart-home', label: 'Smart Home' },
   { id: 'sensors', label: 'Sensors' },
+  { id: 'memory-cards', label: 'Memory Cards' },
   { id: 'nvr-accessories', label: 'NVR & Accessories' },
 ] as const;
 
@@ -157,6 +167,8 @@ export function mapProductCategoryToShopFilter(
       return 'smart-home';
     case 'sensors':
       return 'sensors';
+    case 'memory-cards':
+      return 'memory-cards';
     case 'nvr-storage':
       return 'nvr-accessories';
     default:
@@ -184,6 +196,8 @@ export function mapShopFilterToProductCategory(
       return 'smart-home';
     case 'sensors':
       return 'sensors';
+    case 'memory-cards':
+      return 'memory-cards';
     case 'nvr-accessories':
       return 'nvr-storage';
     default:
@@ -218,11 +232,57 @@ function buildProductFilterMetadata(product: Product): {
   return { shopifyMeta, titleAndMeta, fullText };
 }
 
+const MEMORY_CARD_KEYWORD_PATTERN =
+  /(memory[\s-]?cards?|micro[\s-]?sd(?:xc|hc)?|\bsd[\s-]?card\b|kingston|lexar|sandisk|canvas[\s-]?select|\b633x\b|high[\s-]?endurance)/i;
+
+const NON_MEMORY_CARD_TITLE_GUARD =
+  /\b(camera|ptz|bullet|doorbell|doorphone|intercom|lock|vacuum|nvr|x5s|x5c|x6-|sensor|gateway)\b/i;
+
+/**
+ * Detects Kingston, Lexar, SanDisk, and microSD/microSDXC memory cards by
+ * Shopify collection ("Memory Cards"), product type, tags, or product title
+ * without accidentally matching cameras that list microSD slot support.
+ */
+export function isMemoryCardProduct(product: Product): boolean {
+  if (product.category === 'memory-cards') return true;
+
+  const title = (product.name ?? '').trim();
+  const vendor = (product.vendor ?? '').trim();
+  const productType = (product.shopifyProductType ?? '').trim();
+  const tags = (product.shopifyTags ?? []).join(' ');
+  const collections = (product.shopifyCollections ?? [])
+    .flatMap((c) => [c.handle, c.title])
+    .join(' ');
+
+  // Explicit Shopify collection or product type match ("Memory Cards")
+  if (
+    /memory[\s-]?cards?|micro[\s-]?sd/i.test(`${productType} ${collections}`)
+  ) {
+    return true;
+  }
+
+  // Title, vendor, or tag match guarded against camera/NVR hardware titles
+  if (NON_MEMORY_CARD_TITLE_GUARD.test(title)) {
+    return false;
+  }
+
+  return MEMORY_CARD_KEYWORD_PATTERN.test(`${title} ${vendor} ${tags}`);
+}
+
 export function matchesShopCategory(
   product: Product,
   filter: ShopFilterCategory
 ): boolean {
   if (filter === 'all') return true;
+  const isMemoryCard = isMemoryCardProduct(product);
+  if (filter === 'memory-cards') {
+    return isMemoryCard;
+  }
+  // Never mix memory cards into Camera, Smart Entry/Home/Sensors, or NVR & Accessories categories
+  if (isMemoryCard) {
+    return false;
+  }
+
   const { shopifyMeta, titleAndMeta, fullText } =
     buildProductFilterMetadata(product);
 
@@ -232,6 +292,7 @@ export function matchesShopCategory(
     product.category === 'sensors' ||
     product.category === 'smart-locks' ||
     product.category === 'doorbell' ||
+    product.category === 'memory-cards' ||
     product.category === 'nvr-storage';
 
   switch (filter) {
@@ -395,6 +456,9 @@ export function isProductAvailable(product: Product): boolean {
 }
 
 export function getShopCategoryTag(product: Product): string {
+  if (isMemoryCardProduct(product)) {
+    return 'MEMORY CARDS';
+  }
   const text = `${product.name} ${product.shortSpec}`.toLowerCase();
   if (/dual[\s-]?lens|triple[\s-]?lens|h9c|h90|h7c|h80x/.test(text)) {
     return product.category === 'indoor' || /\bindoor\b/.test(text)
@@ -422,6 +486,8 @@ export function getShopCategoryTag(product: Product): string {
       return 'SMART HOME';
     case 'sensors':
       return 'SMART SENSORS';
+    case 'memory-cards':
+      return 'MEMORY CARDS';
     case 'nvr-storage':
       return 'NVR & ACCESSORIES';
     default:
@@ -431,6 +497,42 @@ export function getShopCategoryTag(product: Product): string {
 
 export function extractQuickSpecs(product: Product): string[] {
   const chips: string[] = [];
+
+  if (isMemoryCardProduct(product)) {
+    const surface = `${product.name} ${product.shortSpec} ${product.tagline} ${product.description}`;
+    const capacityMatch = surface.match(/\b(32|64|128|256|512)\s*GB\b/i);
+    if (capacityMatch) {
+      chips.push(`${capacityMatch[1]}GB`);
+    }
+    const speedMatch = surface.match(/\b(\d{2,3})\s*MB\/s\b/i);
+    if (speedMatch) {
+      chips.push(`${speedMatch[1]}MB/s`);
+    }
+    const memoryPatterns: Array<[RegExp, string]> = [
+      [/micro[\s-]?sdxc/i, 'microSDXC'],
+      [/micro[\s-]?sdhc/i, 'microSDHC'],
+      [/\b633x\b/i, '633x High-Speed'],
+      [/canvas[\s-]?select/i, 'Canvas Select'],
+      [/\bv30\b|\bu3\b/i, 'U3 · V30'],
+      [/\ba1\b|\ba2\b/i, 'App Ready'],
+      [/class\s*10|uhs[\s-]?i/i, 'Class 10 UHS-I'],
+      [/micro[\s-]?sd|sd[\s-]?card/i, 'microSD'],
+    ];
+    for (const [pattern, label] of memoryPatterns) {
+      if (chips.length >= 3) break;
+      if (
+        pattern.test(surface) &&
+        !chips.some((c) => c.toLowerCase() === label.toLowerCase())
+      ) {
+        chips.push(label);
+      }
+    }
+    if (chips.length < 2) {
+      chips.push('24/7 CCTV Ready');
+    }
+    return chips.slice(0, 3);
+  }
+
   const rawParts = product.shortSpec
     .split(/[·|•,/]/)
     .map((part) => part.trim())
@@ -454,7 +556,7 @@ export function extractQuickSpecs(product: Product): string[] {
       [/ai\s+human|person|vehicle/, 'AI Detection'],
       [/ip67|ip66|weatherproof/, 'Weatherproof'],
       [/solar|battery/, 'Wire-Free Solar'],
-      [/4g|sim/, '4G LTE'],
+      [/\b4g\b|\bsim\b/, '4G LTE'],
     ];
     for (const [pattern, label] of fallbacks) {
       if (chips.length >= 3) break;
@@ -580,15 +682,20 @@ export function getShopCategorySectionMeta(
 export function resolvePrimaryShopCategory(
   product: Product
 ): ShopCategoryGroupId {
+  // 0. Dedicated Memory Cards category (Kingston, Lexar, microSD/microSDXC)
+  if (isMemoryCardProduct(product)) {
+    return 'memory-cards';
+  }
+
   const nameAndType = `${product.name} ${product.shopifyProductType ?? ''} ${(
     product.shopifyCollections ?? []
   )
     .map((c) => `${c.handle} ${c.title}`)
     .join(' ')}`.toLowerCase();
 
-  // 1. Explicit storage, NVR, and mounting accessories (matched strictly by hardware keywords)
+  // 1. Explicit NVR and mounting accessories (matched strictly by hardware keywords)
   const isDedicatedNvrOrStorage =
-    /\bnvr\b|micro[\s-]?sd|sd[\s-]?card|memory[\s-]?card|\bmemory\b|kingston|sandisk|\bhdd\b|hard[\s-]?drive|\bx5s\b|\bx5c\b|\bx6-|\bcs-cm|wall[\s-]?mount|ceiling[\s-]?mount|bracket|solar[\s-]?panel|junction[\s-]?box|power[\s-]?adapter/.test(
+    /\bnvr\b|\bhdd\b|hard[\s-]?drive|\bx5s\b|\bx5c\b|\bx6-|\bcs-cm|wall[\s-]?mount|ceiling[\s-]?mount|bracket|solar[\s-]?panel|junction[\s-]?box|power[\s-]?adapter/.test(
       nameAndType
     );
   if (isDedicatedNvrOrStorage && !matchesShopCategory(product, 'smart-entry')) {

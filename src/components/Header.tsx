@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  BatteryCharging,
+  Camera,
   ChevronDown,
   ExternalLink,
+  Eye,
+  HardDrive,
   Headphones,
+  Home,
+  KeyRound,
+  LayoutGrid,
   Menu,
+  Radio,
   Search,
+  Server,
   ShoppingBag,
+  Sparkles,
   User,
+  Video,
   X,
 } from 'lucide-react';
 import { Product, ProductCategory } from '../data/products';
@@ -22,6 +33,20 @@ import {
   ScrollProgressBar,
   SPRING_SNAPPY,
 } from './MotionPrimitives';
+
+const CATEGORY_ICON_MAP: Record<string, typeof Camera> = {
+  all: LayoutGrid,
+  outdoor: Video,
+  indoor: Camera,
+  'dual-lens': Eye,
+  'battery-4g': BatteryCharging,
+  'smart-entry': KeyRound,
+  'smart-cleaning': Sparkles,
+  'smart-home': Home,
+  sensors: Radio,
+  'memory-cards': HardDrive,
+  'nvr-accessories': Server,
+};
 
 interface HeaderProps {
   currentPage: StorePage;
@@ -360,8 +385,8 @@ export function Header({
                         <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#00d4ff]/90">
                           EZVIZ Catalog
                         </span>
-                        <span className="text-[10px] text-slate-400">
-                          10 Categories
+                        <span className="text-[10px] text-slate-400 tabular-nums">
+                          {HEADER_CATEGORY_ITEMS.length} Categories
                         </span>
                       </div>
 
@@ -370,6 +395,8 @@ export function Header({
                           const isSelected =
                             currentPage === 'products' &&
                             activeShopFilterId === item.id;
+                          const CategoryIcon =
+                            CATEGORY_ICON_MAP[item.id] ?? LayoutGrid;
                           return (
                             <button
                               key={item.id}
@@ -377,17 +404,27 @@ export function Header({
                               role="menuitem"
                               data-testid={`header-cat-${item.id}`}
                               onClick={() => handleSelectCategory(item.category)}
-                              className={`group flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-cyan-300 ${
+                              className={`group flex items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-cyan-300 ${
                                 isSelected
                                   ? 'border-cyan-300/45 bg-cyan-400/14 text-white shadow-[0_0_18px_-6px_rgba(0,212,255,0.45)]'
                                   : 'border-transparent bg-white/[0.015] text-slate-200 hover:border-[#13b5c4]/35 hover:bg-cyan-400/[0.08] hover:text-white'
                               }`}
                             >
-                              <span className="text-xs font-medium tracking-[0.01em]">
-                                {item.label}
-                              </span>
-                              <span className="mt-0.5 text-[10px] text-slate-400 group-hover:text-slate-300">
-                                {item.shortNote}
+                              <CategoryIcon
+                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-colors ${
+                                  isSelected
+                                    ? 'text-[#00d4ff]'
+                                    : 'text-slate-400 group-hover:text-[#00d4ff]'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 flex flex-col">
+                                <span className="text-xs font-medium tracking-[0.01em]">
+                                  {item.label}
+                                </span>
+                                <span className="mt-0.5 text-[10px] text-slate-400 group-hover:text-slate-300">
+                                  {item.shortNote}
+                                </span>
                               </span>
                             </button>
                           );
@@ -806,19 +843,27 @@ export function Header({
                       const isSelected =
                         currentPage === 'products' &&
                         activeShopFilterId === item.id;
+                      const CategoryIcon =
+                        CATEGORY_ICON_MAP[item.id] ?? LayoutGrid;
                       return (
                         <button
                           key={item.id}
                           type="button"
                           data-testid={`mobile-cat-${item.id}`}
                           onClick={() => handleSelectCategory(item.category)}
-                          className={`rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors ${
                             isSelected
                               ? 'border-cyan-300/45 bg-cyan-400/14 text-white'
                               : 'border-white/[0.07] bg-white/[0.02] text-slate-200 hover:border-[#13b5c4]/40 hover:bg-cyan-400/10 hover:text-white'
                           }`}
                         >
-                          {item.label}
+                          <CategoryIcon
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              isSelected ? 'text-[#00d4ff]' : 'text-slate-400'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.label}</span>
                         </button>
                       );
                     })}

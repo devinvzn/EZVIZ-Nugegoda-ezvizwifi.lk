@@ -221,7 +221,8 @@ export function buildProductFromShopifyDetail(
     inStock: Boolean(detail.availableForSale),
     warranty: fallback?.warranty || '1-Year EZVIZ Local Warranty',
     featuredRank: fallback?.featuredRank ?? 1,
-    installationEligible: category !== 'nvr-storage',
+    installationEligible:
+      category !== 'nvr-storage' && category !== 'memory-cards',
     variants:
       detail.variants.length > 0
         ? detail.variants.map((v) => ({

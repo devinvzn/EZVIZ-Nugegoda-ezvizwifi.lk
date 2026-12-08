@@ -10,6 +10,7 @@ import {
   getShopCategoryTag,
   getShopEffectivePrice,
   groupShopProductsByCategory,
+  isMemoryCardProduct,
   isProductAvailable,
   mapProductCategoryToShopFilter,
   mapShopFilterToProductCategory,
@@ -26,7 +27,7 @@ test('formatShopRs formats Sri Lankan Rupee amounts cleanly', () => {
   assert.equal(formatShopRs(-100), 'Rs. 0');
 });
 
-test('SHOP_FILTER_TABS defines all 10 EZVIZ catalog categories starting with All Products, Indoor, Outdoor, Dual-Lens, Battery & 4G and round-trips cleanly', () => {
+test('SHOP_FILTER_TABS defines all 11 EZVIZ catalog categories including Memory Cards and round-trips cleanly', () => {
   assert.deepEqual(
     SHOP_FILTER_TABS.map((t) => t.label),
     [
@@ -39,6 +40,7 @@ test('SHOP_FILTER_TABS defines all 10 EZVIZ catalog categories starting with All
       'Smart Cleaning',
       'Smart Home',
       'Sensors',
+      'Memory Cards',
       'NVR & Accessories',
     ]
   );
@@ -49,6 +51,7 @@ test('SHOP_FILTER_TABS defines all 10 EZVIZ catalog categories starting with All
   }
   assert.equal(mapProductCategoryToShopFilter('poe-4g'), 'battery-4g');
   assert.equal(mapProductCategoryToShopFilter('doorbell'), 'smart-entry');
+  assert.equal(mapProductCategoryToShopFilter('memory-cards'), 'memory-cards');
 });
 
 test('matchesShopCategory accurately filters Shopify products by productType, tags, collections, and model keywords', () => {
@@ -434,15 +437,22 @@ test('groupShopProductsByCategory orders groups starting Indoor -> Outdoor -> Du
       basePrice: 44098,
     }),
     make({
-      id: 'acc-in',
+      id: 'mc-in',
       name: 'Kingston 128GB MicroSD Card',
       category: 'nvr-storage',
       inStock: true,
       basePrice: 3500,
     }),
+    make({
+      id: 'acc-in',
+      name: 'EZVIZ Solar Panel Type-C',
+      category: 'nvr-storage',
+      inStock: true,
+      basePrice: 9500,
+    }),
   ];
 
-  // Indoor camera mentioning microSD in shortSpec stays in Indoor, not NVR & Accessories
+  // Indoor camera mentioning microSD in shortSpec stays in Indoor, not Memory Cards or NVR & Accessories
   assert.equal(resolvePrimaryShopCategory(sampleCatalog[4]), 'indoor');
 
   const groups = groupShopProductsByCategory(sampleCatalog, {
@@ -453,7 +463,15 @@ test('groupShopProductsByCategory orders groups starting Indoor -> Outdoor -> Du
   // Exact sequential order with empty groups (smart-cleaning, smart-home, sensors) omitted
   assert.deepEqual(
     groups.map((g) => g.meta.id),
-    ['indoor', 'outdoor', 'dual-lens', 'battery-4g', 'smart-entry', 'nvr-accessories']
+    [
+      'indoor',
+      'outdoor',
+      'dual-lens',
+      'battery-4g',
+      'smart-entry',
+      'memory-cards',
+      'nvr-accessories',
+    ]
   );
 
   // Every product appears exactly once across all groups
@@ -527,4 +545,140 @@ test('groupShopProductsByCategory orders groups starting Indoor -> Outdoor -> Du
   assert.equal(resolvePrimaryShopCategory(smokeSensor), 'sensors');
   assert.equal(resolvePrimaryShopCategory(homeGateway), 'smart-home');
 });
+
+test('isMemoryCardProduct isolates Kingston, Lexar, microSD, and Memory Cards collection/type/tag items from camera categories and generates storage quick specs', () => {
+  const base = PRODUCTS[0];
+  const make = (
+    overrides: Partial<Product> & { id: string; name: string }
+  ): Product => ({
+    ...base,
+    sku: overrides.id.toUpperCase(),
+    category: 'outdoor-ptz',
+    categoryLabel: 'Outdoor',
+    shortSpec: '',
+    tagline: '',
+    description: 'High endurance CCTV storage.',
+    shopifyProductType: undefined,
+    shopifyTags: undefined,
+    shopifyCollections: undefined,
+    variants: [
+      {
+        id: `${overrides.id}-v1`,
+        label: 'Standard',
+        priceDelta: 0,
+        availableForSale: overrides.inStock ?? true,
+        note: 'Standard',
+      },
+    ],
+    ...overrides,
+  });
+
+  const kingstonTitleOnly = make({
+    id: 'kingston-64',
+    name: 'MEMORY KINGSTON ORIGINAL 64GB MICRO SD 100MB/S',
+    category: 'nvr-storage',
+    basePrice: 3200,
+    inStock: true,
+  });
+  const kingstonCanvas = make({
+    id: 'kingston-canvas-128',
+    name: 'Kingston Canvas Select Plus 128GB microSDXC UHS-I',
+    category: 'memory-cards',
+    basePrice: 4800,
+    inStock: true,
+  });
+  const lexar633x = make({
+    id: 'lexar-633x-128',
+    name: 'Lexar High-Performance 633x 128GB microSDXC U3 V30',
+    category: 'outdoor-ptz',
+    basePrice: 4500,
+    inStock: false,
+  });
+  const byCollection = make({
+    id: 'collection-card',
+    name: 'EZVIZ High Endurance 256GB',
+    category: 'nvr-storage',
+    shopifyCollections: [{ handle: 'memory-cards', title: 'Memory Cards' }],
+    basePrice: 8900,
+    inStock: true,
+  });
+  const byProductType = make({
+    id: 'type-card',
+    name: 'Storage Media 32GB Class 10',
+    category: 'nvr-storage',
+    shopifyProductType: 'Memory Cards',
+    basePrice: 2100,
+    inStock: true,
+  });
+  const byTag = make({
+    id: 'tag-card',
+    name: 'Surveillance 64GB Card',
+    category: 'nvr-storage',
+    shopifyTags: ['Memory Cards', 'microSDXC'],
+    basePrice: 2900,
+    inStock: true,
+  });
+  const cameraWithMicroSdDesc = make({
+    id: 'cam-h8c',
+    name: 'EZVIZ H8c Pro 3K Outdoor Pan & Tilt Camera',
+    category: 'outdoor-ptz',
+    shortSpec: '3K · Supports microSD up to 512GB',
+    description: 'Supports Kingston or Lexar microSDXC memory card up to 512GB.',
+    basePrice: 24500,
+    inStock: true,
+  });
+
+  const allMemoryCards = [
+    kingstonTitleOnly,
+    kingstonCanvas,
+    lexar633x,
+    byCollection,
+    byProductType,
+    byTag,
+  ];
+
+  for (const card of allMemoryCards) {
+    assert.equal(isMemoryCardProduct(card), true, `Expected ${card.id} to be a memory card`);
+    assert.equal(resolvePrimaryShopCategory(card), 'memory-cards');
+    assert.equal(matchesShopCategory(card, 'memory-cards'), true);
+    assert.equal(matchesShopCategory(card, 'all'), true);
+    // Must NEVER leak into camera or NVR categories
+    assert.equal(matchesShopCategory(card, 'indoor'), false);
+    assert.equal(matchesShopCategory(card, 'outdoor'), false);
+    assert.equal(matchesShopCategory(card, 'dual-lens'), false);
+    assert.equal(matchesShopCategory(card, 'battery-4g'), false);
+    assert.equal(matchesShopCategory(card, 'nvr-accessories'), false);
+    assert.equal(getShopCategoryTag(card), 'MEMORY CARDS');
+  }
+
+  // Camera mentioning microSD / Kingston in description must NOT be classified as memory card
+  assert.equal(isMemoryCardProduct(cameraWithMicroSdDesc), false);
+  assert.equal(matchesShopCategory(cameraWithMicroSdDesc, 'memory-cards'), false);
+  assert.equal(resolvePrimaryShopCategory(cameraWithMicroSdDesc), 'outdoor');
+
+  // Grouped ordering prioritizes in-stock memory cards lowest->highest and pushes out-of-stock Lexar to bottom
+  const groups = groupShopProductsByCategory(
+    [lexar633x, kingstonCanvas, kingstonTitleOnly, cameraWithMicroSdDesc],
+    { query: '', sort: DEFAULT_SHOP_SORT }
+  );
+  const mcGroup = groups.find((g) => g.meta.id === 'memory-cards');
+  assert.ok(mcGroup);
+  assert.deepEqual(
+    mcGroup.products.map((p) => p.id),
+    ['kingston-64', 'kingston-canvas-128', 'lexar-633x-128']
+  );
+  assert.equal(mcGroup.inStockCount, 2);
+  assert.equal(mcGroup.outOfStockCount, 1);
+
+  // Quick specs for memory cards reflect capacity & speed, never bogus camera tags like 4G LTE / Wire-Free Solar
+  const kingstonSpecs = extractQuickSpecs(kingstonTitleOnly);
+  assert.ok(kingstonSpecs.includes('64GB'));
+  assert.ok(kingstonSpecs.includes('100MB/s'));
+  assert.equal(kingstonSpecs.some((s) => /\b4g\b|solar|\bai\b/i.test(s)), false);
+
+  const lexarSpecs = extractQuickSpecs(lexar633x);
+  assert.ok(lexarSpecs.includes('128GB'));
+  assert.ok(lexarSpecs.includes('633x High-Speed'));
+});
+
 

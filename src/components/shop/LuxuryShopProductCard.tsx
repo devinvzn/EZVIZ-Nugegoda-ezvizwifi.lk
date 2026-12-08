@@ -105,9 +105,8 @@ export function LuxuryShopProductCard({
       data-availability={available ? 'in-stock' : 'out-of-stock'}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.985 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.02 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 14, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={
         prefersReducedMotion
           ? undefined
@@ -119,9 +118,9 @@ export function LuxuryShopProductCard({
             }
       }
       transition={{
-        opacity: { duration: 0.46, delay: revealDelay, ease: EASE_CINEMATIC },
-        y: { duration: 0.52, delay: revealDelay, ease: EASE_CINEMATIC },
-        scale: { duration: 0.48, delay: revealDelay, ease: EASE_CINEMATIC },
+        opacity: { duration: 0.34, delay: revealDelay, ease: EASE_CINEMATIC },
+        y: { duration: 0.38, delay: revealDelay, ease: EASE_CINEMATIC },
+        scale: { duration: 0.36, delay: revealDelay, ease: EASE_CINEMATIC },
         layout: { type: 'spring', stiffness: 320, damping: 32, mass: 0.85 },
       }}
       className={`group relative flex h-full flex-col overflow-hidden rounded-[24px] border bg-[#0A1120]/76 backdrop-blur-2xl transition-[border-color,box-shadow,transform] duration-300 ease-out will-change-transform ${
@@ -259,10 +258,10 @@ export function LuxuryShopProductCard({
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
-              className={`max-h-[160px] sm:max-h-[172px] w-auto max-w-full object-contain select-none transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
+              className={`max-h-[160px] sm:max-h-[172px] w-auto max-w-full border-0 bg-transparent object-contain select-none transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
                 available
-                  ? 'drop-shadow-[0_22px_30px_rgba(0,0,0,0.82)] group-hover:scale-[1.05] group-hover:-translate-y-1.5'
-                  : 'opacity-45 grayscale-[38%] drop-shadow-[0_14px_20px_rgba(0,0,0,0.65)]'
+                  ? 'drop-shadow-[0_18px_28px_rgba(0,0,0,0.85)] group-hover:scale-[1.05] group-hover:-translate-y-1.5'
+                  : 'opacity-50 grayscale-[35%] drop-shadow-[0_14px_20px_rgba(0,0,0,0.65)]'
               }`}
             />
           ) : (

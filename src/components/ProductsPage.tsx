@@ -194,7 +194,7 @@ export function ProductsPage({
               <div
                 role="tablist"
                 aria-label="Filter products by category"
-                className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0"
+                className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 py-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0"
               >
                 {SHOP_FILTER_TABS.map((tab) => {
                   const isActive = activeFilter === tab.id;
@@ -210,7 +210,7 @@ export function ProductsPage({
                         prefersReducedMotion ? undefined : { scale: 0.96 }
                       }
                       transition={SPRING_SNAPPY}
-                      className={`relative inline-flex h-10 shrink-0 items-center justify-center rounded-full px-4 text-xs font-medium tracking-[0.01em] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
+                      className={`relative inline-flex h-9 shrink-0 items-center justify-center rounded-full px-3 text-[12px] font-medium tracking-[0.01em] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
                         isActive
                           ? 'text-white'
                           : 'border border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.07] hover:text-white'
@@ -464,9 +464,9 @@ export function ProductsPage({
                 No Matching Products
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
-                We couldn&apos;t find any EZVIZ products matching your current
-                filter or search query. Clear your filters to view the full
-                collection.
+                {activeFilter === 'memory-cards' && !hasActiveSearch
+                  ? 'No Kingston or Lexar memory cards are currently published to the storefront catalog. Clear your filter to browse all available products.'
+                  : "We couldn't find any products matching your current filter or search query. Clear your filters to view the full collection."}
               </p>
               <motion.button
                 type="button"

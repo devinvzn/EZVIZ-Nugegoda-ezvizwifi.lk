@@ -162,7 +162,12 @@ function isSmartLockProduct(product: Product): boolean {
 }
 
 function isMicroSdProduct(product: Product): boolean {
-  return product.id === 'ezviz-microsd-pro';
+  if (product.category === 'memory-cards' || product.id === 'ezviz-microsd-pro') {
+    return true;
+  }
+  return /(memory[\s-]?card|micro[\s-]?sd(?:xc|hc)?|kingston|lexar|canvas[\s-]?select|\b633x\b)/i.test(
+    product.name
+  );
 }
 
 function isNvrProduct(product: Product): boolean {

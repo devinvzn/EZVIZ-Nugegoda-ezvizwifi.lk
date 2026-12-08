@@ -71,7 +71,11 @@ function normalizeMatchToken(value: string): string {
  * camera showcase links never accidentally redirect to a memory card or NVR.
  */
 export function isAccessoryOrStorageProduct(product: Product): boolean {
-  if (product.category === 'nvr-storage' || product.category === 'sensors') {
+  if (
+    product.category === 'nvr-storage' ||
+    product.category === 'memory-cards' ||
+    product.category === 'sensors'
+  ) {
     return true;
   }
   const combined = `${product.name} ${product.shopifyHandle ?? ''} ${product.shortSpec ?? ''} ${product.shopifyProductType ?? ''}`;

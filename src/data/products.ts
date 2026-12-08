@@ -9,6 +9,7 @@ export type ProductCategory =
   | 'smart-cleaning'
   | 'smart-home'
   | 'sensors'
+  | 'memory-cards'
   | 'nvr-storage';
 
 export interface StorageVariant {
@@ -132,6 +133,7 @@ export const CATEGORY_OPTIONS: Array<{
   { id: 'smart-cleaning', label: 'Smart Cleaning' },
   { id: 'smart-home', label: 'Smart Home' },
   { id: 'sensors', label: 'Sensors' },
+  { id: 'memory-cards', label: 'Memory Cards' },
   { id: 'nvr-storage', label: 'NVR & Accessories' },
 ];
 

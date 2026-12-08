@@ -509,7 +509,8 @@ export function inferEzvizCategory(
   productType: string | null | undefined,
   tags: string[] | null | undefined,
   title: string,
-  collections?: Array<{ handle: string; title: string }> | null
+  collections?: Array<{ handle: string; title: string }> | null,
+  vendor?: string | null
 ): { category: ProductCategory; categoryLabel: string } {
   const collectionTokens = (collections ?? []).flatMap((c) => [
     c.handle,
@@ -531,8 +532,27 @@ export function inferEzvizCategory(
   ) {
     return { category: 'smart-cleaning', categoryLabel: 'Smart Cleaning' };
   }
+  const memoryCardSurface = [
+    productType ?? '',
+    vendor ?? '',
+    ...(tags ?? []),
+    ...collectionTokens,
+    title,
+  ]
+    .join(' ')
+    .toLowerCase();
   if (
-    /(nvr\b|sd[\s-]?card|micro[\s-]?sd|memory|storage|hdd|hard[\s-]?drive|x5s|x5c|x6-|bracket|mount|junction[\s-]?box|power[\s-]?adapter|cable|accessor|solar[\s-]?panel)/.test(
+    /(memory[\s-]?cards?|micro[\s-]?sd(?:xc|hc)?|\bsd[\s-]?card\b|kingston|lexar|sandisk|canvas[\s-]?select|\b633x\b|high[\s-]?endurance)/.test(
+      memoryCardSurface
+    ) &&
+    !/\b(camera|ptz|bullet|doorbell|doorphone|intercom|lock|vacuum|nvr|x5s|x5c|x6-)\b/.test(
+      title.toLowerCase()
+    )
+  ) {
+    return { category: 'memory-cards', categoryLabel: 'Memory Cards' };
+  }
+  if (
+    /(nvr\b|storage|hdd|hard[\s-]?drive|x5s|x5c|x6-|bracket|mount|junction[\s-]?box|power[\s-]?adapter|cable|accessor|solar[\s-]?panel)/.test(
       haystack
     )
   ) {
@@ -675,7 +695,8 @@ export function mapShopifyProductToStoreProduct(
     node.productType,
     node.tags,
     node.title,
-    normalizedCollections
+    normalizedCollections,
+    node.vendor
   );
   const rawVariants = node.variants?.nodes ?? [];
   const prices = rawVariants
@@ -781,7 +802,8 @@ export function mapShopifyProductToStoreProduct(
     ),
     warranty: '1-Year EZVIZ Local Warranty',
     featuredRank: rank,
-    installationEligible: category !== 'nvr-storage',
+    installationEligible:
+      category !== 'nvr-storage' && category !== 'memory-cards',
     variants,
     specs: [
       { label: 'SKU', value: primarySku },
