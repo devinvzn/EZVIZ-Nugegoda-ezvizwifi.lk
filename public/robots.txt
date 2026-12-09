@@ -1,4 +1,14 @@
 User-agent: *
 Allow: /
+Allow: /favicon.png
+Allow: /apple-touch-icon.png
+Allow: /logo.png
+Allow: /images/
 
-Sitemap: https://www.ezvizwifi.lk/sitemap.xml
+User-agent: Googlebot
+Allow: /
+
+User-agent: Googlebot-Image
+Allow: /
+
+Sitemap: https://ezvizwifi.lk/sitemap.xml

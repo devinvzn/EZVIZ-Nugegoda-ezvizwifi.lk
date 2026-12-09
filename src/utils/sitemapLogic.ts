@@ -21,7 +21,7 @@ export interface SitemapEnvConfig {
   VITE_SHOPIFY_API_VERSION?: string;
 }
 
-export const SITEMAP_SITE_ORIGIN = 'https://www.ezvizwifi.lk';
+export const SITEMAP_SITE_ORIGIN = 'https://ezvizwifi.lk';
 export const DEFAULT_SITEMAP_SHOPIFY_DOMAIN =
   'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com';
 export const DEFAULT_SITEMAP_API_VERSION = '2026-10';

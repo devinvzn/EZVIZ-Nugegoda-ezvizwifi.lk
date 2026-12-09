@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 
-import { generateDynamicSitemapXml } from './src/utils/sitemapLogic';
+import sitemapHandler from './api/sitemap.js';
 
 const PRIVATE_SHOPIFY_TOKEN_PATTERN = /^shp(?:at|ss|ca)_/i;
 
@@ -87,18 +87,22 @@ export default defineConfig(({ mode }) => {
             if (urlPath !== '/sitemap.xml' && urlPath !== '/api/sitemap') {
               return next();
             }
-            const method = (req.method || 'GET').toUpperCase();
-            if (method !== 'GET' && method !== 'HEAD') {
-              res.statusCode = 405;
-              res.setHeader('Allow', 'GET, HEAD');
-              res.end('Method Not Allowed');
-              return;
+            // Populate env vars from Vite loadEnv for local dev parity with Vercel process.env
+            for (const key of [
+              'SHOPIFY_STORE_DOMAIN',
+              'VITE_SHOPIFY_STORE_DOMAIN',
+              'SHOPIFY_STOREFRONT_ACCESS_TOKEN',
+              'VITE_SHOPIFY_STOREFRONT_TOKEN',
+              'VITE_SHOPIFY_STOREFRONT_ACCESS_TOKEN',
+              'SHOPIFY_STOREFRONT_TOKEN',
+              'SHOPIFY_API_VERSION',
+              'VITE_SHOPIFY_API_VERSION',
+            ]) {
+              if (!process.env[key] && env[key]) {
+                process.env[key] = env[key];
+              }
             }
-            const xml = await generateDynamicSitemapXml(env);
-            res.statusCode = 200;
-            res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-            res.setHeader('X-Content-Type-Options', 'nosniff');
-            res.end(method === 'HEAD' ? undefined : xml);
+            await sitemapHandler(req, res);
           });
         },
       },
