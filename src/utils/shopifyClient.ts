@@ -64,6 +64,13 @@ interface ProductByHandleQueryData {
     title: string;
     vendor?: string | null;
     productType?: string | null;
+    tags?: string[] | null;
+    collections?: {
+      nodes: Array<{
+        handle: string;
+        title: string;
+      }>;
+    } | null;
     description: string;
     descriptionHtml?: string | null;
     availableForSale: boolean;
@@ -211,6 +218,13 @@ function buildProductByHandleQuery(includeQuantityAvailable: boolean): string {
       title
       vendor
       productType
+      tags
+      collections(first: 10) {
+        nodes {
+          handle
+          title
+        }
+      }
       description
       descriptionHtml
       availableForSale
@@ -1019,6 +1033,11 @@ export async function fetchShopifyProductByHandle(
         title: node.title.trim(),
         vendor: node.vendor?.trim() || 'EZVIZ SMART SECURITY',
         productType: node.productType?.trim() || 'Smart Security Camera',
+        tags: Array.isArray(node.tags) ? node.tags.filter(Boolean) : [],
+        collections: (node.collections?.nodes ?? []).map((c) => ({
+          handle: c.handle,
+          title: c.title,
+        })),
         description: node.description?.trim() || '',
         descriptionHtml: node.descriptionHtml || '',
         availableForSale: Boolean(node.availableForSale),

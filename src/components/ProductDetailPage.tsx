@@ -1168,6 +1168,7 @@ export function ProductDetailPage({
           {showStorageCalculator ? (
             <div className="mt-10">
               <MemoryCardStorageCalculator
+                key={resolvedProduct.shopifyHandle || resolvedProduct.id}
                 product={resolvedProduct}
                 catalogProducts={allProducts}
                 onBrowseMemoryCards={() => onBackToProducts('memory-cards')}

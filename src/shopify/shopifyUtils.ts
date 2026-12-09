@@ -139,6 +139,8 @@ export interface ShopifyProductDetailData {
   title: string;
   vendor: string;
   productType: string;
+  tags?: string[];
+  collections?: Array<{ handle: string; title: string }>;
   description: string;
   descriptionHtml: string;
   availableForSale: boolean;

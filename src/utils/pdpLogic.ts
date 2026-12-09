@@ -159,9 +159,18 @@ export function buildProductFromShopifyDetail(
   detail: ShopifyProductDetailData,
   fallback?: Product
 ): Product {
+  const resolvedTags =
+    detail.tags && detail.tags.length > 0
+      ? detail.tags
+      : fallback?.shopifyTags ?? [];
+  const resolvedCollections =
+    detail.collections && detail.collections.length > 0
+      ? detail.collections
+      : fallback?.shopifyCollections ?? [];
+
   const { category, categoryLabel } = inferEzvizCategory(
     detail.productType,
-    [],
+    resolvedTags,
     detail.title
   );
 
@@ -246,6 +255,12 @@ export function buildProductFromShopifyDetail(
     ],
     shopifyProductId: detail.id,
     shopifyHandle: detail.handle,
+    shopifyProductType: detail.productType || fallback?.shopifyProductType,
+    shopifyTags: resolvedTags.length > 0 ? resolvedTags : fallback?.shopifyTags,
+    shopifyCollections:
+      resolvedCollections.length > 0
+        ? resolvedCollections
+        : fallback?.shopifyCollections,
     shopifySynced: true,
     createdAt: fallback?.createdAt,
   };

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   ChevronDown,
+  Clock,
   HardDrive,
 } from 'lucide-react';
 import { Product } from '../../data/products';
@@ -16,6 +18,8 @@ import {
   EZVIZ_CALCULATOR_PRESETS,
   MEMORY_CARD_CAPACITIES,
   MemoryCardCapacityGb,
+  MOTION_DETECTION_MULTIPLIER,
+  RecordingMode,
 } from '../../utils/storageCalculatorLogic';
 import { SPRING_SNAPPY } from '../MotionPrimitives';
 
@@ -48,6 +52,10 @@ export function MemoryCardStorageCalculator({
 }: MemoryCardStorageCalculatorProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
 
+  const productIdentityKey = product
+    ? `${product.id}::${product.shopifyHandle ?? ''}`
+    : 'standalone';
+
   const autoDetectedProfile = useMemo<CameraStorageProfile | null>(
     () => (product ? detectCameraStorageProfile(product) : null),
     [product]
@@ -63,23 +71,33 @@ export function MemoryCardStorageCalculator({
   );
   const [selectedCapacityGb, setSelectedCapacityGb] =
     useState<MemoryCardCapacityGb>(initialCapacityGb);
+  const [recordingMode, setRecordingMode] =
+    useState<RecordingMode>('continuous');
 
-  // Sync automatically whenever the active PDP camera changes
+  // Reset and recalculate whenever the route/product changes (tracked by ID/handle)
   useEffect(() => {
     if (autoDetectedProfile) {
       setSelectedModelId(autoDetectedProfile.id);
-      if (selectedCapacityGb > autoDetectedProfile.maxSupportedCapacityGb) {
-        setSelectedCapacityGb(autoDetectedProfile.maxSupportedCapacityGb);
-      }
-    } else if (
-      cameraOptions.length > 0 &&
-      !cameraOptions.some((opt) => opt.id === selectedModelId)
-    ) {
+      setRecordingMode('continuous');
+      setSelectedCapacityGb(
+        initialCapacityGb > autoDetectedProfile.maxSupportedCapacityGb
+          ? autoDetectedProfile.maxSupportedCapacityGb
+          : initialCapacityGb
+      );
+    } else if (cameraOptions.length > 0) {
       setSelectedModelId(cameraOptions[0].id);
+      setRecordingMode('continuous');
+      setSelectedCapacityGb(initialCapacityGb);
     }
-  }, [autoDetectedProfile, cameraOptions, selectedModelId, selectedCapacityGb]);
+    // Intentionally keyed on productIdentityKey & initialCapacityGb so manual
+    // dropdown overrides stay selected until the user navigates to a new product.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productIdentityKey, initialCapacityGb]);
 
   const activeProfile = useMemo<CameraStorageProfile>(() => {
+    if (autoDetectedProfile && selectedModelId === autoDetectedProfile.id) {
+      return autoDetectedProfile;
+    }
     const matched = cameraOptions.find((opt) => opt.id === selectedModelId);
     return matched ?? autoDetectedProfile ?? EZVIZ_CALCULATOR_PRESETS[1];
   }, [cameraOptions, selectedModelId, autoDetectedProfile]);
@@ -90,8 +108,9 @@ export function MemoryCardStorageCalculator({
         bitrateMbps: activeProfile.bitrateMbps,
         capacityGb: selectedCapacityGb,
         maxSupportedCapacityGb: activeProfile.maxSupportedCapacityGb,
+        recordingMode,
       }),
-    [activeProfile, selectedCapacityGb]
+    [activeProfile, selectedCapacityGb, recordingMode]
   );
 
   const allCapacityEstimates = useMemo(
@@ -101,9 +120,10 @@ export function MemoryCardStorageCalculator({
           bitrateMbps: activeProfile.bitrateMbps,
           capacityGb: cap,
           maxSupportedCapacityGb: activeProfile.maxSupportedCapacityGb,
+          recordingMode,
         })
       ),
-    [activeProfile]
+    [activeProfile, recordingMode]
   );
 
   const maxSupportedDays = useMemo(() => {
@@ -115,6 +135,7 @@ export function MemoryCardStorageCalculator({
   const isUsingDetectedCamera = Boolean(
     autoDetectedProfile && activeProfile.id === autoDetectedProfile.id
   );
+  const isMotionMode = recordingMode === 'motion';
 
   return (
     <section
@@ -125,10 +146,19 @@ export function MemoryCardStorageCalculator({
       {/* Top Header Row */}
       <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-6 lg:flex-row lg:items-end">
         <div className="max-w-2xl">
-          <div className="flex items-center gap-2 text-xs text-cyan-300/90">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-cyan-300/90">
             <HardDrive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="font-medium">
-              24/7 Continuous MicroSD Recording Estimator
+              EZVIZ MicroSD Recording Estimator
+            </span>
+            <span aria-hidden="true" className="text-slate-600">
+              ·
+            </span>
+            <span
+              data-testid="storage-calc-detected-tier"
+              className="font-medium text-cyan-200"
+            >
+              Calculated for: {activeProfile.detectedTierLabel}
             </span>
           </div>
 
@@ -142,12 +172,12 @@ export function MemoryCardStorageCalculator({
 
           <p className="mt-2 text-xs leading-relaxed text-slate-400 sm:text-sm">
             {isUsingDetectedCamera
-              ? `Automatically calibrated for ${activeProfile.modelName} (${activeProfile.resolutionLabel} at ${activeProfile.bitrateMbps.toFixed(1)} Mbps H.265). Select a microSD capacity to estimate 24/7 continuous loop duration.`
-              : 'Select an EZVIZ camera model and microSD card capacity to estimate continuous 24/7 H.265 recording days.'}
+              ? `Dynamically calibrated for ${activeProfile.modelName} at ${activeProfile.bitrateMbps.toFixed(1)} Mbps (${activeEstimate.continuousGbPerDay.toFixed(0)} GB/day continuous). Choose a card size and recording mode below.`
+              : 'Select an EZVIZ camera model, recording mode, and microSD card capacity to estimate storage duration.'}
           </p>
         </div>
 
-        {/* Auto-Detected / Selected Bitrate Metadata Summary (Unboxed Text) */}
+        {/* Auto-Detected / Selected Bitrate Metadata Summary */}
         <div
           data-testid="storage-calc-detected-meta"
           className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 tabular-nums lg:justify-end"
@@ -170,7 +200,7 @@ export function MemoryCardStorageCalculator({
 
       {/* Main 2-Column Interactive Layout */}
       <div className="mt-7 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        {/* LEFT COLUMN: Controls (Camera Model + MicroSD Capacity Selector) */}
+        {/* LEFT COLUMN: Controls (Camera Model + Recording Mode + MicroSD Capacity Selector) */}
         <div className="space-y-6 lg:col-span-7">
           {/* Camera Model Selector */}
           <div>
@@ -222,6 +252,107 @@ export function MemoryCardStorageCalculator({
                 Reset to {autoDetectedProfile.modelName}
               </button>
             ) : null}
+          </div>
+
+          {/* Recording Mode Segmented Toggle: 24/7 Continuous vs Motion Detection (Smart) */}
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span
+                id="storage-mode-group-label"
+                className="text-xs font-medium text-slate-300"
+              >
+                Recording Mode
+              </span>
+              <span className="text-xs text-slate-400 tabular-nums">
+                {isMotionMode
+                  ? `${MOTION_DETECTION_MULTIPLIER}× longer retention on smart events`
+                  : 'Non-stop 24-hour loop recording'}
+              </span>
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-labelledby="storage-mode-group-label"
+              className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2"
+            >
+              <motion.button
+                type="button"
+                role="radio"
+                aria-checked={!isMotionMode}
+                data-testid="storage-mode-continuous"
+                onClick={() => setRecordingMode('continuous')}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                transition={SPRING_SNAPPY}
+                className={`flex min-h-[52px] items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
+                  !isMotionMode
+                    ? 'border-cyan-300/75 bg-cyan-400/16 text-white shadow-[0_0_24px_-8px_rgba(34,211,238,0.55),inset_0_1px_0_rgba(165,243,252,0.28)]'
+                    : 'border-white/[0.1] bg-[#05080F]/70 text-slate-300 hover:border-white/25 hover:bg-white/[0.05] hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Clock
+                    className={`h-4 w-4 shrink-0 ${
+                      !isMotionMode ? 'text-cyan-300' : 'text-slate-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="flex flex-col">
+                    <span className="text-xs font-semibold sm:text-sm">
+                      24/7 Continuous
+                    </span>
+                    <span className="text-[10.5px] text-slate-400">
+                      Full-time recording
+                    </span>
+                  </span>
+                </span>
+                <span
+                  className={`font-mono text-[11px] font-medium tabular-nums ${
+                    !isMotionMode ? 'text-cyan-200' : 'text-slate-500'
+                  }`}
+                >
+                  1×
+                </span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                role="radio"
+                aria-checked={isMotionMode}
+                data-testid="storage-mode-motion"
+                onClick={() => setRecordingMode('motion')}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                transition={SPRING_SNAPPY}
+                className={`flex min-h-[52px] items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
+                  isMotionMode
+                    ? 'border-cyan-300/75 bg-cyan-400/16 text-white shadow-[0_0_24px_-8px_rgba(34,211,238,0.55),inset_0_1px_0_rgba(165,243,252,0.28)]'
+                    : 'border-white/[0.1] bg-[#05080F]/70 text-slate-300 hover:border-white/25 hover:bg-white/[0.05] hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Activity
+                    className={`h-4 w-4 shrink-0 ${
+                      isMotionMode ? 'text-cyan-300' : 'text-slate-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="flex flex-col">
+                    <span className="text-xs font-semibold sm:text-sm">
+                      Motion Detection (Smart)
+                    </span>
+                    <span className="text-[10.5px] text-slate-400">
+                      AI person &amp; activity alerts
+                    </span>
+                  </span>
+                </span>
+                <span
+                  className={`font-mono text-[11px] font-medium tabular-nums ${
+                    isMotionMode ? 'text-cyan-200' : 'text-slate-500'
+                  }`}
+                >
+                  {MOTION_DETECTION_MULTIPLIER}×
+                </span>
+              </motion.button>
+            </div>
           </div>
 
           {/* MicroSD Card Capacity Segmented Selector */}
@@ -295,8 +426,12 @@ export function MemoryCardStorageCalculator({
 
           {/* Capacity Comparison Scale Bar */}
           <div className="border-t border-white/[0.08] pt-5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Retention Comparison (24/7 Continuous)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>
+                {isMotionMode
+                  ? 'Retention Comparison (Motion Detection · 3×)'
+                  : 'Retention Comparison (24/7 Continuous)'}
+              </span>
               <span className="tabular-nums">{activeProfile.codecLabel}</span>
             </div>
 
@@ -305,7 +440,10 @@ export function MemoryCardStorageCalculator({
                 const isSelected = entry.capacityGb === selectedCapacityGb;
                 const widthPct = Math.min(
                   100,
-                  Math.max(6, Math.round((entry.totalDays / maxSupportedDays) * 100))
+                  Math.max(
+                    6,
+                    Math.round((entry.totalDays / maxSupportedDays) * 100)
+                  )
                 );
                 return (
                   <button
@@ -313,9 +451,7 @@ export function MemoryCardStorageCalculator({
                     type="button"
                     onClick={() => setSelectedCapacityGb(entry.capacityGb)}
                     className={`group flex w-full items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors ${
-                      isSelected
-                        ? 'bg-white/[0.04]'
-                        : 'hover:bg-white/[0.02]'
+                      isSelected ? 'bg-white/[0.04]' : 'hover:bg-white/[0.02]'
                     }`}
                   >
                     <span
@@ -359,12 +495,14 @@ export function MemoryCardStorageCalculator({
         <div className="flex flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#05080F]/82 p-6 lg:col-span-5">
           <div>
             <p className="text-xs font-medium text-slate-400">
-              Estimated 24/7 Continuous Recording
+              {isMotionMode
+                ? 'Estimated Motion Detection (Smart) Recording'
+                : 'Estimated 24/7 Continuous Recording'}
             </p>
 
             <div className="mt-3 flex items-baseline gap-3">
               <motion.span
-                key={`${activeProfile.id}-${selectedCapacityGb}`}
+                key={`${activeProfile.id}-${selectedCapacityGb}-${recordingMode}`}
                 data-testid="storage-calc-result-days"
                 initial={prefersReducedMotion ? false : { opacity: 0.55, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -379,8 +517,9 @@ export function MemoryCardStorageCalculator({
               data-testid="storage-calc-result-hours"
               className="mt-1.5 text-sm text-cyan-200/90 tabular-nums"
             >
-              Approx. {activeEstimate.totalHours.toLocaleString('en-LK')} hours (
-              {activeEstimate.formattedDurationShort}) of non-stop footage
+              {isMotionMode
+                ? `Approx. ${activeEstimate.totalHours.toLocaleString('en-LK')} hours (${activeEstimate.formattedDurationShort}) with 3× Smart Motion savings`
+                : `Approx. ${activeEstimate.totalHours.toLocaleString('en-LK')} hours (${activeEstimate.formattedDurationShort}) of non-stop footage`}
             </p>
 
             {activeEstimate.exceedsMaxSupported ? (
@@ -405,13 +544,23 @@ export function MemoryCardStorageCalculator({
             {/* Crisp Hairline-Separated Metric Rows */}
             <dl className="mt-6 divide-y divide-white/[0.07] border-t border-white/[0.08] text-xs">
               <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-slate-400">Calculated For</dt>
+                <dd className="text-right font-medium text-cyan-200 whitespace-nowrap">
+                  {activeProfile.detectedTierLabel}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
                 <dt className="text-slate-400">Detected Stream Bitrate</dt>
                 <dd className="text-right font-mono font-medium text-white tabular-nums whitespace-nowrap">
                   {activeEstimate.bitrateMbps.toFixed(1)} Mbps
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="text-slate-400">Daily Storage Usage</dt>
+                <dt className="text-slate-400">
+                  {isMotionMode
+                    ? 'Est. Daily Storage (Smart)'
+                    : 'Daily Storage Usage'}
+                </dt>
                 <dd
                   data-testid="storage-calc-gb-per-day"
                   className="text-right font-mono font-medium text-white tabular-nums whitespace-nowrap"
@@ -424,8 +573,11 @@ export function MemoryCardStorageCalculator({
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="text-slate-400">Usable Card Space (~93%)</dt>
-                <dd className="text-right font-mono font-medium text-white tabular-nums whitespace-nowrap">
+                <dt className="text-slate-400">Usable Card Space (~90%)</dt>
+                <dd
+                  data-testid="storage-calc-usable-gb"
+                  className="text-right font-mono font-medium text-white tabular-nums whitespace-nowrap"
+                >
                   {activeEstimate.usableCapacityGb.toFixed(1)} GB of{' '}
                   {activeEstimate.capacityGb} GB
                 </dd>
@@ -441,9 +593,9 @@ export function MemoryCardStorageCalculator({
 
           <div className="mt-5 border-t border-white/[0.08] pt-4">
             <p className="text-[11px] leading-relaxed text-slate-400">
-              Estimates assume 24/7 continuous H.265 recording. Enabling
-              motion-only event recording in the EZVIZ App typically extends card
-              retention by 2×–4×.
+              {isMotionMode
+                ? 'Motion Detection (Smart) estimates ~3× longer retention assuming typical residential or office activity (~8 hrs/day of recorded events).'
+                : 'Based on EZVIZ H.265 compression with 90% usable card space. Switch to Motion Detection (Smart) above to see ~3× extended retention.'}
             </p>
 
             {onBrowseMemoryCards ? (

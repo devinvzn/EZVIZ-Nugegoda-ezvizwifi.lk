@@ -96,8 +96,8 @@ test('buildComparisonSpecRows extracts side-by-side specs and detects difference
 
   const bitrateRow = rows.find((r) => r.key === 'bitrate');
   assert.ok(bitrateRow);
-  assert.match(bitrateRow.values[0], /2\.2 Mbps/);
-  assert.match(bitrateRow.values[1], /5\.0 Mbps/);
+  assert.match(bitrateRow.values[0], /2\.5 Mbps/);
+  assert.match(bitrateRow.values[1], /4\.5 Mbps/);
   assert.equal(bitrateRow.hasDifference, true);
 
   const warrantyRow = rows.find((r) => r.key === 'warranty');
