@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import {
   buildPageSeoMeta,
   BuildPageSeoInput,
+  CANONICAL_ORIGIN,
 } from './seoLogic';
 
 function upsertMetaTag(
@@ -59,34 +60,46 @@ function upsertJsonLdScript(schemas: Record<string, unknown>[]): void {
 }
 
 /**
- * Synchronizes document title, meta description, OpenGraph/Twitter tags,
- * canonical URL, and Schema.org JSON-LD dynamically on every route or PDP change.
+ * Synchronizes document title, meta description, OpenGraph/Twitter preview tags,
+ * clean canonical URL (without hash), and Schema.org JSON-LD dynamically on every route or PDP change.
  */
 export function useSeoMetadata(input: BuildPageSeoInput, enabled = true): void {
-  const { page, product, selectedVariantLabel, activePrice } = input;
+  const {
+    page,
+    product,
+    productTitle,
+    selectedVariantLabel,
+    activePrice,
+    inStock,
+    warrantyLabel,
+    summary,
+  } = input;
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;
 
-    const origin = window.location.origin;
+    const canonicalOrigin = CANONICAL_ORIGIN;
     const meta = buildPageSeoMeta({
       page,
       product,
+      productTitle,
       selectedVariantLabel,
       activePrice,
-      origin,
+      inStock,
+      warrantyLabel,
+      summary,
+      origin: canonicalOrigin,
     });
 
-    const canonicalUrl = `${origin}${
-      meta.canonicalPath === '/' ? '/' : `/#${meta.canonicalPath}`
-    }`;
-    const absoluteOgImage = meta.ogImage.startsWith('http')
+    const canonicalUrl = `${canonicalOrigin}${meta.canonicalPath}`;
+    const absoluteOgImage = /^https?:\/\//i.test(meta.ogImage)
       ? meta.ogImage
-      : `${origin}${meta.ogImage}`;
+      : `${canonicalOrigin}${meta.ogImage.startsWith('/') ? meta.ogImage : `/${meta.ogImage}`}`;
 
     document.title = meta.title;
     upsertMetaTag('name', 'description', meta.description);
     upsertMetaTag('property', 'og:type', meta.ogType);
+    upsertMetaTag('property', 'og:locale', 'en_LK');
     upsertMetaTag('property', 'og:title', meta.ogTitle);
     upsertMetaTag('property', 'og:description', meta.ogDescription);
     upsertMetaTag('property', 'og:site_name', meta.ogSiteName);
@@ -107,7 +120,13 @@ export function useSeoMetadata(input: BuildPageSeoInput, enabled = true): void {
     product?.inStock,
     product?.image,
     product?.shopifyHandle,
+    product?.warranty,
+    product?.description,
+    productTitle,
     selectedVariantLabel,
     activePrice,
+    inStock,
+    warrantyLabel,
+    summary,
   ]);
 }

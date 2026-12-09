@@ -1,7 +1,15 @@
 {
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    },
+    {
+      "source": "/((?!api/|assets/|images/|robots\\.txt$|sitemap\\.xml$|favicon\\.(?:png|svg|ico)$|apple-touch-icon\\.png$|logo\\.png$).*)",
       "destination": "/index.html"
     }
   ]

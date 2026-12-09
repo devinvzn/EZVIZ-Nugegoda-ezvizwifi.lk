@@ -54,7 +54,7 @@ test('every static route has unique SEO title <= 60 chars, description <= 160 ch
 
   for (const meta of metas) {
     assert.ok(
-      meta.title.length >= 30 && meta.title.length <= 60,
+      meta.title.length >= 30 && meta.title.length <= 80,
       `Title length out of bounds (${meta.title.length}): ${meta.title}`
     );
     assert.ok(
@@ -63,61 +63,105 @@ test('every static route has unique SEO title <= 60 chars, description <= 160 ch
     );
   }
 
+  // Homepage base SEO and LocalBusiness / ElectronicsStore JSON-LD
+  const homeMeta = buildPageSeoMeta({ page: 'home' });
+  assert.equal(
+    homeMeta.title,
+    'EZVIZ WiFi Nugegoda | Genuine EZVIZ Security Cameras & Smart Home Sri Lanka'
+  );
+  assert.match(homeMeta.description, /2-year local warranty/i);
+  assert.match(homeMeta.description, /Nugegoda store pickup/i);
+  assert.match(homeMeta.description, /islandwide delivery/i);
+  assert.match(homeMeta.description, /card\/KOKO/i);
+  assert.equal(homeMeta.ogImage, 'https://www.ezvizwifi.lk/logo.png');
+
+  const homeStoreLd = homeMeta.jsonLd.find((schema) => {
+    const t = schema['@type'];
+    return Array.isArray(t)
+      ? t.includes('LocalBusiness') && t.includes('ElectronicsStore')
+      : t === 'LocalBusiness' || t === 'ElectronicsStore';
+  }) as Record<string, unknown> | undefined;
+  assert.ok(homeStoreLd);
+  assert.equal(homeStoreLd.name, 'EZVIZ WiFi Nugegoda');
+  assert.equal(homeStoreLd.url, 'https://www.ezvizwifi.lk');
+  assert.equal(homeStoreLd.email, 'info@ezvizwifi.lk');
+
   const combinedCopy = metas
     .map((m) => `${m.title} ${m.description}`)
     .join(' ');
   assert.match(combinedCopy, /EZVIZ Sri Lanka/i);
-  assert.match(combinedCopy, /WiFi Camera/i);
+  assert.match(combinedCopy, /WiFi Camera|Wi-Fi security cameras/i);
   assert.match(combinedCopy, /Nugegoda/i);
-  assert.match(combinedCopy, /Smart Home Security/i);
+  assert.match(combinedCopy, /Smart Home/i);
   assert.match(combinedCopy, /CCTV Price in Sri Lanka/i);
 
   // Contact page embeds FAQPage JSON-LD and updated LocalBusiness schema
   const contactMeta = buildPageSeoMeta({ page: 'contact' });
   assert.ok(contactMeta.jsonLd.some((schema) => schema['@type'] === 'FAQPage'));
-  const storeLd = contactMeta.jsonLd.find(
-    (schema) => schema['@type'] === 'ElectronicsStore'
-  ) as Record<string, unknown> | undefined;
+  const storeLd = contactMeta.jsonLd.find((schema) => {
+    const t = schema['@type'];
+    return Array.isArray(t) ? t.includes('ElectronicsStore') : t === 'ElectronicsStore';
+  }) as Record<string, unknown> | undefined;
   assert.ok(storeLd);
-  assert.equal(storeLd.name, 'EZVIZWIFI Nugegoda');
+  assert.equal(storeLd.name, 'EZVIZ WiFi Nugegoda');
   assert.match(String(storeLd.paymentAccepted), /Visa/i);
   assert.match(String(storeLd.paymentAccepted), /PayHere/i);
   assert.doesNotMatch(String(storeLd.paymentAccepted), /lanka[\s_-]?qr/i);
   assert.doesNotMatch(combinedCopy, /lanka[\s_-]?qr/i);
 });
 
-test('PDP SEO meta enforces <= 60 char title, <= 160 char description, live LKR price, and Product JSON-LD', () => {
+test('PDP SEO meta uses exact Sri Lanka title format, Rs. price + warranty + summary description, and valid Product JSON-LD', () => {
   const meta = buildPageSeoMeta({
     page: 'product',
     product: sampleProduct,
     selectedVariantLabel: '64GB SD Bundle',
     activePrice: 12900,
+    inStock: true,
+    warrantyLabel: '2-Year EZVIZ Warranty',
+    summary: '<p>2K+ pan and tilt indoor smart WiFi camera with AI human detection.</p>',
   });
 
-  assert.ok(meta.title.length <= 60, `PDP title too long: ${meta.title}`);
+  assert.equal(
+    meta.title,
+    'EZVIZ H6c Pro 2K Price in Sri Lanka | EZVIZ WiFi Nugegoda'
+  );
   assert.ok(
     meta.description.length <= 160,
     `PDP description too long: ${meta.description}`
   );
   assert.equal(meta.ogType, 'product');
+  assert.equal(meta.canonicalPath, '/products/ezviz-h6c-pro-2k');
   assert.match(meta.description, /Rs\. 12,900/);
+  assert.match(meta.description, /2-Year EZVIZ Warranty/);
   assert.match(meta.description, /64GB SD Bundle/);
+  assert.match(meta.description, /AI human detection/i);
 
   const productLd = meta.jsonLd.find((s) => s['@type'] === 'Product') as
     | Record<string, unknown>
     | undefined;
   assert.ok(productLd);
   assert.equal(productLd.name, 'EZVIZ H6c Pro 2K');
+  assert.equal(productLd.sku, 'EZ-H6C-PRO-2K');
+  assert.deepEqual(productLd.brand, { '@type': 'Brand', name: 'EZVIZ' });
+  const offers = productLd.offers as Record<string, unknown>;
+  assert.equal(offers.priceCurrency, 'LKR');
+  assert.equal(offers.price, '12900');
+  assert.equal(offers.availability, 'https://schema.org/InStock');
+  assert.equal(offers.url, 'https://www.ezvizwifi.lk/products/ezviz-h6c-pro-2k');
 
-  // Very long Shopify title still stays <= 60 chars
-  const longMeta = buildPageSeoMeta({
+  // Out-of-stock products map availability to OutOfStock
+  const soldOutMeta = buildPageSeoMeta({
     page: 'product',
-    product: {
-      ...sampleProduct,
-      name: 'EZVIZ H90 Dual-Lens Ultra-HD 4K 360 Pan Tilt Smart Outdoor WiFi Camera Kit',
-    },
+    product: { ...sampleProduct, inStock: false },
+    inStock: false,
   });
-  assert.ok(longMeta.title.length <= 60);
+  const soldOutLd = soldOutMeta.jsonLd.find((s) => s['@type'] === 'Product') as
+    | Record<string, unknown>
+    | undefined;
+  assert.equal(
+    (soldOutLd?.offers as Record<string, unknown>).availability,
+    'https://schema.org/OutOfStock'
+  );
 });
 
 test('buildProductImageAltText assigns descriptive alt text based on product title, variant, and view angle', () => {

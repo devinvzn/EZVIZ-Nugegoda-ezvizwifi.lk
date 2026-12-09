@@ -4,6 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 
+import { generateDynamicSitemapXml } from './src/utils/sitemapLogic';
+
 const PRIVATE_SHOPIFY_TOKEN_PATTERN = /^shp(?:at|ss|ca)_/i;
 
 function pickPublicToken(...candidates: Array<string | undefined>): {
@@ -77,6 +79,29 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'dev-sitemap-endpoint',
+        configureServer(server) {
+          server.middlewares.use(async (req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            if (urlPath !== '/sitemap.xml' && urlPath !== '/api/sitemap') {
+              return next();
+            }
+            const method = (req.method || 'GET').toUpperCase();
+            if (method !== 'GET' && method !== 'HEAD') {
+              res.statusCode = 405;
+              res.setHeader('Allow', 'GET, HEAD');
+              res.end('Method Not Allowed');
+              return;
+            }
+            const xml = await generateDynamicSitemapXml(env);
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.end(method === 'HEAD' ? undefined : xml);
+          });
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

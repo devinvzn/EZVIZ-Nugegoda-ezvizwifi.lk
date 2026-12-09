@@ -202,12 +202,30 @@ export function ProductDetailPage({
     [resolvedProduct, profile, liveDetail, activeVariant?.label]
   );
 
+  const seoWarrantyLabel = resolvedProduct
+    ? resolveProductWarrantyLabel(resolvedProduct)
+    : null;
+  const seoPrice = activeVariant?.price ?? resolvedProduct?.basePrice ?? null;
+  const seoInStock = activeVariant
+    ? Boolean(activeVariant.availableForSale && (seoPrice ?? 0) > 0)
+    : Boolean(resolvedProduct?.inStock);
+  const seoSummary =
+    liveDetail?.description ||
+    resolvedProduct?.description ||
+    resolvedProduct?.tagline ||
+    resolvedProduct?.shortSpec ||
+    null;
+
   useSeoMetadata(
     {
       page: 'product',
       product: resolvedProduct,
+      productTitle: liveDetail?.title || resolvedProduct?.name || null,
       selectedVariantLabel: activeVariant?.label,
-      activePrice: activeVariant?.price ?? resolvedProduct?.basePrice ?? null,
+      activePrice: seoPrice,
+      inStock: seoInStock,
+      warrantyLabel: seoWarrantyLabel,
+      summary: seoSummary,
     },
     Boolean(resolvedProduct)
   );

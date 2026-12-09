@@ -26,13 +26,18 @@ export interface PageSeoMetadata {
 export interface BuildPageSeoInput {
   page: StorePage;
   product?: Product | null;
+  productTitle?: string | null;
   selectedVariantLabel?: string | null;
   activePrice?: number | null;
+  inStock?: boolean | null;
+  warrantyLabel?: string | null;
+  summary?: string | null;
   origin?: string;
 }
 
-const SITE_NAME = 'EZVIZWIFI Nugegoda';
-const DEFAULT_ORIGIN = 'https://www.ezvizwifi.lk';
+export const SITE_NAME = 'EZVIZ WiFi Nugegoda';
+export const CANONICAL_ORIGIN = 'https://www.ezvizwifi.lk';
+const DEFAULT_ORIGIN = CANONICAL_ORIGIN;
 const DEFAULT_OG_IMAGE = '/logo.png';
 
 const CATEGORY_DESCRIPTOR_MAP: Record<ProductCategory, string> = {
@@ -126,12 +131,42 @@ export function clampSeoLength(text: string, maxLength: number): string {
   return `${cut.replace(/[,.;:|\-–—\s]+$/, '')}.`;
 }
 
+function stripHtmlToPlainText(raw?: string | null): string {
+  if (!raw) return '';
+  return raw
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function resolveProductBrand(vendor?: string | null, title?: string | null): string {
+  const cleanVendor = (vendor || '').trim();
+  if (!cleanVendor || /ezviz/i.test(cleanVendor)) {
+    if (title && /\bkingston\b/i.test(title)) return 'Kingston';
+    if (title && /\blexar\b/i.test(title)) return 'Lexar';
+    return 'EZVIZ';
+  }
+  return cleanVendor;
+}
+
+function toAbsoluteUrl(urlOrPath: string, origin: string): string {
+  if (/^https?:\/\//i.test(urlOrPath)) {
+    return urlOrPath;
+  }
+  const normalizedPath = urlOrPath.startsWith('/') ? urlOrPath : `/${urlOrPath}`;
+  return `${origin}${normalizedPath}`;
+}
+
 function buildLocalBusinessSchema(origin: string): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
-    '@type': 'ElectronicsStore',
+    '@type': ['LocalBusiness', 'ElectronicsStore'],
     name: SITE_NAME,
-    alternateName: 'EZVIZ WiFi.lk',
+    alternateName: 'EZVIZWIFI Nugegoda',
     url: origin,
     logo: `${origin}/logo.png`,
     image: `${origin}/logo.png`,
@@ -172,94 +207,128 @@ function buildLocalBusinessSchema(origin: string): Record<string, unknown> {
   };
 }
 
-function buildProductSeoTitle(productName: string): string {
-  const cleanName = productName.replace(/\s+/g, ' ').trim();
-  const suffixFull = ' Price in Sri Lanka | EZVIZ';
-  if (cleanName.length + suffixFull.length <= 60) {
-    return `${cleanName}${suffixFull}`;
-  }
-  const suffixMedium = ' | EZVIZ Sri Lanka';
-  if (cleanName.length + suffixMedium.length <= 60) {
-    return `${cleanName}${suffixMedium}`;
-  }
-  const maxNameLen = 60 - suffixMedium.length;
-  const trimmedName = cleanName.slice(0, maxNameLen).replace(/[\s\-|]+$/, '');
-  return `${trimmedName}${suffixMedium}`;
+export function buildProductSeoTitle(productName: string): string {
+  const cleanName = (productName || 'EZVIZ Security Camera')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${cleanName} Price in Sri Lanka | EZVIZ WiFi Nugegoda`;
 }
 
-function buildProductSeoDescription(
+export function buildProductSeoDescription(
   product: Product,
   selectedVariantLabel?: string | null,
-  activePrice?: number | null
+  activePrice?: number | null,
+  warrantyLabel?: string | null,
+  summaryText?: string | null
 ): string {
   const priceVal =
     typeof activePrice === 'number' && activePrice > 0
       ? activePrice
       : product.basePrice;
   const pricePhrase =
-    priceVal > 0 ? ` for Rs. ${Math.round(priceVal).toLocaleString('en-LK')}` : '';
+    priceVal > 0 ? `Rs. ${Math.round(priceVal).toLocaleString('en-LK')}` : '';
   const variant = cleanVariantForSeo(selectedVariantLabel);
   const nameWithVariant = variant
     ? `${product.name} (${variant})`
     : product.name;
 
-  const raw = `Buy genuine ${nameWithVariant}${pricePhrase} at EZVIZ Sri Lanka Nugegoda. Authentic smart home security with local warranty, KOKO 3x 0% & fast delivery.`;
-  return clampSeoLength(raw, 158);
+  const warranty = (warrantyLabel || product.warranty || '2-Year EZVIZ Warranty')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const summary = stripHtmlToPlainText(
+    summaryText || product.description || product.tagline || product.shortSpec
+  );
+
+  const leadParts = [
+    pricePhrase ? `${nameWithVariant} — ${pricePhrase}` : nameWithVariant,
+    warranty,
+  ];
+  const prefix = `${leadParts.join(' | ')}.`;
+
+  if (summary) {
+    return clampSeoLength(`${prefix} ${summary}`, 160);
+  }
+
+  return clampSeoLength(
+    `${prefix} Genuine stock at EZVIZ WiFi Nugegoda with islandwide Sri Lanka delivery & KOKO/card payments.`,
+    160
+  );
 }
 
 /**
- * Builds unique, length-compliant Meta Titles (<60 chars), Meta Descriptions (<160 chars),
- * OpenGraph tags, and Schema.org JSON-LD for every route on EZVIZ WiFi Nugegoda.
+ * Builds unique Meta Titles, Meta Descriptions, OpenGraph/Twitter tags,
+ * clean canonical paths, and Schema.org JSON-LD for every route on EZVIZ WiFi Nugegoda.
  */
 export function buildPageSeoMeta({
   page,
   product,
+  productTitle,
   selectedVariantLabel,
   activePrice,
+  inStock,
+  warrantyLabel,
+  summary,
   origin = DEFAULT_ORIGIN,
 }: BuildPageSeoInput): PageSeoMetadata {
   const cleanOrigin = origin.replace(/\/+$/, '');
   const localBusiness = buildLocalBusinessSchema(cleanOrigin);
 
   if (page === 'product' && product) {
-    const title = buildProductSeoTitle(product.name);
+    const resolvedName = (productTitle || product.name || 'EZVIZ Security Camera')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const productForMeta =
+      resolvedName !== product.name ? { ...product, name: resolvedName } : product;
+
+    const title = buildProductSeoTitle(resolvedName);
     const description = buildProductSeoDescription(
-      product,
+      productForMeta,
       selectedVariantLabel,
-      activePrice
+      activePrice,
+      warrantyLabel,
+      summary
     );
     const handle = product.shopifyHandle || product.id;
     const priceValue =
       typeof activePrice === 'number' && activePrice > 0
         ? activePrice
         : product.basePrice;
-    const ogImage = product.image || DEFAULT_OG_IMAGE;
+    const isAvailable =
+      typeof inStock === 'boolean' ? inStock : Boolean(product.inStock);
+    const ogImage = toAbsoluteUrl(product.image || DEFAULT_OG_IMAGE, cleanOrigin);
+    const schemaImages = product.images?.length
+      ? product.images.map((i) => toAbsoluteUrl(i.url, cleanOrigin))
+      : [ogImage];
+    const schemaDescription =
+      stripHtmlToPlainText(summary || product.description || product.tagline) ||
+      description;
+    const brandName = resolveProductBrand(product.vendor, resolvedName);
 
     const productSchema: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'Product',
-      name: product.name,
-      sku: product.sku,
-      image: product.images?.length
-        ? product.images.map((i) => i.url)
-        : ogImage,
-      description,
+      name: resolvedName,
+      sku: product.sku || handle,
+      image: schemaImages,
+      description: clampSeoLength(schemaDescription, 320),
       brand: {
         '@type': 'Brand',
-        name: product.vendor || 'EZVIZ',
+        name: brandName,
       },
       offers: {
         '@type': 'Offer',
-        url: `${cleanOrigin}/products/${handle}`,
+        url: `${cleanOrigin}/products/${encodeURIComponent(handle)}`,
         priceCurrency: 'LKR',
-        price: priceValue > 0 ? String(Math.round(priceValue)) : undefined,
-        availability: product.inStock
+        price: priceValue > 0 ? String(Math.round(priceValue)) : '0',
+        availability: isAvailable
           ? 'https://schema.org/InStock'
           : 'https://schema.org/OutOfStock',
         itemCondition: 'https://schema.org/NewCondition',
         seller: {
           '@type': 'Organization',
           name: SITE_NAME,
+          url: cleanOrigin,
         },
       },
     };
@@ -272,7 +341,7 @@ export function buildPageSeoMeta({
       ogDescription: description,
       ogImage,
       ogSiteName: SITE_NAME,
-      canonicalPath: `/products/${handle}`,
+      canonicalPath: `/products/${encodeURIComponent(handle)}`,
       jsonLd: [productSchema, localBusiness],
     };
   }
@@ -392,9 +461,10 @@ export function buildPageSeoMeta({
   }
 
   // Default: Home page
-  const title = 'EZVIZ Sri Lanka | Smart Home Security & WiFi Cameras';
+  const title =
+    'EZVIZ WiFi Nugegoda | Genuine EZVIZ Security Cameras & Smart Home Sri Lanka';
   const description =
-    'Shop genuine EZVIZ Sri Lanka WiFi cameras in Nugegoda. Best CCTV price in Sri Lanka with KOKO 0% installments, Bank Transfer & islandwide delivery.';
+    'Shop genuine EZVIZ Wi-Fi security cameras with 2-year local warranty in Sri Lanka. Nugegoda store pickup, islandwide delivery & card/KOKO payments.';
   const websiteSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -409,7 +479,7 @@ export function buildPageSeoMeta({
     ogType: 'website',
     ogTitle: title,
     ogDescription: description,
-    ogImage: DEFAULT_OG_IMAGE,
+    ogImage: `${cleanOrigin}${DEFAULT_OG_IMAGE}`,
     ogSiteName: SITE_NAME,
     canonicalPath: '/',
     jsonLd: [websiteSchema, localBusiness],
