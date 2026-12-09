@@ -802,7 +802,7 @@ export function mapShopifyProductToStoreProduct(
     isBestSeller: (node.tags ?? []).some((t) =>
       /best[\s-]?seller|featured/i.test(t)
     ),
-    warranty: '1-Year EZVIZ Local Warranty',
+    warranty: '2-Year EZVIZ Warranty',
     featuredRank: rank,
     installationEligible:
       category !== 'nvr-storage' && category !== 'memory-cards',

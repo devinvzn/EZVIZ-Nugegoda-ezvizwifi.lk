@@ -149,29 +149,118 @@ const DEFAULT_PRESET_POINTS: PresetPointView[] = [
   },
 ];
 
-function isSensorOrGatewayProduct(product: Product): boolean {
-  return (
-    product.id === 'ezviz-t4c-smoke-sensor' ||
-    product.id === 'ezviz-a3-gateway' ||
-    product.id === 'ezviz-dl-ic-card'
-  );
-}
-
-function isSmartLockProduct(product: Product): boolean {
-  return product.category === 'smart-locks' && !isSensorOrGatewayProduct(product);
-}
-
 function isMicroSdProduct(product: Product): boolean {
   if (product.category === 'memory-cards' || product.id === 'ezviz-microsd-pro') {
     return true;
   }
-  return /(memory[\s-]?card|micro[\s-]?sd(?:xc|hc)?|kingston|lexar|canvas[\s-]?select|\b633x\b)/i.test(
-    product.name
+  const titleAndType = `${product.name} ${product.shopifyProductType ?? ''}`;
+  const isCameraTitle =
+    /\b(camera|cam|ptz|turret|bullet|dome|doorbell|video[\s-]?phone|baby[\s-]?monitor|h1c|h3c|h6c|h7c|h8c|h80x|h9c|h90|c3|c6|c8|ty\d|eb\d|cb\d|bc\d|hb\d)\b/i.test(
+      titleAndType
+    );
+  if (isCameraTitle) return false;
+  return /(memory[\s-]?card|micro[\s-]?sd(?:xc|hc)?|kingston|lexar|sandisk|canvas[\s-]?select|\b633x\b)/i.test(
+    titleAndType
   );
 }
 
-function isNvrProduct(product: Product): boolean {
-  return product.category === 'nvr-storage' && !isMicroSdProduct(product);
+/**
+ * Matches Smart Lock Proximity Cards / IC Keycards / CPU Tags / Fobs
+ * (e.g., "CARD CS-DL-IC-CPU-R200-GR"), excluding microSD memory cards,
+ * full smart lock bodies, and cameras.
+ */
+export function isProximityCardProduct(product: Product): boolean {
+  if (isMicroSdProduct(product)) return false;
+  if (product.id === 'ezviz-dl-ic-card') return true;
+  const titleAndSku = `${product.name} ${product.sku} ${product.shopifyProductType ?? ''}`;
+  if (
+    /\b(smart[\s-]?lock|door[\s-]?lock|deadbolt|dl0\d|dl20|dl50|l2s|lt70|camera|cam|doorbell|video[\s-]?phone)\b/i.test(
+      titleAndSku
+    )
+  ) {
+    return false;
+  }
+  return /\b(card|ic|cpu|proximity|tag|fob|keycard|rfid)\b|dl-ic/i.test(titleAndSku);
+}
+
+/**
+ * NVR templates ONLY trigger when the product title, type, or tags explicitly
+ * contain "nvr", "x5s", or "recorder" (never as a fallback for accessories).
+ */
+export function isNvrProduct(product: Product): boolean {
+  if (isMicroSdProduct(product) || isProximityCardProduct(product)) return false;
+  const explicitText = `${product.name} ${product.sku} ${product.shopifyProductType ?? ''} ${(product.shopifyTags ?? []).join(' ')}`;
+  return /\b(nvr|x5s|recorder)\b/i.test(explicitText);
+}
+
+export function isSensorOrGatewayProduct(product: Product): boolean {
+  if (isMicroSdProduct(product) || isProximityCardProduct(product) || isNvrProduct(product)) {
+    return false;
+  }
+  if (
+    product.category === 'sensors' ||
+    product.category === 'smart-home' ||
+    product.id === 'ezviz-t4c-smoke-sensor' ||
+    product.id === 'ezviz-a3-gateway'
+  ) {
+    return true;
+  }
+  const primaryText = `${product.name} ${product.sku} ${product.shopifyProductType ?? ''} ${(product.shopifyTags ?? []).join(' ')}`;
+  return /\b(sensor|smoke[\s-]?detector|water[\s-]?leak|pir|open[\s/-]?close|gateway|zigbee[\s-]?hub|smart[\s-]?plug|t1c|t2c|t3c|t4c|t10c|\ba3\b)\b/i.test(
+    primaryText
+  );
+}
+
+export function isSmartLockProduct(product: Product): boolean {
+  if (
+    isMicroSdProduct(product) ||
+    isProximityCardProduct(product) ||
+    isNvrProduct(product) ||
+    isSensorOrGatewayProduct(product)
+  ) {
+    return false;
+  }
+  if (product.category === 'smart-locks') return true;
+  const primaryText = `${product.name} ${product.sku} ${product.shopifyProductType ?? ''} ${(product.shopifyTags ?? []).join(' ')}`;
+  return /\b(smart[\s-]?lock|door[\s-]?lock|deadbolt|dl0\d|dl20|dl50|l2s|lt70)\b/i.test(
+    primaryText
+  );
+}
+
+export function isSmartCleaningProduct(product: Product): boolean {
+  if (product.category === 'smart-cleaning') return true;
+  const primaryText = `${product.name} ${product.shopifyProductType ?? ''} ${(product.shopifyTags ?? []).join(' ')}`;
+  return /\b(robot[\s-]?vacuum|vacuum|wet[\s-]?dry|mop|scrubber|re4|rs2|rc3|rh1|rh2)\b/i.test(
+    primaryText
+  );
+}
+
+/**
+ * Matches standalone accessories (brackets, mounts, junction boxes, chimes,
+ * power adapters, cables, standalone solar panels) or any non-NVR item placed
+ * in the 'nvr-storage' bucket so it never falls back to NVR or camera specs.
+ */
+export function isAccessoryProduct(product: Product): boolean {
+  if (
+    isMicroSdProduct(product) ||
+    isProximityCardProduct(product) ||
+    isNvrProduct(product) ||
+    isSmartLockProduct(product) ||
+    isSensorOrGatewayProduct(product) ||
+    isSmartCleaningProduct(product)
+  ) {
+    return false;
+  }
+  if (product.category === 'nvr-storage') return true;
+  const primaryText = `${product.name} ${product.sku} ${product.shopifyProductType ?? ''} ${(product.shopifyTags ?? []).join(' ')}`;
+  const hasCameraKeyword =
+    /\b(camera|cam|ptz|turret|bullet|dome|doorbell|video[\s-]?phone|baby[\s-]?monitor|eb\d|cb\d|bc\d|hb\d|h1c|h3c|h6c|h7c|h8c|h80x|h9c|h90|c3|c6|c8|ty\d|hp\d)\b/i.test(
+      primaryText
+    );
+  if (hasCameraKeyword) return false;
+  return /\b(accessory|accessories|bracket|mount|junction[\s-]?box|solar[\s-]?panel|power[\s-]?adapter|extension[\s-]?cable|poe[\s-]?injector|chime|stand|housing)\b/i.test(
+    primaryText
+  );
 }
 
 function extractResolutionBadge(product: Product): {
@@ -182,6 +271,12 @@ function extractResolutionBadge(product: Product): {
 
   if (isMicroSdProduct(product)) {
     return { badge: 'V30 · U3 · A2', detail: '24/7 Surveillance Endurance' };
+  }
+  if (isProximityCardProduct(product)) {
+    return {
+      badge: 'Encrypted CPU Card',
+      detail: 'Anti-Copy Proximity Keycard for EZVIZ Smart Locks',
+    };
   }
   if (isNvrProduct(product)) {
     const chMatch = haystack.match(/(\d+)\s*-?\s*Ch/i);
@@ -210,14 +305,29 @@ function extractResolutionBadge(product: Product): {
       detail: 'Fingerprint · PIN · Proximity Card · EZVIZ App',
     };
   }
-  if (product.id === 'ezviz-t4c-smoke-sensor') {
-    return { badge: '85 dB Smart Smoke', detail: 'Dual-Photoelectric Zigbee 3.0 Sensor' };
+  if (isSensorOrGatewayProduct(product)) {
+    if (/smoke|t4c/i.test(haystack)) {
+      return { badge: '85 dB Smart Smoke', detail: 'Dual-Photoelectric Zigbee 3.0 Sensor' };
+    }
+    if (/gateway|hub|a3/i.test(haystack)) {
+      return { badge: 'Zigbee 3.0 Hub', detail: 'Links up to 64 EZVIZ Smart Sensors' };
+    }
+    return {
+      badge: 'Smart Home Sensor',
+      detail: 'Low-Power EZVIZ Smart Safety Detection',
+    };
   }
-  if (product.id === 'ezviz-a3-gateway') {
-    return { badge: 'Zigbee 3.0 Hub', detail: 'Links up to 64 EZVIZ Smart Sensors' };
+  if (isSmartCleaningProduct(product)) {
+    return {
+      badge: 'Smart Floor Care',
+      detail: 'Automated Home Cleaning · EZVIZ App Control',
+    };
   }
-  if (product.id === 'ezviz-dl-ic-card') {
-    return { badge: 'Encrypted CPU Tag', detail: 'Anti-Copy Keycard for EZVIZ Smart Locks' };
+  if (isAccessoryProduct(product)) {
+    return {
+      badge: 'Official EZVIZ Accessory',
+      detail: 'Precision-Matched Smart Security Hardware',
+    };
   }
 
   const isDualLensModel = /Dual[- ]?Lens|Dual\s+[234]K|Dual\s+\d+MP|H9c|H90|H80x|H7c|EP3x/i.test(
@@ -277,6 +387,9 @@ function getPanTiltAngles(product: Product): {
   if (isMicroSdProduct(product)) {
     return { horizontal: '90 MB/s', vertical: '50 MB/s', isMotorized: false };
   }
+  if (isProximityCardProduct(product)) {
+    return { horizontal: '13.56 MHz', vertical: '< 0.5 s', isMotorized: false };
+  }
   if (isNvrProduct(product)) {
     const chMatch = product.name.match(/(\d+)-Ch/i);
     return {
@@ -288,7 +401,7 @@ function getPanTiltAngles(product: Product): {
   if (isSmartLockProduct(product)) {
     return { horizontal: '0.5 s', vertical: '6 Ways', isMotorized: false };
   }
-  if (isSensorOrGatewayProduct(product)) {
+  if (isSensorOrGatewayProduct(product) || isAccessoryProduct(product) || isSmartCleaningProduct(product)) {
     return { horizontal: '360°', vertical: '24/7', isMotorized: false };
   }
 
@@ -355,6 +468,13 @@ function getWeatherSpec(product: Product): {
         'Operates reliably from 0°C to 70°C inside outdoor sunlit cameras with X-ray, shock, and waterproof protection.',
     };
   }
+  if (isProximityCardProduct(product)) {
+    return {
+      metric: 'Durable Everyday Build',
+      description:
+        'Scratch-resistant, moisture-sealed PVC/CPU card engineered for reliable daily wallet or keychain carry.',
+    };
+  }
   if (isNvrProduct(product)) {
     return {
       metric: '24/7 Commercial Chassis',
@@ -374,6 +494,13 @@ function getWeatherSpec(product: Product): {
       metric: 'Low-Power Smart Home Build',
       description:
         'Compact flame-retardant housing engineered for continuous 24/7 monitoring and instant EZVIZ App safety alerts.',
+    };
+  }
+  if (isAccessoryProduct(product) || isSmartCleaningProduct(product)) {
+    return {
+      metric: 'Official EZVIZ Hardware',
+      description:
+        'Engineered to EZVIZ durability standards for dependable everyday home and business performance in Sri Lanka.',
     };
   }
   if (weatherSpec && /IP67/i.test(weatherSpec.value)) {
@@ -431,6 +558,14 @@ function getStorageSummary(product: Product): {
         'High-endurance NAND flash rated specifically for 24/7 H.265 surveillance camera rewriting and app health monitoring.',
     };
   }
+  if (isProximityCardProduct(product)) {
+    return {
+      localTitle: 'Encrypted CPU Credential Chip',
+      localCapacity: 'Anti-Copy IC Memory',
+      localNote:
+        'Each card uses an encrypted CPU chip paired directly to your EZVIZ smart lock so lost cards can be revoked immediately in the EZVIZ App.',
+    };
+  }
   if (isNvrProduct(product)) {
     return {
       localTitle: 'Internal SATA HDD (Up to 8 TB)',
@@ -439,12 +574,12 @@ function getStorageSummary(product: Product): {
         'Install a 2 TB, 4 TB, or 8 TB surveillance hard drive inside the NVR to centralize weeks of continuous multi-camera footage safely.',
     };
   }
-  if (isSmartLockProduct(product) || isSensorOrGatewayProduct(product)) {
+  if (isSmartLockProduct(product) || isSensorOrGatewayProduct(product) || isAccessoryProduct(product) || isSmartCleaningProduct(product)) {
     return {
       localTitle: 'Encrypted Local Access & Event Log',
       localCapacity: 'On-Device Security Storage',
       localNote:
-        'Biometric templates, PIN codes, and door unlock logs stay encrypted locally on the hardware with real-time EZVIZ App notifications.',
+        'Device settings, credentials, and event logs stay synced securely with real-time EZVIZ App notifications.',
     };
   }
   const sdSpec = product.specs.find((s) => /Storage|Memory/i.test(s.label))?.value ?? '';
@@ -473,10 +608,21 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
   const storage = getStorageSummary(product);
 
   const isMicroSd = isMicroSdProduct(product);
+  const isProximityCard = isProximityCardProduct(product);
   const isNvr = isNvrProduct(product);
   const isSmartLock = isSmartLockProduct(product);
   const isSensorOrGateway = isSensorOrGatewayProduct(product);
-  const isDualOrTriple = /Dual|Triple|H9c|H90|H80x|H7c|EP3x/i.test(product.name);
+  const isSmartCleaning = isSmartCleaningProduct(product);
+  const isAccessory = isAccessoryProduct(product);
+  const isNonCameraProduct =
+    isMicroSd ||
+    isProximityCard ||
+    isNvr ||
+    isSmartLock ||
+    isSensorOrGateway ||
+    isSmartCleaning ||
+    isAccessory;
+  const isDualOrTriple = !isNonCameraProduct && /Dual|Triple|H9c|H90|H80x|H7c|EP3x/i.test(product.name);
   const is4g = /4G/i.test(`${product.name} ${product.shortSpec}`);
   const isPoe = /PoE/i.test(`${product.name} ${product.shortSpec}`);
   const isBattery =
@@ -495,7 +641,7 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
         },
         {
           icon: 'pan-tilt',
-          title: '90 MB/s Read Speed',
+          title: 'High-Speed Playback',
           subtitle: 'Fast timeline scrubbing in EZVIZ App',
         },
         {
@@ -505,8 +651,8 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
         },
         {
           icon: 'ai-detection',
-          title: 'In-App Health Check',
-          subtitle: 'Real-time wear alerts in EZVIZ App',
+          title: 'Universal EZVIZ Fit',
+          subtitle: 'Verified for EZVIZ cameras & chimes',
         },
         {
           icon: 'tracking',
@@ -515,79 +661,69 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
         },
         {
           icon: 'presets',
-          title: 'Universal EZVIZ Fit',
-          subtitle: 'Verified for all EZVIZ cameras & chimes',
+          title: 'In-App Health Check',
+          subtitle: 'Real-time storage status in EZVIZ App',
         },
       ]
-    : isNvr
+    : isProximityCard
       ? [
           {
             icon: 'resolution',
-            title: res.badge,
-            subtitle: 'Centralized multi-camera management',
+            title: 'Encrypted CPU Security',
+            subtitle: 'Anti-copy chip prevents unauthorized card cloning',
           },
           {
             icon: 'pan-tilt',
-            title: is4g ? 'Built-In 4G LTE + Wi-Fi' : 'High-Gain Dual Antennas',
-            subtitle: is4g
-              ? 'Remote viewing via Dialog / Mobitel SIM'
-              : 'Stable long-range wireless camera link',
-          },
-          {
-            icon: 'night-vision',
-            title: 'Up to 8 TB SATA HDD',
-            subtitle: 'Weeks of continuous 24/7 H.265 archive',
+            title: 'Instant Tap-to-Unlock',
+            subtitle: 'Fast contactless entry for family members & elders',
           },
           {
             icon: 'ai-detection',
-            title: 'HDMI & VGA Live Output',
-            subtitle: 'Connect directly to a TV or CCTV monitor',
+            title: 'Easy EZVIZ App Management',
+            subtitle: 'Add, rename, or deactivate lost cards in seconds',
           },
           {
-            icon: 'tracking',
-            title: 'ONVIF & EZVIZ Sync',
-            subtitle: 'Pairs cleanly with EZVIZ Wi-Fi & IP cams',
-          },
-          {
-            icon: 'presets',
-            title: 'EZVIZ App Remote View',
-            subtitle: 'Instant multi-channel playback on mobile',
+            icon: 'night-vision',
+            title: 'Durable Everyday Design',
+            subtitle: 'Slim, water-resistant card built for daily carry',
           },
         ]
-      : isSmartLock
+      : isNvr
         ? [
             {
               icon: 'resolution',
               title: res.badge,
-              subtitle: res.detail,
+              subtitle: 'Centralized multi-camera management',
             },
             {
               icon: 'pan-tilt',
-              title: 'Instant Keyless Entry',
-              subtitle: 'Fingerprint, PIN, IC Card & mechanical key',
+              title: is4g ? 'Built-In 4G LTE + Wi-Fi' : 'High-Gain Dual Antennas',
+              subtitle: is4g
+                ? 'Remote viewing via Dialog / Mobitel SIM'
+                : 'Stable long-range wireless camera link',
             },
             {
               icon: 'night-vision',
-              title: 'Anti-Peeping PIN Code',
-              subtitle: 'Enter random digits to mask your passcode',
+              title: 'Up to 8 TB SATA HDD',
+              subtitle: 'Weeks of continuous 24/7 H.265 archive',
             },
             {
               icon: 'ai-detection',
-              title: 'Remote App Unlock Logs',
-              subtitle: 'Temporary visitor codes & live door alerts',
+              title: 'HDMI & VGA Live Output',
+              subtitle: 'Connect directly to a TV or CCTV monitor',
             },
             {
               icon: 'tracking',
-              title: 'Anti-Tamper Siren',
-              subtitle: 'Alerts phone immediately on forced attempts',
+              title: 'ONVIF & EZVIZ Sync',
+              subtitle: 'Pairs cleanly with EZVIZ Wi-Fi & IP cams',
             },
             {
               icon: 'presets',
-              title: 'USB-C Emergency Power',
-              subtitle: 'Quick backup power port if batteries run low',
+              title: 'EZVIZ App Remote View',
+              subtitle: 'Instant multi-channel playback on mobile',
             },
           ]
-        : isSensorOrGateway
+        : isSmartLock
           ? [
               {
                 icon: 'resolution',
@@ -596,30 +732,109 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
               },
               {
                 icon: 'pan-tilt',
-                title: 'Zigbee 3.0 Reliability',
-                subtitle: 'Ultra-low latency smart home linkage',
+                title: 'Instant Keyless Entry',
+                subtitle: 'Fingerprint, PIN, IC Card & mechanical key',
               },
               {
                 icon: 'night-vision',
-                title: '24/7 Instant Push Alerts',
-                subtitle: 'Real-time notifications in the EZVIZ App',
+                title: 'Anti-Peeping PIN Code',
+                subtitle: 'Enter random digits to mask your passcode',
               },
               {
                 icon: 'ai-detection',
-                title: 'Camera Auto-Trigger',
-                subtitle: 'Links with EZVIZ cameras for live clip capture',
+                title: 'Remote App Unlock Logs',
+                subtitle: 'Temporary visitor codes & live door alerts',
               },
               {
                 icon: 'tracking',
-                title: 'Long-Life Power Design',
-                subtitle: 'Engineered for hassle-free Sri Lankan homes',
+                title: 'Anti-Tamper Siren',
+                subtitle: 'Alerts phone immediately on forced attempts',
               },
               {
                 icon: 'presets',
-                title: 'Tool-Free Quick Setup',
-                subtitle: 'Pairs via QR scan in under 2 minutes',
+                title: 'USB-C Emergency Power',
+                subtitle: 'Quick backup power port if batteries run low',
               },
             ]
+          : isSensorOrGateway
+            ? [
+                {
+                  icon: 'resolution',
+                  title: res.badge,
+                  subtitle: res.detail,
+                },
+                {
+                  icon: 'pan-tilt',
+                  title: 'Zigbee 3.0 Reliability',
+                  subtitle: 'Ultra-low latency smart home linkage',
+                },
+                {
+                  icon: 'night-vision',
+                  title: '24/7 Instant Push Alerts',
+                  subtitle: 'Real-time notifications in the EZVIZ App',
+                },
+                {
+                  icon: 'ai-detection',
+                  title: 'Camera Auto-Trigger',
+                  subtitle: 'Links with EZVIZ cameras for live clip capture',
+                },
+                {
+                  icon: 'tracking',
+                  title: 'Long-Life Power Design',
+                  subtitle: 'Engineered for hassle-free Sri Lankan homes',
+                },
+                {
+                  icon: 'presets',
+                  title: 'Tool-Free Quick Setup',
+                  subtitle: 'Pairs via QR scan in under 2 minutes',
+                },
+              ]
+            : isSmartCleaning
+              ? [
+                  {
+                    icon: 'resolution',
+                    title: 'Smart Floor Care',
+                    subtitle: 'Deep suction & automated floor cleaning',
+                  },
+                  {
+                    icon: 'pan-tilt',
+                    title: 'Precision Navigation',
+                    subtitle: 'Maps rooms cleanly around home furniture',
+                  },
+                  {
+                    icon: 'ai-detection',
+                    title: 'EZVIZ App Scheduling',
+                    subtitle: 'Set daily cleaning routines from your phone',
+                  },
+                  {
+                    icon: 'night-vision',
+                    title: 'Low-Noise Operation',
+                    subtitle: 'Quiet motor built for everyday family spaces',
+                  },
+                ]
+              : isAccessory
+                ? [
+                    {
+                      icon: 'resolution',
+                      title: 'Official EZVIZ Fit',
+                      subtitle: 'Genuine hardware matched to EZVIZ devices',
+                    },
+                    {
+                      icon: 'pan-tilt',
+                      title: 'Durable Everyday Build',
+                      subtitle: 'Engineered for Sri Lankan home & business use',
+                    },
+                    {
+                      icon: 'ai-detection',
+                      title: 'Simple Installation',
+                      subtitle: 'Clean setup with compatible EZVIZ products',
+                    },
+                    {
+                      icon: 'night-vision',
+                      title: 'Local Showroom Support',
+                      subtitle: 'Backed by EZVIZWIFI Nugegoda direct service',
+                    },
+                  ]
           : [
               {
                 icon: 'resolution',
@@ -704,30 +919,31 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
           ],
         },
       ]
-    : isSmartLock
+    : isProximityCard
       ? [
           {
-            groupTitle: 'Access & Biometrics',
+            groupTitle: 'Smart Lock Proximity Card Specs',
             rows: [
               { label: 'Model Name', value: product.name },
               { label: 'Official SKU', value: product.sku },
-              ...baseSpecRows.slice(0, 3),
+              { label: 'Card Technology', value: 'Encrypted CPU IC Proximity Chip (Anti-Copy)' },
+              { label: 'Unlock Method', value: 'Instant Contactless Tap-to-Unlock' },
             ],
           },
           {
-            groupTitle: 'Door Security & Warranty',
+            groupTitle: 'Compatibility & Warranty',
             rows: [
-              ...baseSpecRows.slice(3),
-              { label: 'Emergency Unlock', value: 'Mechanical Key + USB-C Jump Port' },
-              { label: 'Smart Control', value: 'EZVIZ Mobile App (iOS & Android)' },
+              { label: 'Compatibility', value: 'Compatible EZVIZ Smart Door Locks' },
+              { label: 'Management', value: 'Add / Revoke Cards via EZVIZ App' },
+              { label: 'Build', value: 'Slim Durable Everyday Keycard' },
               { label: 'Local Warranty', value: product.warranty },
             ],
           },
         ]
-      : isNvr
+      : isSmartLock
         ? [
             {
-              groupTitle: 'Recording & Video Output',
+              groupTitle: 'Access & Biometrics',
               rows: [
                 { label: 'Model Name', value: product.name },
                 { label: 'Official SKU', value: product.sku },
@@ -735,77 +951,121 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
               ],
             },
             {
-              groupTitle: 'Network, Storage & Warranty',
+              groupTitle: 'Door Security & Warranty',
               rows: [
                 ...baseSpecRows.slice(3),
-                { label: 'Video Compression', value: 'H.265 / H.264 Main Profile' },
-                { label: 'Compatibility', value: 'EZVIZ Wi-Fi / IP Cameras & ONVIF' },
+                { label: 'Emergency Unlock', value: 'Mechanical Key + USB-C Jump Port' },
+                { label: 'Smart Control', value: 'EZVIZ Mobile App (iOS & Android)' },
                 { label: 'Local Warranty', value: product.warranty },
               ],
             },
           ]
-        : [
-            {
-              groupTitle: isSensorOrGateway ? 'Sensor & Hub Overview' : 'Camera & Optics',
-              rows: [
-                { label: 'Model Name', value: product.name },
-                { label: 'Official SKU', value: product.sku },
-                ...baseSpecRows.slice(0, 3),
-              ],
-            },
-            {
-              groupTitle: 'Protection, Connectivity & Storage',
-              rows: [
-                ...baseSpecRows.slice(3),
-                ...(!isSensorOrGateway
-                  ? [
-                      {
-                        label: 'Video Compression',
-                        value: 'H.265 / H.264 Main Profile',
-                      },
-                      {
-                        label: 'Smart Integration',
-                        value: 'Google Assistant & Amazon Alexa',
-                      },
-                    ]
-                  : [
-                      {
-                        label: 'App Ecosystem',
-                        value: 'EZVIZ Smart Home App (iOS & Android)',
-                      },
-                    ]),
-                { label: 'Local Warranty', value: product.warranty },
-              ],
-            },
-          ];
+        : isNvr
+          ? [
+              {
+                groupTitle: 'Recording & Video Output',
+                rows: [
+                  { label: 'Model Name', value: product.name },
+                  { label: 'Official SKU', value: product.sku },
+                  ...baseSpecRows.slice(0, 3),
+                ],
+              },
+              {
+                groupTitle: 'Network, Storage & Warranty',
+                rows: [
+                  ...baseSpecRows.slice(3),
+                  { label: 'Video Compression', value: 'H.265 / H.264 Main Profile' },
+                  { label: 'Compatibility', value: 'EZVIZ Wi-Fi / IP Cameras & ONVIF' },
+                  { label: 'Local Warranty', value: product.warranty },
+                ],
+              },
+            ]
+          : isAccessory || isSmartCleaning
+            ? [
+                {
+                  groupTitle: isSmartCleaning ? 'Cleaning & Smart Features' : 'Accessory Overview',
+                  rows: [
+                    { label: 'Model Name', value: product.name },
+                    { label: 'Official SKU', value: product.sku },
+                    ...baseSpecRows,
+                  ],
+                },
+                {
+                  groupTitle: 'Compatibility & Warranty',
+                  rows: [
+                    { label: 'Ecosystem', value: 'Official EZVIZ Smart Home Hardware' },
+                    { label: 'Local Warranty', value: product.warranty },
+                  ],
+                },
+              ]
+            : [
+                {
+                  groupTitle: isSensorOrGateway ? 'Sensor & Hub Overview' : 'Camera & Optics',
+                  rows: [
+                    { label: 'Model Name', value: product.name },
+                    { label: 'Official SKU', value: product.sku },
+                    ...baseSpecRows.slice(0, 3),
+                  ],
+                },
+                {
+                  groupTitle: 'Protection, Connectivity & Storage',
+                  rows: [
+                    ...baseSpecRows.slice(3),
+                    ...(!isSensorOrGateway
+                      ? [
+                          {
+                            label: 'Video Compression',
+                            value: 'H.265 / H.264 Main Profile',
+                          },
+                          {
+                            label: 'Smart Integration',
+                            value: 'Google Assistant & Amazon Alexa',
+                          },
+                        ]
+                      : [
+                          {
+                            label: 'App Ecosystem',
+                            value: 'EZVIZ Smart Home App (iOS & Android)',
+                          },
+                        ]),
+                    { label: 'Local Warranty', value: product.warranty },
+                  ],
+                },
+              ];
 
   const inTheBox = isMicroSd
     ? [
         `${product.name} (Sealed Original Blister Pack)`,
-        'Official EZVIZ Nugegoda 1-Year Replacement Invoice',
+        'Official EZVIZWIFI Nugegoda Warranty Invoice',
       ]
-    : isSmartLock
+    : isProximityCard
       ? [
-          `${shortModelName} Front & Rear Lock Panels`,
-          'Mortise Lock Body & Mounting Hardware Kit',
-          '2 × Mechanical Emergency Keys & Proximity Cards',
-          'Door Drilling Template & Quick Start Guide',
-          `${product.warranty} Card (EZVIZ Nugegoda)`,
+          `${product.name} (Encrypted Proximity Card)`,
+          'Quick Pairing Instructions for EZVIZ Smart Locks',
+          `Official ${product.warranty} Invoice (EZVIZWIFI Nugegoda)`,
         ]
-      : isNvr
+      : isSmartLock
         ? [
-            `${shortModelName} Network Video Recorder`,
-            'Power Adapter & USB Optical Mouse',
-            'SATA Hard Drive Screw & Data Cable Kit',
-            'Quick Start Guide',
-            `${product.warranty} Card (EZVIZ Nugegoda)`,
+            `${shortModelName} Front & Rear Lock Panels`,
+            'Mortise Lock Body & Mounting Hardware Kit',
+            '2 × Mechanical Emergency Keys & Proximity Cards',
+            'Door Drilling Template & Quick Start Guide',
+            `${product.warranty} Card (EZVIZWIFI Nugegoda)`,
           ]
-        : isSensorOrGateway
+        : isNvr
           ? [
-              `${product.name} (Sealed Official Box)`,
-              'Mounting Adhesive / Screw Kit & Quick Guide',
-              `${product.warranty} Invoice (EZVIZ Nugegoda)`,
+              `${shortModelName} Network Video Recorder`,
+              'Power Adapter & USB Optical Mouse',
+              'SATA Hard Drive Screw & Data Cable Kit',
+              'Quick Start Guide',
+              `${product.warranty} Card (EZVIZWIFI Nugegoda)`,
             ]
+          : isSensorOrGateway || isAccessory || isSmartCleaning
+            ? [
+                `${product.name} (Sealed Official Package)`,
+                'Quick Start Guide & Included Hardware',
+                `${product.warranty} Invoice (EZVIZWIFI Nugegoda)`,
+              ]
           : product.category === 'doorbell'
             ? [
                 `${shortModelName} Outdoor Unit`,
@@ -863,7 +1123,7 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
             label: 'AI Detection',
           },
         ]
-      : isSmartLock || isSensorOrGateway || isNvr || isMicroSd
+      : isNonCameraProduct
         ? [
             {
               id: 'ecosystem',
@@ -915,17 +1175,23 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
     galleryImages,
     overviewHeading: isMicroSd
       ? 'Engineered for non-stop 24/7 surveillance reliability.'
-      : isSmartLock
-        ? 'Keyless architectural security built for modern Sri Lankan doorways.'
-        : isNvr
-          ? 'Centralized 24/7 multi-camera recording with seamless EZVIZ control.'
-          : isSensorOrGateway
-            ? 'Instant smart-home protection linked directly to your EZVIZ App.'
-            : isDualOrTriple
-              ? 'Multi-lens intelligence that sees the big picture and the smallest detail.'
-              : angles.isMotorized
-                ? 'Smarter 360° protection built to guard every corner of your property.'
-                : 'Uncompromising clarity engineered for round-the-clock peace of mind.',
+      : isProximityCard
+        ? 'Encrypted tap-to-unlock access engineered for EZVIZ smart locks.'
+        : isSmartLock
+          ? 'Keyless architectural security built for modern Sri Lankan doorways.'
+          : isNvr
+            ? 'Centralized 24/7 multi-camera recording with seamless EZVIZ control.'
+            : isSensorOrGateway
+              ? 'Instant smart-home protection linked directly to your EZVIZ App.'
+              : isSmartCleaning
+                ? 'Effortless automated floor care built for modern Sri Lankan homes.'
+                : isAccessory
+                  ? 'Genuine EZVIZ accessory engineered for seamless hardware compatibility.'
+                  : isDualOrTriple
+                    ? 'Multi-lens intelligence that sees the big picture and the smallest detail.'
+                    : angles.isMotorized
+                      ? 'Smarter 360° protection built to guard every corner of your property.'
+                      : 'Uncompromising clarity engineered for round-the-clock peace of mind.',
     overviewSummary: product.description,
     overviewFeatures,
     coverage: {

@@ -39,6 +39,7 @@ import {
   getProductHandle,
   getRelatedCameras,
   parseSafeHtmlBlocks,
+  resolveProductWarrantyLabel,
 } from '../utils/pdpLogic';
 import {
   createShopifyCart,
@@ -316,6 +317,7 @@ export function ProductDetailPage({
   const canCompareCamera = isComparableCameraProduct(resolvedProduct);
   const isCurrentCompared =
     canCompareCamera && isCompared(resolvedProduct.id);
+  const warrantyBadgeLabel = resolveProductWarrantyLabel(resolvedProduct);
 
   const resolveCartVariantId = () => {
     const matched = resolvedProduct.variants.find(
@@ -600,7 +602,7 @@ export function ProductDetailPage({
                       ) : null}
                     </div>
 
-                    {/* Dynamic KOKO 3x 0% Installment Pill */}
+                    {/* Dynamic KOKO 3x Installment Pill (incl. 12% Koko convenience fee) */}
                     <motion.div
                       key={`koko-${unitPrice}`}
                       data-testid="pdp-koko-pill"
@@ -618,7 +620,7 @@ export function ProductDetailPage({
                       >
                         {formatKokoInstallmentRs(unitPrice)}
                       </span>
-                      <span>interest-free with</span>
+                      <span>with</span>
                       <img
                         src="/images/koko-logo.png"
                         alt="KOKO"
@@ -840,25 +842,15 @@ export function ProductDetailPage({
                     ) : null}
                   </>
                 ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      disabled
-                      aria-disabled="true"
-                      data-testid="pdp-sold-out-primary"
-                      className="flex h-11 w-full cursor-not-allowed items-center justify-center rounded-full border border-white/[0.09] bg-white/[0.04] px-6 text-sm font-medium text-slate-500"
-                    >
-                      Currently Sold Out
-                    </button>
-                    <button
-                      type="button"
-                      disabled
-                      aria-disabled="true"
-                      className="flex h-11 w-full cursor-not-allowed items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.02] px-6 text-sm font-medium text-slate-500"
-                    >
-                      Currently Sold Out
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    data-testid="pdp-sold-out-primary"
+                    className="flex h-11 w-full cursor-not-allowed items-center justify-center rounded-full border border-white/[0.09] bg-white/[0.04] px-6 text-sm font-medium text-slate-400"
+                  >
+                    Currently Sold Out
+                  </button>
                 )}
 
                 {/* Compare Camera Action Row */}
@@ -935,8 +927,11 @@ export function ProductDetailPage({
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-300/25 bg-cyan-400/10 text-cyan-300">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
-                  <span className="text-[11.5px] font-medium leading-tight text-slate-200">
-                    1-Year EZVIZ Warranty
+                  <span
+                    data-testid="pdp-warranty-badge"
+                    className="text-[11.5px] font-medium leading-tight text-slate-200"
+                  >
+                    {warrantyBadgeLabel}
                   </span>
                 </div>
               </div>

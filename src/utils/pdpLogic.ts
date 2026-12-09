@@ -1,5 +1,13 @@
 import { Product } from '../data/products';
-import { ProductDetailProfile } from '../data/productDetailProfile';
+import {
+  isAccessoryProduct,
+  isNvrProduct,
+  isProximityCardProduct,
+  isSensorOrGatewayProduct,
+  isSmartCleaningProduct,
+  isSmartLockProduct,
+  ProductDetailProfile,
+} from '../data/productDetailProfile';
 import {
   formatCleanProductSummary,
   inferEzvizCategory,
@@ -138,6 +146,48 @@ export function getProductHandle(product: Product): string {
   return (product.shopifyHandle || product.id).trim().toLowerCase();
 }
 
+/**
+ * Resolves the warranty badge label dynamically from Shopify tags, description,
+ * or product specs (e.g. "2 Years Warranty" -> "2-Year EZVIZ Warranty"),
+ * defaulting to "2-Year EZVIZ Warranty".
+ */
+export function resolveProductWarrantyLabel(
+  product: Pick<Product, 'shopifyTags' | 'description' | 'tagline' | 'specs' | 'warranty'>
+): string {
+  const tagsAndCopy = [
+    ...(product.shopifyTags ?? []),
+    product.description ?? '',
+    product.tagline ?? '',
+    ...(product.specs ?? []).map((s) => `${s.label} ${s.value}`),
+  ].join(' ');
+
+  if (/\blifetime\s*warranty\b/i.test(tagsAndCopy)) {
+    return 'Lifetime Warranty';
+  }
+  const yearMatch = tagsAndCopy.match(
+    /\b(1|2|3|5|one|two|three|five)[\s-]*years?\s*(?:ezviz\s*|official\s*|local\s*|manufacturer\s*)?warranty\b/i
+  );
+  if (yearMatch) {
+    const raw = yearMatch[1].toLowerCase();
+    const numMap: Record<string, string> = {
+      one: '1',
+      two: '2',
+      three: '3',
+      five: '5',
+    };
+    const years = numMap[raw] ?? raw;
+    return `${years}-Year EZVIZ Warranty`;
+  }
+  const monthMatch = tagsAndCopy.match(
+    /\b(3|6|12)[\s-]*months?\s*(?:ezviz\s*|official\s*|local\s*)?warranty\b/i
+  );
+  if (monthMatch) {
+    return `${monthMatch[1]}-Month EZVIZ Warranty`;
+  }
+
+  return '2-Year EZVIZ Warranty';
+}
+
 export function findProductByHandleOrId(
   products: readonly Product[],
   handleOrId: string | null | undefined
@@ -228,7 +278,13 @@ export function buildProductFromShopifyDetail(
     image: primaryImage,
     images: imageList.length > 0 ? imageList : fallback?.images,
     inStock: Boolean(detail.availableForSale),
-    warranty: fallback?.warranty || '1-Year EZVIZ Local Warranty',
+    warranty: resolveProductWarrantyLabel({
+      shopifyTags: resolvedTags,
+      description: cleanDesc,
+      tagline: cleanDesc,
+      specs: fallback?.specs ?? [],
+      warranty: fallback?.warranty ?? '2-Year EZVIZ Warranty',
+    }),
     featuredRank: fallback?.featuredRank ?? 1,
     installationEligible:
       category !== 'nvr-storage' && category !== 'memory-cards',
@@ -406,6 +462,29 @@ export function buildPdpSpecTable(
   product: Product,
   profile: ProductDetailProfile
 ): PdpSpecRow[] {
+  const isNonCamera =
+    product.category === 'memory-cards' ||
+    isProximityCardProduct(product) ||
+    isAccessoryProduct(product) ||
+    isSensorOrGatewayProduct(product) ||
+    isSmartCleaningProduct(product) ||
+    isSmartLockProduct(product) ||
+    isNvrProduct(product);
+
+  if (isNonCamera) {
+    const seen = new Set<string>();
+    const rows: PdpSpecRow[] = [];
+    for (const row of profile.specGroups.flatMap((g) => g.rows)) {
+      const key = row.label.trim().toLowerCase();
+      if (!key || !row.value.trim() || seen.has(key)) continue;
+      seen.add(key);
+      rows.push({ label: row.label.trim(), value: row.value.trim() });
+    }
+    if (rows.length > 0) {
+      return rows;
+    }
+  }
+
   const flatRows: Array<{ label: string; value: string }> = [
     ...product.specs,
     ...profile.specGroups.flatMap((g) => g.rows),

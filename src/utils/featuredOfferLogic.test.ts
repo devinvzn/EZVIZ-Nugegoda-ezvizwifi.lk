@@ -88,8 +88,8 @@ test('selectFeaturedOffers selects up to 3 in-stock discounted items sorted by h
     ['deal-25', 'deal-17', 'deal-10']
   );
   assert.equal(offers[0].savingsPercent, 25);
-  assert.equal(offers[0].kokoInstallmentLkr, 6000);
-  assert.equal(offers[0].kokoInstallmentFormatted, 'Rs. 6,000');
+  assert.equal(offers[0].kokoInstallmentLkr, 6720);
+  assert.equal(offers[0].kokoInstallmentFormatted, 'Rs. 6,720');
   assert.equal(offers[0].isDiscounted, true);
   assert.equal(offers[1].savingsPercent, 17);
 });
@@ -127,7 +127,7 @@ test('selectFeaturedOffers falls back to flagship in-stock camera (H8c Pro / H80
   assert.equal(offers[0].product.id, 'h8c-pro-flagship');
   assert.equal(offers[0].isDiscounted, false);
   assert.equal(offers[0].savingsPercent, null);
-  assert.equal(offers[0].kokoInstallmentFormatted, 'Rs. 8,167');
+  assert.equal(offers[0].kokoInstallmentFormatted, 'Rs. 9,147');
 });
 
 test('splitOfferTitle creates clean two-tone editorial serif pairs', () => {

@@ -128,3 +128,101 @@ test('buildPdpSpecTable, buildPdpMediaGallery, buildPdpVariants, and getRelatedC
   assert.equal(related.length, 3);
   assert.ok(related.every((r) => r.id !== sample.id));
 });
+
+test('getProductDetailProfile prevents NVR fallback on proximity cards & accessories and restricts NVR strictly to NVR/X5S/recorder', () => {
+  const base = PRODUCTS[0];
+
+  // Smart Lock Proximity Card placed in nvr-storage bucket (reproduces live Shopify bug)
+  const proximityCard = {
+    ...base,
+    id: 'shopify-card-cs-dl-ic-cpu-r200-gr',
+    sku: 'CS-DL-IC-CPU-R200-GR',
+    name: 'CARD CS-DL-IC-CPU-R200-GR',
+    category: 'nvr-storage' as const,
+    categoryLabel: 'NVR & Accessories',
+    shopifyProductType: 'Accessories',
+    shopifyTags: ['Smart Lock', '2 Years Warranty'],
+    description: 'Encrypted CPU proximity card for EZVIZ smart locks. 2 Years Warranty.',
+  };
+  const cardProfile = getProductDetailProfile(proximityCard);
+  assert.doesNotMatch(cardProfile.overviewHeading, /multi-camera recording|nvr/i);
+  assert.match(cardProfile.overviewHeading, /tap-to-unlock|smart locks/i);
+  assert.deepEqual(
+    cardProfile.overviewFeatures.map((f) => f.title),
+    [
+      'Encrypted CPU Security',
+      'Instant Tap-to-Unlock',
+      'Easy EZVIZ App Management',
+      'Durable Everyday Design',
+    ]
+  );
+
+  // Generic non-NVR accessory in nvr-storage bucket must NEVER trigger NVR template
+  const bracket = {
+    ...base,
+    id: 'shopify-wall-bracket',
+    sku: 'CS-CMT-BRACKET',
+    name: 'EZVIZ Outdoor Wall Mount Bracket',
+    category: 'nvr-storage' as const,
+    categoryLabel: 'NVR & Accessories',
+    shopifyProductType: 'Accessories',
+    shopifyTags: ['Accessories'],
+  };
+  const bracketProfile = getProductDetailProfile(bracket);
+  assert.doesNotMatch(bracketProfile.overviewHeading, /multi-camera recording|nvr/i);
+  assert.ok(
+    bracketProfile.overviewFeatures.every((f) => !/SATA HDD|Wi-Fi NVR|HDMI/i.test(f.title))
+  );
+
+  // Explicit NVR ("X5S" / "NVR" / "Recorder") DOES trigger the NVR template
+  const x5sNvr = {
+    ...base,
+    id: 'shopify-x5s-8',
+    sku: 'CS-X5S-R100-8W',
+    name: 'X5S-8',
+    category: 'nvr-storage' as const,
+    categoryLabel: 'NVR & Accessories',
+    shopifyProductType: 'NVR',
+    shopifyTags: ['NVR'],
+  };
+  const nvrProfile = getProductDetailProfile(x5sNvr);
+  assert.match(nvrProfile.overviewHeading, /multi-camera recording/i);
+  assert.ok(nvrProfile.overviewFeatures.some((f) => /8 TB SATA HDD/i.test(f.title)));
+});
+
+test('resolveProductWarrantyLabel reads Shopify tags/description and defaults to 2-Year EZVIZ Warranty', async () => {
+  const { resolveProductWarrantyLabel } = await import('./pdpLogic');
+
+  assert.equal(
+    resolveProductWarrantyLabel({
+      shopifyTags: ['2 Years Warranty', 'Smart Lock'],
+      description: 'Official EZVIZ accessory.',
+      tagline: '',
+      specs: [],
+      warranty: '1-Year EZVIZ Local Warranty',
+    }),
+    '2-Year EZVIZ Warranty'
+  );
+
+  assert.equal(
+    resolveProductWarrantyLabel({
+      shopifyTags: [],
+      description: 'Backed by 3-Year Warranty from EZVIZ.',
+      tagline: '',
+      specs: [],
+      warranty: '1-Year EZVIZ Local Warranty',
+    }),
+    '3-Year EZVIZ Warranty'
+  );
+
+  assert.equal(
+    resolveProductWarrantyLabel({
+      shopifyTags: [],
+      description: 'Standard smart camera with night vision.',
+      tagline: '',
+      specs: [],
+      warranty: '1-Year EZVIZ Local Warranty',
+    }),
+    '2-Year EZVIZ Warranty'
+  );
+});

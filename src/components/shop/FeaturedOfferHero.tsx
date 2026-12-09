@@ -249,20 +249,23 @@ export function FeaturedOfferHero({
                     {activeOffer.kokoInstallmentLkr > 0 ? (
                       <div
                         data-testid="featured-offer-koko"
-                        className="inline-flex cursor-default select-none items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] text-slate-300 backdrop-blur-md"
+                        className="inline-flex cursor-default select-none flex-wrap items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] text-slate-300 backdrop-blur-md"
                       >
                         <span>
                           or 3 ×{' '}
                           <span className="font-medium text-white tabular-nums">
                             {activeOffer.kokoInstallmentFormatted}
                           </span>{' '}
-                          interest-free with
+                          with
                         </span>
                         <img
                           src="/images/koko-logo.png"
                           alt="KOKO"
                           className="inline-block h-[14px] w-auto object-contain align-middle drop-shadow-[0_0_2px_rgba(255,255,255,0.18)]"
                         />
+                        <span className="text-[10.5px] text-slate-400">
+                          (incl. 12% Koko fee)
+                        </span>
                       </div>
                     ) : null}
                   </div>

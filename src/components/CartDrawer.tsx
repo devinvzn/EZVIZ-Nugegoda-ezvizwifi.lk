@@ -563,6 +563,9 @@ export function CartDrawer({
                     draggable={false}
                     className="inline-block h-[15px] w-auto align-middle object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]"
                   />
+                  <span className="text-[11px] text-slate-400">
+                    (incl. 12% Koko fee)
+                  </span>
                 </div>
 
                 <p className="mt-2 text-[11.5px] text-slate-400">
