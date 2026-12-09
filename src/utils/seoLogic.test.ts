@@ -80,8 +80,10 @@ test('every static route has unique SEO title <= 60 chars, description <= 160 ch
   ) as Record<string, unknown> | undefined;
   assert.ok(storeLd);
   assert.equal(storeLd.name, 'EZVIZWIFI Nugegoda');
-  assert.match(String(storeLd.paymentAccepted), /LankaQR/i);
+  assert.match(String(storeLd.paymentAccepted), /Visa/i);
   assert.match(String(storeLd.paymentAccepted), /PayHere/i);
+  assert.doesNotMatch(String(storeLd.paymentAccepted), /lanka[\s_-]?qr/i);
+  assert.doesNotMatch(combinedCopy, /lanka[\s_-]?qr/i);
 });
 
 test('PDP SEO meta enforces <= 60 char title, <= 160 char description, live LKR price, and Product JSON-LD', () => {

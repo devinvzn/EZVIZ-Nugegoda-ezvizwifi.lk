@@ -140,7 +140,7 @@ function buildLocalBusinessSchema(origin: string): Record<string, unknown> {
     priceRange: 'LKR',
     currenciesAccepted: 'LKR',
     paymentAccepted:
-      'Visa, Mastercard, LankaQR, PayHere, Bank Transfer, KOKO Pay, Store Pickup',
+      'Visa, Mastercard, PayHere, Bank Transfer, KOKO Pay, Store Pickup',
     address: {
       '@type': 'PostalAddress',
       streetAddress: '75A Mirihana Rd',
@@ -360,7 +360,7 @@ export function buildPageSeoMeta({
   if (page === 'privacy-policy') {
     const title = 'Privacy Policy | EZVIZWIFI Nugegoda Sri Lanka';
     const description =
-      'Learn how EZVIZWIFI Nugegoda protects your personal data, secures online Visa, Mastercard & LankaQR payments via PayHere, and handles order information.';
+      'Learn how EZVIZWIFI Nugegoda protects your personal data, secures online Visa & Mastercard payments via PayHere, and handles order information.';
     return {
       title,
       description,
@@ -377,7 +377,7 @@ export function buildPageSeoMeta({
   if (page === 'terms') {
     const title = 'Terms & Conditions | EZVIZWIFI Nugegoda Sri Lanka';
     const description =
-      'Terms & Conditions for ezvizwifi.lk covering LKR pricing, PayHere Card/LankaQR & Bank Transfer payments (no COD), delivery, warranty & Sri Lankan law.';
+      'Terms & Conditions for ezvizwifi.lk covering LKR pricing, PayHere Card & Bank Transfer payments (no COD), delivery, warranty & Sri Lankan law.';
     return {
       title,
       description,

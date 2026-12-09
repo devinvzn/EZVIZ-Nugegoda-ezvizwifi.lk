@@ -142,9 +142,9 @@ export const LEGAL_POLICIES: Record<LegalPolicyPageId, LegalPolicyDocument> = {
           'Approved refunds are processed within 5–10 business days via the original payment channel:',
         ],
         bullets: [
-          'Online Card & LankaQR Payments (PayHere): Refunds for orders paid by Visa, Mastercard, or LankaQR through the PayHere payment gateway are reversed directly to the original card or LankaQR bank account via PayHere. Depending on your issuing bank, reflection on your statement takes 5–10 business days.',
+          'Online Card Payments (PayHere): Refunds for orders paid by Visa or Mastercard through the PayHere payment gateway are reversed directly to the original card via PayHere. Depending on your issuing bank, reflection on your statement takes 5–10 business days.',
           'Direct Bank Transfer Orders: Refunds for bank transfer orders are remitted via CEFTS / SLIPS to the customer’s verified Sri Lankan bank account within 5–10 business days.',
-          'No Cash on Delivery (COD): EZVIZWIFI Nugegoda operates exclusively on verified prepaid payment methods (Online Card / LankaQR via PayHere and Bank Transfer) and does not offer Cash on Delivery.',
+          'No Cash on Delivery (COD): EZVIZWIFI Nugegoda operates exclusively on verified prepaid payment methods (Online Card via PayHere and Bank Transfer) and does not offer Cash on Delivery.',
           'Order Cancellations: Confirmed orders may be cancelled prior to courier dispatch for a full refund processed within 5–10 business days. Delivery fees are non-refundable once an order has been dispatched unless the item is DOA or incorrectly supplied.',
         ],
       },
@@ -213,7 +213,7 @@ export const LEGAL_POLICIES: Record<LegalPolicyPageId, LegalPolicyDocument> = {
         id: 'payhere-payment-security',
         heading: '3. Online Payments & PayHere Security',
         paragraphs: [
-          'All online card payments (Visa, Mastercard) and LankaQR transactions on www.ezvizwifi.lk are processed securely through PayHere, a Central Bank of Sri Lanka–approved, PCI-DSS compliant payment gateway.',
+          'All online card payments (Visa and Mastercard) on www.ezvizwifi.lk are processed securely through PayHere, a Central Bank of Sri Lanka–approved, PCI-DSS compliant payment gateway.',
           'EZVIZWIFI Nugegoda never collects, accesses, or stores your full credit/debit card numbers, expiration dates, CVV security codes, or banking PINs on our servers. All payment credentials are encrypted and transmitted directly between your browser and PayHere’s secured payment infrastructure.',
           'For Direct Bank Transfer payments, we only verify your submitted deposit reference or transfer slip to confirm settlement of your order. Please note that Cash on Delivery (COD) is not offered.',
         ],
@@ -239,7 +239,7 @@ export const LEGAL_POLICIES: Record<LegalPolicyPageId, LegalPolicyDocument> = {
           'We never sell, rent, or trade your personal information to third-party marketers. Limited data is shared solely with essential service providers required to fulfill your order:',
         ],
         bullets: [
-          'Payment Processing: PayHere (for Visa, Mastercard, and LankaQR transaction authorization and refund processing).',
+          'Payment Processing: PayHere (for Visa and Mastercard transaction authorization and refund processing).',
           'Courier & Logistics Partners: Domestic Sri Lankan delivery carriers receive only your name, delivery address, and phone number to complete parcel handover.',
           'EZVIZ Camera Footage Privacy: Video recordings captured by your EZVIZ camera are stored locally on your own microSD card or encrypted within your private EZVIZ user account. EZVIZWIFI Nugegoda has zero access to your live camera feeds, account passwords, or recorded footage.',
         ],
@@ -275,7 +275,7 @@ export const LEGAL_POLICIES: Record<LegalPolicyPageId, LegalPolicyDocument> = {
     lastUpdated: 'December 2026',
     highlights: [
       { label: 'Currency', value: 'Sri Lankan Rupees (LKR)' },
-      { label: 'Accepted Payments', value: 'Visa, Mastercard, LankaQR, Bank Transfer' },
+      { label: 'Accepted Payments', value: 'Visa, Mastercard, Bank Transfer' },
       { label: 'Cash on Delivery', value: 'Not Offered (Prepaid Only)' },
       { label: 'Governing Law', value: 'Laws of Sri Lanka' },
     ],
@@ -304,9 +304,8 @@ export const LEGAL_POLICIES: Record<LegalPolicyPageId, LegalPolicyDocument> = {
         ],
         bullets: [
           'Online Card Payments via PayHere: Visa and Mastercard credit and debit cards processed securely through the PayHere payment gateway.',
-          'LankaQR via PayHere: Instant QR payments via supported Sri Lankan mobile banking and digital wallet apps.',
           'Direct Bank Transfer: Direct electronic transfer (CEFTS / SLIPS / online banking) to our official business bank account, confirmed via transfer receipt on WhatsApp or email.',
-          'No Cash on Delivery (COD): We strictly do not offer Cash on Delivery for courier shipments. All couriered orders must be settled in advance via PayHere (Card / LankaQR) or verified Bank Transfer prior to dispatch.',
+          'No Cash on Delivery (COD): We strictly do not offer Cash on Delivery for courier shipments. All couriered orders must be settled in advance via PayHere (Visa / Mastercard) or verified Bank Transfer prior to dispatch.',
         ],
       },
       {
@@ -326,7 +325,7 @@ export const LEGAL_POLICIES: Record<LegalPolicyPageId, LegalPolicyDocument> = {
         heading: '5. Returns, Refunds & 2-Year Warranty',
         paragraphs: [
           'Eligible EZVIZ cameras include a 2-Year local hardware warranty against manufacturing defects, and all orders are covered by our 7-day return/exchange window for Dead on Arrival (DOA) or unopened factory-sealed items.',
-          'Approved refunds are processed within 5–10 business days via PayHere (back to the original card or LankaQR account) or bank transfer. Full eligibility rules and claim instructions are detailed in our Return, Refund & Warranty Policy at www.ezvizwifi.lk/refund-policy.',
+          'Approved refunds are processed within 5–10 business days via PayHere (back to the original card) or bank transfer. Full eligibility rules and claim instructions are detailed in our Return, Refund & Warranty Policy at www.ezvizwifi.lk/refund-policy.',
         ],
       },
       {

@@ -43,7 +43,7 @@ export const CONTACT_FAQ_ITEMS: readonly ContactFaqItem[] = [
     id: 'payment-delivery-methods',
     question: 'What payment and delivery methods do you accept?',
     answer:
-      'We accept secure online Credit / Debit Cards (Visa & Mastercard) and LankaQR via PayHere, as well as Direct Bank Transfer across Sri Lanka (Cash on Delivery / COD is not available). Prefer collecting in person? Visit EZVIZWIFI Nugegoda at 75A Mirihana Rd, Nugegoda 10250 (open daily until 8:00 PM) for showroom pickup.',
+      'We accept secure online Credit / Debit Cards (Visa & Mastercard) via PayHere, as well as Direct Bank Transfer across Sri Lanka (Cash on Delivery / COD is not available). Prefer collecting in person? Visit EZVIZWIFI Nugegoda at 75A Mirihana Rd, Nugegoda 10250 (open daily until 8:00 PM) for showroom pickup.',
   },
   {
     id: 'genuine-warranty',

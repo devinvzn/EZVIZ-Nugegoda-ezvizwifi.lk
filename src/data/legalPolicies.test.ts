@@ -56,13 +56,14 @@ describe('legalPolicies PayHere compliance dataset', () => {
     assert.match(refundText, /bank transfer/i);
     assert.match(refundText, /No Cash on Delivery|does not offer Cash on Delivery/i);
     assert.match(refundText, /Sri Lanka/i);
+    assert.doesNotMatch(refundText, /lanka[\s_-]?qr/i);
 
     const privacyText = flattenDoc('privacy-policy');
     assert.match(privacyText, /EZVIZWIFI Nugegoda/);
     assert.match(privacyText, /75A Mirihana Rd, Nugegoda 10250, Sri Lanka/);
     assert.match(privacyText, /info@ezvizwifi\.lk/);
     assert.match(privacyText, /PayHere/i);
-    assert.match(privacyText, /LankaQR/i);
+    assert.doesNotMatch(privacyText, /lanka[\s_-]?qr/i);
     assert.match(privacyText, /PCI-DSS/i);
 
     const termsText = flattenDoc('terms');
@@ -70,7 +71,7 @@ describe('legalPolicies PayHere compliance dataset', () => {
     assert.match(termsText, /www\.ezvizwifi\.lk/);
     assert.match(termsText, /Visa/i);
     assert.match(termsText, /Mastercard/i);
-    assert.match(termsText, /LankaQR/i);
+    assert.doesNotMatch(termsText, /lanka[\s_-]?qr/i);
     assert.match(termsText, /Bank Transfer/i);
     assert.match(termsText, /No Cash on Delivery/i);
     assert.match(termsText, /Sri Lanka/i);

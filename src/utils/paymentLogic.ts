@@ -1,7 +1,6 @@
 export type PaymentMethodId =
   | 'visa'
   | 'mastercard'
-  | 'lankaqr'
   | 'bank-transfer'
   | 'koko'
   | 'pay-at-store';
@@ -25,11 +24,6 @@ export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
     ariaLabel: 'Mastercard accepted via PayHere',
   },
   {
-    id: 'lankaqr',
-    label: 'LankaQR',
-    ariaLabel: 'LankaQR accepted via PayHere',
-  },
-  {
     id: 'bank-transfer',
     label: 'Bank Transfer',
     ariaLabel: 'Bank Transfer accepted',
@@ -50,7 +44,6 @@ export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
 export const PAYMENT_BADGE_LABELS = [
   'Visa',
   'Mastercard',
-  'LankaQR',
   'Bank Transfer',
   'KOKO',
   'Pay at Store',

@@ -27,11 +27,10 @@ describe('paymentLogic KOKO calculator and badges', () => {
     assert.equal(formatKokoInstallmentRs(0), 'Rs. 0');
   });
 
-  it('exposes all 6 accepted payment badges consistently for PDP, Footer, and Cart Drawer without COD', () => {
+  it('exposes all 5 accepted payment badges consistently for PDP, Footer, and Cart Drawer without COD or LankaQR', () => {
     const expectedLabels = [
       'Visa',
       'Mastercard',
-      'LankaQR',
       'Bank Transfer',
       'KOKO',
       'Pay at Store',
@@ -45,6 +44,10 @@ describe('paymentLogic KOKO calculator and badges', () => {
     );
     assert.equal(
       ACCEPTED_PAYMENT_METHODS.some((item) => item.label === 'COD'),
+      false
+    );
+    assert.equal(
+      ACCEPTED_PAYMENT_METHODS.some((item) => /lanka[\s_-]?qr/i.test(item.label) || /lanka/i.test(item.id)),
       false
     );
     assert.equal(
