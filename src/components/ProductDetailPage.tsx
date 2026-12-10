@@ -206,6 +206,17 @@ export function ProductDetailPage({
     ? resolveProductWarrantyLabel(resolvedProduct)
     : null;
   const seoPrice = activeVariant?.price ?? resolvedProduct?.basePrice ?? null;
+  const activeShopifyVariant = liveDetail?.variants.find(
+    (v) =>
+      (activeVariant?.shopifyVariantId &&
+        v.shopifyVariantId === activeVariant.shopifyVariantId) ||
+      v.id === activeVariant?.id
+  );
+  const seoSku =
+    activeShopifyVariant?.sku ||
+    liveDetail?.variants[selectedVariantIdx]?.sku ||
+    resolvedProduct?.sku ||
+    null;
   const seoInStock = activeVariant
     ? Boolean(activeVariant.availableForSale && (seoPrice ?? 0) > 0)
     : Boolean(resolvedProduct?.inStock);
@@ -223,6 +234,7 @@ export function ProductDetailPage({
       productTitle: liveDetail?.title || resolvedProduct?.name || null,
       selectedVariantLabel: activeVariant?.label,
       activePrice: seoPrice,
+      activeSku: seoSku,
       inStock: seoInStock,
       warrantyLabel: seoWarrantyLabel,
       summary: seoSummary,

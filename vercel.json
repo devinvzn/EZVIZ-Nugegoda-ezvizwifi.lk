@@ -1,8 +1,21 @@
 {
+  "functions": {
+    "api/product-page.js": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "rewrites": [
     {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
+    },
+    {
+      "source": "/products/:handle",
+      "destination": "/api/product-page?handle=:handle"
+    },
+    {
+      "source": "/product/:handle",
+      "destination": "/api/product-page?handle=:handle"
     },
     {
       "source": "/((?!api/|sitemap\\.xml|robots\\.txt).*)",

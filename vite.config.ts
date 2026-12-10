@@ -5,6 +5,11 @@ import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 
 import sitemapHandler from './api/sitemap.js';
+import {
+  extractSafeProductHandle,
+  fetchShopifyProductForSeo,
+  injectProductSeoIntoHtml,
+} from './api/product-page.js';
 
 const PRIVATE_SHOPIFY_TOKEN_PATTERN = /^shp(?:at|ss|ca)_/i;
 
@@ -103,6 +108,50 @@ export default defineConfig(({ mode }) => {
               }
             }
             await sitemapHandler(req, res);
+          });
+        },
+      },
+      {
+        name: 'dev-product-jsonld-ssr',
+        configureServer(server) {
+          server.middlewares.use(async (req, res, next) => {
+            const method = (req.method || 'GET').toUpperCase();
+            if (method !== 'GET' && method !== 'HEAD') {
+              return next();
+            }
+            const urlPath = (req.url || '').split('?')[0];
+            const match = urlPath.match(/^\/products?\/([^/?#]+)\/?$/i);
+            if (!match?.[1]) {
+              return next();
+            }
+            // Skip static asset requests like .js/.css/.png
+            if (/\.[a-z0-9]{2,5}$/i.test(match[1])) {
+              return next();
+            }
+            const handle = extractSafeProductHandle(match[1]);
+            if (!handle) {
+              return next();
+            }
+            try {
+              const rawHtml = fs.readFileSync(
+                path.resolve(__dirname, 'index.html'),
+                'utf8'
+              );
+              const transformedHtml = await server.transformIndexHtml(
+                req.url || urlPath,
+                rawHtml
+              );
+              const shopifyProduct = await fetchShopifyProductForSeo(handle, env);
+              const finalHtml = shopifyProduct
+                ? injectProductSeoIntoHtml(transformedHtml, shopifyProduct)
+                : transformedHtml;
+
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'text/html; charset=utf-8');
+              res.end(method === 'HEAD' ? undefined : finalHtml);
+            } catch {
+              next();
+            }
           });
         },
       },

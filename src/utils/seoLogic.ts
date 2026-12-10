@@ -21,6 +21,7 @@ export interface PageSeoMetadata {
   ogSiteName: string;
   canonicalPath: string;
   jsonLd: Record<string, unknown>[];
+  productJsonLd?: Record<string, unknown> | null;
 }
 
 export interface BuildPageSeoInput {
@@ -29,6 +30,7 @@ export interface BuildPageSeoInput {
   productTitle?: string | null;
   selectedVariantLabel?: string | null;
   activePrice?: number | null;
+  activeSku?: string | null;
   inStock?: boolean | null;
   warrantyLabel?: string | null;
   summary?: string | null;
@@ -266,6 +268,7 @@ export function buildPageSeoMeta({
   productTitle,
   selectedVariantLabel,
   activePrice,
+  activeSku,
   inStock,
   warrantyLabel,
   summary,
@@ -297,21 +300,25 @@ export function buildPageSeoMeta({
     const isAvailable =
       typeof inStock === 'boolean' ? inStock : Boolean(product.inStock);
     const ogImage = toAbsoluteUrl(product.image || DEFAULT_OG_IMAGE, cleanOrigin);
-    const schemaImages = product.images?.length
-      ? product.images.map((i) => toAbsoluteUrl(i.url, cleanOrigin))
-      : [ogImage];
     const schemaDescription =
       stripHtmlToPlainText(summary || product.description || product.tagline) ||
       description;
     const brandName = resolveProductBrand(product.vendor, resolvedName);
+    const resolvedSku = (activeSku || product.sku || handle || '').trim();
+    const formattedPrice =
+      priceValue > 0
+        ? Number.isInteger(priceValue)
+          ? String(priceValue)
+          : priceValue.toFixed(2)
+        : '0';
 
     const productSchema: Record<string, unknown> = {
-      '@context': 'https://schema.org',
+      '@context': 'https://schema.org/',
       '@type': 'Product',
       name: resolvedName,
-      sku: product.sku || handle,
-      image: schemaImages,
-      description: clampSeoLength(schemaDescription, 320),
+      image: ogImage,
+      description: clampSeoLength(schemaDescription, 500),
+      sku: resolvedSku,
       brand: {
         '@type': 'Brand',
         name: brandName,
@@ -319,17 +326,12 @@ export function buildPageSeoMeta({
       offers: {
         '@type': 'Offer',
         url: `${cleanOrigin}/products/${encodeURIComponent(handle)}`,
-        priceCurrency: 'LKR',
-        price: priceValue > 0 ? String(Math.round(priceValue)) : '0',
+        priceCurrency: product.currencyCode || 'LKR',
+        price: formattedPrice,
         availability: isAvailable
           ? 'https://schema.org/InStock'
           : 'https://schema.org/OutOfStock',
         itemCondition: 'https://schema.org/NewCondition',
-        seller: {
-          '@type': 'Organization',
-          name: SITE_NAME,
-          url: cleanOrigin,
-        },
       },
     };
 
@@ -342,7 +344,8 @@ export function buildPageSeoMeta({
       ogImage,
       ogSiteName: SITE_NAME,
       canonicalPath: `/products/${encodeURIComponent(handle)}`,
-      jsonLd: [productSchema, localBusiness],
+      jsonLd: [localBusiness],
+      productJsonLd: productSchema,
     };
   }
 

@@ -59,6 +59,27 @@ function upsertJsonLdScript(schemas: Record<string, unknown>[]): void {
   script.textContent = JSON.stringify(payload);
 }
 
+function upsertProductJsonLdScript(
+  productSchema?: Record<string, unknown> | null
+): void {
+  if (typeof document === 'undefined') return;
+  const scriptId = 'ezviz-product-jsonld';
+  let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+  if (!productSchema) {
+    if (script) {
+      script.remove();
+    }
+    return;
+  }
+  if (!script) {
+    script = document.createElement('script');
+    script.id = scriptId;
+    script.type = 'application/ld+json';
+    document.head.appendChild(script);
+  }
+  script.textContent = JSON.stringify(productSchema, null, 2);
+}
+
 /**
  * Synchronizes document title, meta description, OpenGraph/Twitter preview tags,
  * clean canonical URL (without hash), and Schema.org JSON-LD dynamically on every route or PDP change.
@@ -70,6 +91,7 @@ export function useSeoMetadata(input: BuildPageSeoInput, enabled = true): void {
     productTitle,
     selectedVariantLabel,
     activePrice,
+    activeSku,
     inStock,
     warrantyLabel,
     summary,
@@ -85,6 +107,7 @@ export function useSeoMetadata(input: BuildPageSeoInput, enabled = true): void {
       productTitle,
       selectedVariantLabel,
       activePrice,
+      activeSku,
       inStock,
       warrantyLabel,
       summary,
@@ -111,10 +134,12 @@ export function useSeoMetadata(input: BuildPageSeoInput, enabled = true): void {
     upsertMetaTag('name', 'twitter:image', absoluteOgImage);
     upsertCanonicalLink(canonicalUrl);
     upsertJsonLdScript(meta.jsonLd);
+    upsertProductJsonLdScript(meta.productJsonLd);
   }, [
     enabled,
     page,
     product?.id,
+    product?.sku,
     product?.name,
     product?.basePrice,
     product?.inStock,
@@ -125,6 +150,7 @@ export function useSeoMetadata(input: BuildPageSeoInput, enabled = true): void {
     productTitle,
     selectedVariantLabel,
     activePrice,
+    activeSku,
     inStock,
     warrantyLabel,
     summary,

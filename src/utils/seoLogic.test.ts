@@ -110,12 +110,16 @@ test('every static route has unique SEO title <= 60 chars, description <= 160 ch
   assert.doesNotMatch(combinedCopy, /lanka[\s_-]?qr/i);
 });
 
-test('PDP SEO meta uses exact Sri Lanka title format, Rs. price + warranty + summary description, and valid Product JSON-LD', () => {
+test('PDP SEO meta uses exact Sri Lanka title format, Rs. price + warranty + summary description, and valid standalone Product JSON-LD', () => {
+  const homeMeta = buildPageSeoMeta({ page: 'home' });
+  assert.equal(homeMeta.productJsonLd ?? null, null);
+
   const meta = buildPageSeoMeta({
     page: 'product',
     product: sampleProduct,
     selectedVariantLabel: '64GB SD Bundle',
     activePrice: 12900,
+    activeSku: 'EZ-H6C-PRO-2K-64GB',
     inStock: true,
     warrantyLabel: '2-Year EZVIZ Warranty',
     summary: '<p>2K+ pan and tilt indoor smart WiFi camera with AI human detection.</p>',
@@ -136,17 +140,29 @@ test('PDP SEO meta uses exact Sri Lanka title format, Rs. price + warranty + sum
   assert.match(meta.description, /64GB SD Bundle/);
   assert.match(meta.description, /AI human detection/i);
 
-  const productLd = meta.jsonLd.find((s) => s['@type'] === 'Product') as
-    | Record<string, unknown>
-    | undefined;
+  // LocalBusiness stays in jsonLd without duplicating Product schema
+  assert.equal(
+    meta.jsonLd.some((s) => s['@type'] === 'Product'),
+    false
+  );
+
+  const productLd = meta.productJsonLd;
   assert.ok(productLd);
+  assert.equal(productLd['@context'], 'https://schema.org/');
+  assert.equal(productLd['@type'], 'Product');
   assert.equal(productLd.name, 'EZVIZ H6c Pro 2K');
-  assert.equal(productLd.sku, 'EZ-H6C-PRO-2K');
+  assert.equal(
+    productLd.image,
+    'https://cdn.shopify.com/s/files/ezviz-h6c-pro-2k.png'
+  );
+  assert.equal(productLd.sku, 'EZ-H6C-PRO-2K-64GB');
   assert.deepEqual(productLd.brand, { '@type': 'Brand', name: 'EZVIZ' });
   const offers = productLd.offers as Record<string, unknown>;
+  assert.equal(offers['@type'], 'Offer');
   assert.equal(offers.priceCurrency, 'LKR');
   assert.equal(offers.price, '12900');
   assert.equal(offers.availability, 'https://schema.org/InStock');
+  assert.equal(offers.itemCondition, 'https://schema.org/NewCondition');
   assert.equal(offers.url, 'https://www.ezvizwifi.lk/products/ezviz-h6c-pro-2k');
 
   // Out-of-stock products map availability to OutOfStock
@@ -155,11 +171,10 @@ test('PDP SEO meta uses exact Sri Lanka title format, Rs. price + warranty + sum
     product: { ...sampleProduct, inStock: false },
     inStock: false,
   });
-  const soldOutLd = soldOutMeta.jsonLd.find((s) => s['@type'] === 'Product') as
-    | Record<string, unknown>
-    | undefined;
+  const soldOutLd = soldOutMeta.productJsonLd;
+  assert.ok(soldOutLd);
   assert.equal(
-    (soldOutLd?.offers as Record<string, unknown>).availability,
+    (soldOutLd.offers as Record<string, unknown>).availability,
     'https://schema.org/OutOfStock'
   );
 });
