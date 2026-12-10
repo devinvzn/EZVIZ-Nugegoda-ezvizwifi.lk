@@ -34,6 +34,7 @@ import {
   WhatsAppBrandIcon,
   YouTubeBrandIcon,
 } from './SocialBrandIcons';
+import { CctvBookingForm } from './CctvBookingForm';
 
 const CINEMATIC_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -821,6 +822,15 @@ export function ContactPage({ onOpenWhatsApp }: ContactPageProps) {
             </div>
           </motion.div>
         </div>
+      </section>
+
+      {/* 2B. CCTV SITE VISIT & BREAKDOWN BOOKING SECTION */}
+      <section
+        id="site-visit-booking"
+        aria-labelledby="site-visit-booking-heading"
+        className="relative z-10 mx-auto max-w-[1160px] px-4 pt-12 pb-6 sm:px-6 sm:pt-16 lg:px-8"
+      >
+        <CctvBookingForm />
       </section>
 
       {/* 3. INTERACTIVE FAQ ACCORDION SECTION */}
