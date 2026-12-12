@@ -11,4 +11,4 @@ Allow: /
 User-agent: Googlebot-Image
 Allow: /
 
-Sitemap: https://ezvizwifi.lk/sitemap.xml
+Sitemap: https://www.ezvizwifi.lk/sitemap.xml
