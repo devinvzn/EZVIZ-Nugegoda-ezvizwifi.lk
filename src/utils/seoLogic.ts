@@ -180,7 +180,7 @@ function buildLocalBusinessSchema(origin: string): Record<string, unknown> {
       'Visa, Mastercard, PayHere, Bank Transfer, KOKO Pay, Store Pickup',
     address: {
       '@type': 'PostalAddress',
-      streetAddress: '75C Mirihana Road',
+      streetAddress: '75A Mirihana Rd',
       addressLocality: 'Nugegoda',
       addressRegion: 'Western Province',
       postalCode: '10250',
