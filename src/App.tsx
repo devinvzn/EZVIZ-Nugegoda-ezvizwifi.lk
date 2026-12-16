@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { Loader2 } from 'lucide-react';
 import {
   Product,
   ProductCategory,
@@ -18,11 +27,27 @@ import { CustomerReviewsSection } from './components/landing/CustomerReviewsSect
 import { ProductSpotlightBanner } from './components/landing/ProductSpotlightBanner';
 import { InteractiveFeaturesSection } from './components/landing/InteractiveFeaturesSection';
 import { LuxuryHorizonFooter } from './components/landing/LuxuryHorizonFooter';
-import { ProductsPage } from './components/ProductsPage';
-import { ProductDetailPage } from './components/ProductDetailPage';
-import { AboutPage } from './components/AboutPage';
-import { ContactPage } from './components/ContactPage';
-import { LegalPolicyPage } from './components/LegalPolicyPage';
+// Route-level pages are lazy-loaded (code-split) so the initial bundle only
+// ships the always-visible home page; each page downloads on first visit.
+const ProductsPage = lazy(() =>
+  import('./components/ProductsPage').then((m) => ({ default: m.ProductsPage }))
+);
+const ProductDetailPage = lazy(() =>
+  import('./components/ProductDetailPage').then((m) => ({
+    default: m.ProductDetailPage,
+  }))
+);
+const AboutPage = lazy(() =>
+  import('./components/AboutPage').then((m) => ({ default: m.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import('./components/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const LegalPolicyPage = lazy(() =>
+  import('./components/LegalPolicyPage').then((m) => ({
+    default: m.LegalPolicyPage,
+  }))
+);
 import { CartDrawer } from './components/CartDrawer';
 import { ComparisonDockBar } from './components/ComparisonDockBar';
 import { ProductComparisonModal } from './components/ProductComparisonModal';
@@ -47,6 +72,14 @@ import {
 } from './config/seasonal';
 import { SnowfallEffect } from './components/SnowfallEffect';
 import { trackMetaPageView } from './utils/metaPixel';
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-[70vh] w-full items-center justify-center">
+      <Loader2 className="h-8 w-8 animate-spin text-cyan-300" aria-hidden="true" />
+    </div>
+  );
+}
 
 function resolveRouteFromLocation() {
   if (typeof window === 'undefined') {
@@ -410,90 +443,92 @@ function StorefrontShell({
           />
         </div>
 
-        <AnimatePresence mode="wait">
-          {currentPage === 'contact' ? (
-            <motion.div
-              key="contact-page"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-            >
-              <ContactPage onOpenWhatsApp={openWhatsAppPreview} />
-            </motion.div>
-          ) : currentPage === 'about' ? (
-            <motion.div
-              key="about-page"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-            >
-              <AboutPage onExploreCameras={() => navigateProducts('all')} />
-            </motion.div>
-          ) : currentPage === 'product' ? (
-            <motion.div
-              key={`product-${activeProductId ?? activeProduct?.id ?? 'loading'}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-            >
-              <ProductDetailPage
-                product={activeProduct}
-                productHandle={activeProductId ?? undefined}
-                isCatalogLoading={isCatalogLoading}
-                allProducts={catalogProducts}
-                shopifyStatus={shopifyStatus}
-                onBackHome={() => navigateHome()}
-                onBackToProducts={(category) =>
-                  navigateProducts(category ?? 'all')
-                }
-                onSelectProduct={navigateProduct}
-                onAddToCart={handleAddToCart}
-                onQuickAdd={handleQuickAdd}
-                onBuyNow={handleBuyNow}
-                onWhatsAppOrder={openWhatsAppPreview}
-              />
-            </motion.div>
-          ) : currentPage === 'products' ? (
-            <motion.div
-              key="products-catalog"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-            >
-              <ProductsPage
-                products={catalogProducts}
-                selectedCategory={selectedCategory}
-                isLoading={isCatalogLoading}
-                shopifyStatus={shopifyStatus}
-                onRetrySync={onRetrySync}
-                onSelectCategory={handleProductsCategoryChange}
-                onBackHome={() => navigateHome()}
-                onInspectProduct={navigateProduct}
-                onQuickAdd={handleQuickAdd}
-                onWhatsAppOrder={openWhatsAppPreview}
-              />
-            </motion.div>
-          ) : isLegalPolicyPage(currentPage) ? (
-            <motion.div
-              key={`policy-${currentPage}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-            >
-              <LegalPolicyPage
-                policyId={currentPage}
-                onNavigatePolicy={navigatePolicy}
-                onNavigateHome={() => navigateHome()}
-                onOpenWhatsApp={openWhatsAppPreview}
-              />
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AnimatePresence mode="wait">
+            {currentPage === 'contact' ? (
+              <motion.div
+                key="contact-page"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+              >
+                <ContactPage onOpenWhatsApp={openWhatsAppPreview} />
+              </motion.div>
+            ) : currentPage === 'about' ? (
+              <motion.div
+                key="about-page"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+              >
+                <AboutPage onExploreCameras={() => navigateProducts('all')} />
+              </motion.div>
+            ) : currentPage === 'product' ? (
+              <motion.div
+                key={`product-${activeProductId ?? activeProduct?.id ?? 'loading'}`}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+              >
+                <ProductDetailPage
+                  product={activeProduct}
+                  productHandle={activeProductId ?? undefined}
+                  isCatalogLoading={isCatalogLoading}
+                  allProducts={catalogProducts}
+                  shopifyStatus={shopifyStatus}
+                  onBackHome={() => navigateHome()}
+                  onBackToProducts={(category) =>
+                    navigateProducts(category ?? 'all')
+                  }
+                  onSelectProduct={navigateProduct}
+                  onAddToCart={handleAddToCart}
+                  onQuickAdd={handleQuickAdd}
+                  onBuyNow={handleBuyNow}
+                  onWhatsAppOrder={openWhatsAppPreview}
+                />
+              </motion.div>
+            ) : currentPage === 'products' ? (
+              <motion.div
+                key="products-catalog"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+              >
+                <ProductsPage
+                  products={catalogProducts}
+                  selectedCategory={selectedCategory}
+                  isLoading={isCatalogLoading}
+                  shopifyStatus={shopifyStatus}
+                  onRetrySync={onRetrySync}
+                  onSelectCategory={handleProductsCategoryChange}
+                  onBackHome={() => navigateHome()}
+                  onInspectProduct={navigateProduct}
+                  onQuickAdd={handleQuickAdd}
+                  onWhatsAppOrder={openWhatsAppPreview}
+                />
+              </motion.div>
+            ) : isLegalPolicyPage(currentPage) ? (
+              <motion.div
+                key={`policy-${currentPage}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+              >
+                <LegalPolicyPage
+                  policyId={currentPage}
+                  onNavigatePolicy={navigatePolicy}
+                  onNavigateHome={() => navigateHome()}
+                  onOpenWhatsApp={openWhatsAppPreview}
+                />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </Suspense>
       </main>
 
       {/* 6. LUXURY HORIZON FOOTER */}
