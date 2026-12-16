@@ -154,6 +154,8 @@ test('getProductDetailProfile prevents NVR fallback on proximity cards & accesso
       'Instant Tap-to-Unlock',
       'Easy EZVIZ App Management',
       'Durable Everyday Design',
+      'Fits Compatible EZVIZ Smart Locks',
+      'No Battery, No Charging',
     ]
   );
 

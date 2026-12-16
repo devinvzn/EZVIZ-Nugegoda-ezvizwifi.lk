@@ -687,6 +687,16 @@ export function getProductDetailProfile(product: Product): ProductDetailProfile 
             title: 'Durable Everyday Design',
             subtitle: 'Slim, water-resistant card built for daily carry',
           },
+          {
+            icon: 'tracking',
+            title: 'Fits Compatible EZVIZ Smart Locks',
+            subtitle: 'One proximity card design pairs with every compatible EZVIZ door lock model',
+          },
+          {
+            icon: 'presets',
+            title: 'No Battery, No Charging',
+            subtitle: 'Passive IC chip draws power from the lock reader for zero-maintenance daily use',
+          },
         ]
       : isNvr
         ? [
