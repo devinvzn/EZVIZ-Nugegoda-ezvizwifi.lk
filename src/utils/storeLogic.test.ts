@@ -15,6 +15,7 @@ import {
   isValidSriLankanPhone,
   parseStoreHash,
   parseStoreLocation,
+  scrollToTopInstant,
   validateCheckoutForm,
 } from './storeLogic';
 
@@ -303,3 +304,19 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
     category: 'all',
   });
 });
+
+test('scrollToTopInstant invokes window.scrollTo with top 0 and instant behavior', () => {
+  const calls: Array<ScrollToOptions | undefined> = [];
+  const fakeWindow = {
+    scrollTo: (options?: ScrollToOptions) => {
+      calls.push(options);
+    },
+  };
+
+  scrollToTopInstant(fakeWindow);
+  assert.deepEqual(calls, [{ top: 0, behavior: 'instant' }]);
+
+  // Safe no-op when window is unavailable (SSR / node tests)
+  assert.doesNotThrow(() => scrollToTopInstant(null));
+});
+

@@ -115,85 +115,81 @@ export function PdpVisualStage({
           </motion.button>
         ) : null}
 
-        {/* Media Crossfade Container */}
+        {/* Media Display Container (keyed by URL so hydrating live Shopify detail never flickers or blanks out) */}
         <div className="relative z-10 flex h-full w-full items-center justify-center p-7 sm:p-10">
-          <AnimatePresence mode="wait">
-            {currentMedia && !isBroken ? (
-              <motion.div
-                key={currentMedia.id}
-                initial={
-                  prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }
-                }
-                animate={{ opacity: 1, scale: 1 }}
-                exit={
-                  prefersReducedMotion ? undefined : { opacity: 0, scale: 0.98 }
-                }
-                transition={{ duration: 0.32, ease: EASE_CINEMATIC }}
-                className="flex h-full w-full items-center justify-center"
-              >
-                {currentMedia.kind === 'video' ? (
-                  <video
-                    src={currentMedia.url}
-                    poster={currentMedia.previewUrl}
-                    controls
-                    playsInline
-                    className="h-full max-h-[380px] w-full rounded-2xl object-contain bg-black/50"
-                  />
-                ) : currentMedia.kind === 'external_video' ? (
-                  <iframe
-                    src={currentMedia.url}
-                    title={currentMedia.alt || `${productName} video`}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    className="h-full w-full rounded-2xl border border-white/10"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setLightboxOpen(true)}
-                    aria-label={`Open full-screen view of ${currentMedia.alt}`}
-                    className="flex h-full w-full cursor-zoom-in items-center justify-center focus-visible:outline-none"
-                  >
-                    <img
-                      src={currentMedia.url}
-                      alt={currentMedia.alt}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setBrokenIds((prev) => ({
-                          ...prev,
-                          [currentMedia.id]: true,
-                        }))
-                      }
-                      style={
-                        isZooming
-                          ? {
-                              transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                              transform: 'scale(1.48)',
-                            }
-                          : undefined
-                      }
-                      className={`max-h-[340px] sm:max-h-[390px] w-auto max-w-full border-0 bg-transparent object-contain select-none transition-transform duration-300 ease-out will-change-transform ${
-                        isAvailable
-                          ? 'drop-shadow-[0_28px_40px_rgba(0,0,0,0.85)]'
-                          : 'opacity-50 grayscale-[35%] drop-shadow-[0_18px_28px_rgba(0,0,0,0.7)]'
-                      }`}
-                    />
-                  </button>
-                )}
-              </motion.div>
-            ) : (
-              <div className="flex h-48 w-48 flex-col items-center justify-center rounded-3xl border border-white/10 bg-white/[0.03] text-slate-400">
-                <ShieldCheck
-                  className="h-11 w-11 text-cyan-300/80"
-                  aria-hidden="true"
+          {currentMedia && !isBroken ? (
+            <motion.div
+              key={currentMedia.url || currentMedia.id}
+              initial={
+                prefersReducedMotion ? false : { opacity: 0, scale: 0.98 }
+              }
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.22, ease: EASE_CINEMATIC }}
+              className="flex h-full w-full items-center justify-center"
+            >
+              {currentMedia.kind === 'video' ? (
+                <video
+                  src={currentMedia.url}
+                  poster={currentMedia.previewUrl}
+                  controls
+                  playsInline
+                  className="h-full max-h-[380px] w-full rounded-2xl object-contain bg-black/50"
                 />
-                <span className="mt-2 font-mono text-xs uppercase tracking-[0.12em]">
-                  {sku}
-                </span>
-              </div>
-            )}
-          </AnimatePresence>
+              ) : currentMedia.kind === 'external_video' ? (
+                <iframe
+                  src={currentMedia.url}
+                  title={currentMedia.alt || `${productName} video`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  className="h-full w-full rounded-2xl border border-white/10"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label={`Open full-screen view of ${currentMedia.alt}`}
+                  className="flex h-full w-full cursor-zoom-in items-center justify-center focus-visible:outline-none"
+                >
+                  <img
+                    src={currentMedia.url}
+                    alt={currentMedia.alt}
+                    loading="eager"
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setBrokenIds((prev) => ({
+                        ...prev,
+                        [currentMedia.id]: true,
+                      }))
+                    }
+                    style={
+                      isZooming
+                        ? {
+                            transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                            transform: 'scale(1.48)',
+                          }
+                        : undefined
+                    }
+                    className={`max-h-[340px] sm:max-h-[390px] w-auto max-w-full border-0 bg-transparent object-contain select-none transition-transform duration-300 ease-out will-change-transform ${
+                      isAvailable
+                        ? 'drop-shadow-[0_28px_40px_rgba(0,0,0,0.85)]'
+                        : 'opacity-50 grayscale-[35%] drop-shadow-[0_18px_28px_rgba(0,0,0,0.7)]'
+                    }`}
+                  />
+                </button>
+              )}
+            </motion.div>
+          ) : (
+            <div className="flex h-48 w-48 flex-col items-center justify-center rounded-3xl border border-white/10 bg-white/[0.03] text-slate-400">
+              <ShieldCheck
+                className="h-11 w-11 text-cyan-300/80"
+                aria-hidden="true"
+              />
+              <span className="mt-2 font-mono text-xs uppercase tracking-[0.12em]">
+                {sku}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Subtle hover zoom cue for images */}

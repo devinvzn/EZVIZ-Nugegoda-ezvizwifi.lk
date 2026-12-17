@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutGroup,
   motion,
@@ -33,7 +33,9 @@ import {
   ShopFilterCategory,
   ShopProductGroup,
   ShopSortOption,
+  shouldTriggerCatalogFetchOnMount,
 } from '../utils/shopLogic';
+import { scrollToTopInstant } from '../utils/storeLogic';
 import { LuxuryShopSkeletonCard } from './shop/LuxuryShopProductCard';
 import { ShopCategoryGroupSection } from './shop/ShopCategoryGroupSection';
 import { FeaturedOfferHero } from './shop/FeaturedOfferHero';
@@ -44,6 +46,7 @@ interface ProductsPageProps {
   selectedCategory: 'all' | ProductCategory;
   isLoading?: boolean;
   shopifyStatus?: ShopifyStoreStatus;
+  onEnsureCatalog?: () => void;
   onRetrySync?: () => void;
   onSelectCategory: (category: 'all' | ProductCategory) => void;
   onBackHome: () => void;
@@ -64,6 +67,7 @@ export function ProductsPage({
   selectedCategory,
   isLoading = false,
   shopifyStatus,
+  onEnsureCatalog,
   onRetrySync,
   onSelectCategory,
   onInspectProduct,
@@ -79,11 +83,28 @@ export function ProductsPage({
   const [expandedGroups, setExpandedGroups] = useState<
     Partial<Record<ShopCategoryGroupId, boolean>>
   >({});
+  const attemptedFetchRouteKeyRef = useRef<string | null>(null);
+  const ensureCatalogRef = useRef(onEnsureCatalog ?? onRetrySync);
+  ensureCatalogRef.current = onEnsureCatalog ?? onRetrySync;
 
-  // Sync external category navigation (e.g., Navbar Categories or Footer category links)
+  // Immediate mount & route-category sync: snap to top and ensure catalog fetch starts without waiting for scroll
   useEffect(() => {
     setActiveFilter(mapProductCategoryToShopFilter(selectedCategory));
-  }, [selectedCategory]);
+    scrollToTopInstant();
+
+    const routeKey = String(selectedCategory);
+    const hasAttemptedForRoute = attemptedFetchRouteKeyRef.current === routeKey;
+    if (
+      shouldTriggerCatalogFetchOnMount({
+        productCount: products.length,
+        isLoading,
+        hasAttemptedForRoute,
+      })
+    ) {
+      attemptedFetchRouteKeyRef.current = routeKey;
+      ensureCatalogRef.current?.();
+    }
+  }, [selectedCategory, products.length, isLoading]);
 
   // Reset pagination & expanded sections whenever filter, search, or sort changes
   useEffect(() => {
@@ -185,9 +206,9 @@ export function ProductsPage({
       <div className="relative z-10 mx-auto max-w-[1240px] px-4 pb-24 pt-1 sm:px-6 lg:px-8 lg:pb-28">
         {/* 2. FLOATING GLASSMORPHISM CATEGORY FILTER BAR WITH SLIDING layoutId PILL */}
         <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.52, delay: 0.2, ease: EASE_CINEMATIC }}
+          transition={{ duration: 0.4, delay: 0.06, ease: EASE_CINEMATIC }}
         >
           <div className="rounded-[24px] border border-white/[0.1] bg-[#0A1120]/78 p-3 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.09)] backdrop-blur-2xl sm:p-3.5">
             <LayoutGroup id="shop-filter-tabs">
@@ -249,7 +270,7 @@ export function ProductsPage({
                 data-testid="shop-product-count"
                 className="text-xs text-slate-400 tabular-nums"
               >
-                {isLoading ? (
+                {isLoading && products.length === 0 ? (
                   'Loading collection...'
                 ) : filteredProducts.length === 0 ? (
                   'Showing 0 products'
@@ -362,9 +383,9 @@ export function ProductsPage({
           </div>
         </motion.div>
 
-        {/* 3. LUXURY PRODUCT GRID / SHIMMER SKELETONS / EMPTY STATE WITH LAYOUT TRANSITIONS */}
+        {/* 3. LUXURY PRODUCT GRID / SHIMMER SKELETONS / EMPTY STATE WITH MOUNT TRANSITIONS */}
         <div className="mt-7">
-          {isLoading ? (
+          {isLoading && products.length === 0 ? (
             <div
               data-testid="shop-loading-grid"
               aria-busy="true"

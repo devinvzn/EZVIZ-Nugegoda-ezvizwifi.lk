@@ -142,8 +142,23 @@ export function calculateSavingsPercent(
   return pct >= 1 && pct <= 95 ? pct : null;
 }
 
-export function getProductHandle(product: Product): string {
+export function getProductHandle(product: Pick<Product, 'id' | 'shopifyHandle'>): string {
   return (product.shopifyHandle || product.id).trim().toLowerCase();
+}
+
+/**
+ * Deterministically resolves the product slug/handle to fetch immediately on PDP mount,
+ * prioritizing the URL route handle so direct navigation fetches without waiting on catalog load.
+ */
+export function resolveProductDetailHandle(
+  routeHandle?: string | null,
+  product?: Pick<Product, 'id' | 'shopifyHandle'> | null
+): string {
+  const normalizedRoute = (routeHandle ?? '').trim().toLowerCase();
+  if (normalizedRoute) {
+    return normalizedRoute;
+  }
+  return product ? getProductHandle(product) : '';
 }
 
 /**

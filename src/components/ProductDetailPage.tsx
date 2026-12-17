@@ -36,11 +36,12 @@ import {
   buildPdpVariants,
   buildProductFromShopifyDetail,
   calculateSavingsPercent,
-  getProductHandle,
   getRelatedCameras,
   parseSafeHtmlBlocks,
+  resolveProductDetailHandle,
   resolveProductWarrantyLabel,
 } from '../utils/pdpLogic';
+import { scrollToTopInstant } from '../utils/storeLogic';
 import {
   createShopifyCart,
   fetchShopifyProductByHandle,
@@ -129,13 +130,12 @@ export function ProductDetailPage({
   const [buyNotice, setBuyNotice] = useState<string | null>(null);
   const addedTimerRef = useRef<number | null>(null);
 
-  const handle = product
-    ? getProductHandle(product)
-    : (productHandle ?? '').trim().toLowerCase();
+  const handle = resolveProductDetailHandle(productHandle, product);
 
-  // Dynamically fetch live Shopify product detail by handle via Storefront API
+  // Dynamically fetch live Shopify product detail immediately on mount / URL slug change
   useEffect(() => {
     let cancelled = false;
+    scrollToTopInstant();
     setLiveDetail(null);
     setSelectedVariantIdx(0);
     setQuantity(1);

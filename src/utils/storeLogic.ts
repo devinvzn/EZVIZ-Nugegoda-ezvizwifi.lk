@@ -503,3 +503,15 @@ export function buildWhatsAppSingleProductMessage(params: {
 export function buildWhatsAppUrl(message: string, phone: string = STORE_INFO.whatsappNumber): string {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
+
+/**
+ * Scrolls the viewport immediately to the top of the page on route transitions,
+ * using `behavior: 'instant'` so CSS smooth-scrolling never delays landing at y=0.
+ */
+export function scrollToTopInstant(
+  win: { scrollTo?: (options: ScrollToOptions) => void } | null =
+    typeof window !== 'undefined' ? window : null
+): void {
+  if (!win || typeof win.scrollTo !== 'function') return;
+  win.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+}

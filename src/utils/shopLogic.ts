@@ -783,3 +783,17 @@ export function groupShopProductsByCategory(
   return groups;
 }
 
+/**
+ * Determines whether the Products / Category page should trigger a catalog fetch
+ * on mount or route-category change without causing redundant loops.
+ */
+export function shouldTriggerCatalogFetchOnMount(params: {
+  productCount: number;
+  isLoading: boolean;
+  hasAttemptedForRoute: boolean;
+}): boolean {
+  if (params.productCount > 0) return false;
+  if (params.isLoading) return false;
+  return !params.hasAttemptedForRoute;
+}
+

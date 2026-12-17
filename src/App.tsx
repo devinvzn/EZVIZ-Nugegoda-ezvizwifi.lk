@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { motion, MotionConfig } from 'motion/react';
 import { Loader2 } from 'lucide-react';
 import {
   Product,
@@ -17,6 +17,7 @@ import {
 import {
   buildStorePath,
   parseStoreLocation,
+  scrollToTopInstant,
   StorePage,
 } from './utils/storeLogic';
 import { Header } from './components/Header';
@@ -73,7 +74,46 @@ import {
 import { SnowfallEffect } from './components/SnowfallEffect';
 import { trackMetaPageView } from './utils/metaPixel';
 
-function RouteLoadingFallback() {
+function RouteLoadingFallback({ page }: { page?: StorePage }) {
+  if (page === 'products') {
+    return (
+      <section
+        data-testid="route-products-skeleton"
+        aria-busy="true"
+        aria-label="Loading products"
+        className="relative min-h-screen w-full bg-[#05080F] px-4 pb-24 pt-28 sm:px-6 lg:px-8"
+      >
+        <div className="mx-auto max-w-[1240px]">
+          <div className="luxury-glass-shimmer h-14 w-full rounded-[24px] border border-white/[0.08] bg-[#0A1120]/75" />
+          <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={`route-card-skeleton-${idx}`}
+                className="luxury-glass-shimmer h-[370px] rounded-[24px] border border-white/[0.08] bg-[#0A1120]/75"
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (page === 'product') {
+    return (
+      <section
+        data-testid="route-pdp-skeleton"
+        aria-busy="true"
+        aria-label="Loading product details"
+        className="relative min-h-screen w-full bg-[#05080F] px-4 pb-24 pt-28 sm:px-6 lg:px-8"
+      >
+        <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="luxury-glass-shimmer aspect-[4/3] rounded-[28px] border border-white/[0.08] bg-[#0A1120]/75 lg:col-span-7" />
+          <div className="luxury-glass-shimmer min-h-[420px] rounded-[28px] border border-white/[0.08] bg-[#0A1120]/75 lg:col-span-5" />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="flex min-h-[70vh] w-full items-center justify-center">
       <Loader2 className="h-8 w-8 animate-spin text-cyan-300" aria-hidden="true" />
@@ -96,6 +136,7 @@ interface StorefrontShellProps {
   catalogProducts: Product[];
   isCatalogLoading: boolean;
   shopifyStatus: ShopifyStoreStatus;
+  onEnsureCatalog: () => void;
   onRetrySync: () => void;
 }
 
@@ -103,6 +144,7 @@ function StorefrontShell({
   catalogProducts,
   isCatalogLoading,
   shopifyStatus,
+  onEnsureCatalog,
   onRetrySync,
 }: StorefrontShellProps) {
   const initialRoute = resolveRouteFromLocation();
@@ -147,7 +189,7 @@ function StorefrontShell({
       const next = resolveRouteFromLocation();
       setCurrentPage(next.page);
       if (isLegalPolicyPage(next.page) || next.page === 'about') {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollToTopInstant();
       } else if (next.page === 'contact') {
         if (next.section) {
           window.setTimeout(() => {
@@ -156,14 +198,14 @@ function StorefrontShell({
               ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }, 80);
         } else {
-          window.scrollTo({ top: 0, behavior: 'auto' });
+          scrollToTopInstant();
         }
       } else if (next.page === 'product') {
         setActiveProductId(next.productId ?? null);
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollToTopInstant();
       } else if (next.page === 'products') {
         setSelectedCategory(next.category);
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollToTopInstant();
       } else if (next.section) {
         window.setTimeout(() => {
           document
@@ -171,7 +213,7 @@ function StorefrontShell({
             ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 40);
       } else {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollToTopInstant();
       }
     };
 
@@ -182,6 +224,18 @@ function StorefrontShell({
       window.removeEventListener('popstate', syncRouteFromBrowser);
     };
   }, []);
+
+  // Always snap to the top instantaneously on page/category/product route transitions
+  useEffect(() => {
+    if (
+      currentPage === 'products' ||
+      currentPage === 'product' ||
+      currentPage === 'about' ||
+      isLegalPolicyPage(currentPage)
+    ) {
+      scrollToTopInstant();
+    }
+  }, [currentPage, selectedCategory, activeProductId]);
 
   const pushCleanRoute = useCallback((nextUrl: string) => {
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -210,7 +264,7 @@ function StorefrontShell({
   const navigateAbout = useCallback(() => {
     setCurrentPage('about');
     pushCleanRoute(buildStorePath({ page: 'about' }));
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    scrollToTopInstant();
   }, [pushCleanRoute]);
 
   const navigateContact = useCallback(
@@ -224,7 +278,7 @@ function StorefrontShell({
             ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 90);
       } else {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollToTopInstant();
       }
     },
     [pushCleanRoute]
@@ -234,7 +288,7 @@ function StorefrontShell({
     (policy: LegalPolicyPageId) => {
       setCurrentPage(policy);
       pushCleanRoute(buildStorePath({ page: policy }));
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollToTopInstant();
     },
     [pushCleanRoute]
   );
@@ -244,7 +298,7 @@ function StorefrontShell({
       setSelectedCategory(category);
       setCurrentPage('products');
       pushCleanRoute(buildStorePath({ page: 'products', category }));
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollToTopInstant();
     },
     [pushCleanRoute]
   );
@@ -255,7 +309,7 @@ function StorefrontShell({
       setActiveProductId(handle);
       setCurrentPage('product');
       pushCleanRoute(buildStorePath({ page: 'product', productId: handle }));
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollToTopInstant();
     },
     [pushCleanRoute]
   );
@@ -443,91 +497,85 @@ function StorefrontShell({
           />
         </div>
 
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <AnimatePresence mode="wait">
-            {currentPage === 'contact' ? (
-              <motion.div
-                key="contact-page"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-              >
-                <ContactPage onOpenWhatsApp={openWhatsAppPreview} />
-              </motion.div>
-            ) : currentPage === 'about' ? (
-              <motion.div
-                key="about-page"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-              >
-                <AboutPage onExploreCameras={() => navigateProducts('all')} />
-              </motion.div>
-            ) : currentPage === 'product' ? (
-              <motion.div
-                key={`product-${activeProductId ?? activeProduct?.id ?? 'loading'}`}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-              >
-                <ProductDetailPage
-                  product={activeProduct}
-                  productHandle={activeProductId ?? undefined}
-                  isCatalogLoading={isCatalogLoading}
-                  allProducts={catalogProducts}
-                  shopifyStatus={shopifyStatus}
-                  onBackHome={() => navigateHome()}
-                  onBackToProducts={(category) =>
-                    navigateProducts(category ?? 'all')
-                  }
-                  onSelectProduct={navigateProduct}
-                  onAddToCart={handleAddToCart}
-                  onQuickAdd={handleQuickAdd}
-                  onBuyNow={handleBuyNow}
-                  onWhatsAppOrder={openWhatsAppPreview}
-                />
-              </motion.div>
-            ) : currentPage === 'products' ? (
-              <motion.div
-                key="products-catalog"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-              >
-                <ProductsPage
-                  products={catalogProducts}
-                  selectedCategory={selectedCategory}
-                  isLoading={isCatalogLoading}
-                  shopifyStatus={shopifyStatus}
-                  onRetrySync={onRetrySync}
-                  onSelectCategory={handleProductsCategoryChange}
-                  onBackHome={() => navigateHome()}
-                  onInspectProduct={navigateProduct}
-                  onQuickAdd={handleQuickAdd}
-                  onWhatsAppOrder={openWhatsAppPreview}
-                />
-              </motion.div>
-            ) : isLegalPolicyPage(currentPage) ? (
-              <motion.div
-                key={`policy-${currentPage}`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
-              >
-                <LegalPolicyPage
-                  policyId={currentPage}
-                  onNavigatePolicy={navigatePolicy}
-                  onNavigateHome={() => navigateHome()}
-                  onOpenWhatsApp={openWhatsAppPreview}
-                />
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
+        <Suspense fallback={<RouteLoadingFallback page={currentPage} />}>
+          {currentPage === 'contact' ? (
+            <motion.div
+              key="contact-page"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+            >
+              <ContactPage onOpenWhatsApp={openWhatsAppPreview} />
+            </motion.div>
+          ) : currentPage === 'about' ? (
+            <motion.div
+              key="about-page"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+            >
+              <AboutPage onExploreCameras={() => navigateProducts('all')} />
+            </motion.div>
+          ) : currentPage === 'product' ? (
+            <motion.div
+              key={`product-${activeProductId ?? activeProduct?.id ?? 'loading'}`}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+            >
+              <ProductDetailPage
+                product={activeProduct}
+                productHandle={activeProductId ?? undefined}
+                isCatalogLoading={isCatalogLoading}
+                allProducts={catalogProducts}
+                shopifyStatus={shopifyStatus}
+                onBackHome={() => navigateHome()}
+                onBackToProducts={(category) =>
+                  navigateProducts(category ?? 'all')
+                }
+                onSelectProduct={navigateProduct}
+                onAddToCart={handleAddToCart}
+                onQuickAdd={handleQuickAdd}
+                onBuyNow={handleBuyNow}
+                onWhatsAppOrder={openWhatsAppPreview}
+              />
+            </motion.div>
+          ) : currentPage === 'products' ? (
+            <motion.div
+              key="products-catalog"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+            >
+              <ProductsPage
+                products={catalogProducts}
+                selectedCategory={selectedCategory}
+                isLoading={isCatalogLoading}
+                shopifyStatus={shopifyStatus}
+                onEnsureCatalog={onEnsureCatalog}
+                onRetrySync={onRetrySync}
+                onSelectCategory={handleProductsCategoryChange}
+                onBackHome={() => navigateHome()}
+                onInspectProduct={navigateProduct}
+                onQuickAdd={handleQuickAdd}
+                onWhatsAppOrder={openWhatsAppPreview}
+              />
+            </motion.div>
+          ) : isLegalPolicyPage(currentPage) ? (
+            <motion.div
+              key={`policy-${currentPage}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: EASE_CINEMATIC }}
+            >
+              <LegalPolicyPage
+                policyId={currentPage}
+                onNavigatePolicy={navigatePolicy}
+                onNavigateHome={() => navigateHome()}
+                onOpenWhatsApp={openWhatsAppPreview}
+              />
+            </motion.div>
+          ) : null}
         </Suspense>
       </main>
 
@@ -590,12 +638,17 @@ export default function App() {
     storeDomain: DEFAULT_SHOPIFY_STORE_DOMAIN,
   });
 
+  const inFlightCatalogRef = useRef(false);
+  const catalogRequestIdRef = useRef(0);
+
   const loadShopifyCatalog = useCallback(() => {
+    const requestId = ++catalogRequestIdRef.current;
+    inFlightCatalogRef.current = true;
     setIsCatalogLoading(true);
     let cancelled = false;
     fetchShopifyProducts()
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || requestId !== catalogRequestIdRef.current) return;
         if (res.connected) {
           setCatalogProducts(res.products);
           setShopifyStatus({
@@ -624,14 +677,25 @@ export default function App() {
         }
       })
       .finally(() => {
-        if (!cancelled) {
-          setIsCatalogLoading(false);
+        if (requestId === catalogRequestIdRef.current) {
+          inFlightCatalogRef.current = false;
+          if (!cancelled) {
+            setIsCatalogLoading(false);
+          }
         }
       });
     return () => {
       cancelled = true;
+      if (requestId === catalogRequestIdRef.current) {
+        inFlightCatalogRef.current = false;
+      }
     };
   }, []);
+
+  const ensureCatalogLoaded = useCallback(() => {
+    if (inFlightCatalogRef.current) return;
+    loadShopifyCatalog();
+  }, [loadShopifyCatalog]);
 
   useEffect(() => {
     return loadShopifyCatalog();
@@ -648,6 +712,7 @@ export default function App() {
             catalogProducts={catalogProducts}
             isCatalogLoading={isCatalogLoading}
             shopifyStatus={shopifyStatus}
+            onEnsureCatalog={ensureCatalogLoaded}
             onRetrySync={loadShopifyCatalog}
           />
         </ComparisonProvider>

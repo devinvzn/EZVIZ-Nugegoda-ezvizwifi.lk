@@ -15,6 +15,7 @@ import {
   formatCleanProductSummary,
   getRelatedCameras,
   parseSafeHtmlBlocks,
+  resolveProductDetailHandle,
 } from './pdpLogic';
 
 test('parseSafeHtmlBlocks parses Shopify HTML safely and strips scripts/iframes', () => {
@@ -228,3 +229,16 @@ test('resolveProductWarrantyLabel reads Shopify tags/description and defaults to
     '2-Year EZVIZ Warranty'
   );
 });
+
+test('resolveProductDetailHandle prioritizes normalized route handle for immediate mount fetch and falls back to product handle/id', () => {
+  const sample = { id: 'ezviz-ty1-pro', shopifyHandle: 'ty1-pro-2mp' };
+  assert.equal(resolveProductDetailHandle('  TY1-Pro-2MP  ', sample), 'ty1-pro-2mp');
+  assert.equal(resolveProductDetailHandle('h9c-dual-3k', null), 'h9c-dual-3k');
+  assert.equal(resolveProductDetailHandle(undefined, sample), 'ty1-pro-2mp');
+  assert.equal(
+    resolveProductDetailHandle('', { id: 'ezviz-h8c-pro-4k' }),
+    'ezviz-h8c-pro-4k'
+  );
+  assert.equal(resolveProductDetailHandle(null, null), '');
+});
+

@@ -107,33 +107,21 @@ export function LuxuryShopProductCard({
     }, 1450);
   };
 
-  // Row-local stagger keeps deep scroll rows crisp and responsive
-  const revealDelay = prefersReducedMotion ? 0 : (index % 3) * 0.065;
+  // Row-local stagger keeps initial mount crisp and responsive
+  const revealDelay = prefersReducedMotion ? 0 : (index % 3) * 0.04;
 
   return (
     <motion.article
-      layout={prefersReducedMotion ? false : 'position'}
       data-testid={`shop-card-${product.id}`}
       data-availability={available ? 'in-stock' : 'out-of-stock'}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 14, scale: 0.99 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={
-        prefersReducedMotion
-          ? undefined
-          : {
-              opacity: 0,
-              scale: 0.96,
-              y: 12,
-              transition: { duration: 0.22, ease: EASE_CINEMATIC },
-            }
-      }
       transition={{
-        opacity: { duration: 0.34, delay: revealDelay, ease: EASE_CINEMATIC },
-        y: { duration: 0.38, delay: revealDelay, ease: EASE_CINEMATIC },
-        scale: { duration: 0.36, delay: revealDelay, ease: EASE_CINEMATIC },
-        layout: { type: 'spring', stiffness: 320, damping: 32, mass: 0.85 },
+        opacity: { duration: 0.24, delay: revealDelay, ease: EASE_CINEMATIC },
+        y: { duration: 0.28, delay: revealDelay, ease: EASE_CINEMATIC },
+        scale: { duration: 0.26, delay: revealDelay, ease: EASE_CINEMATIC },
       }}
       className={`group relative flex h-full flex-col overflow-hidden rounded-[24px] border bg-[#0A1120]/76 backdrop-blur-2xl transition-[border-color,box-shadow,transform] duration-300 ease-out will-change-transform ${
         available
@@ -267,7 +255,7 @@ export function LuxuryShopProductCard({
                 categoryLabel: product.categoryLabel,
                 shortSpec: product.shortSpec,
               })}
-              loading="lazy"
+              loading={index < 6 ? 'eager' : 'lazy'}
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className={`max-h-[160px] sm:max-h-[172px] w-auto max-w-full border-0 bg-transparent object-contain select-none transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${

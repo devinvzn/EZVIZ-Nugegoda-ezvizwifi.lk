@@ -19,6 +19,7 @@ import {
   resolvePrimaryShopCategory,
   SHOP_CATEGORY_SECTIONS,
   SHOP_FILTER_TABS,
+  shouldTriggerCatalogFetchOnMount,
 } from './shopLogic';
 
 test('formatShopRs formats Sri Lankan Rupee amounts cleanly', () => {
@@ -680,5 +681,41 @@ test('isMemoryCardProduct isolates Kingston, Lexar, microSD, and Memory Cards co
   assert.ok(lexarSpecs.includes('128GB'));
   assert.ok(lexarSpecs.includes('633x High-Speed'));
 });
+
+test('shouldTriggerCatalogFetchOnMount triggers only when empty, idle, and not yet attempted for the route', () => {
+  assert.equal(
+    shouldTriggerCatalogFetchOnMount({
+      productCount: 0,
+      isLoading: false,
+      hasAttemptedForRoute: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldTriggerCatalogFetchOnMount({
+      productCount: 12,
+      isLoading: false,
+      hasAttemptedForRoute: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldTriggerCatalogFetchOnMount({
+      productCount: 0,
+      isLoading: true,
+      hasAttemptedForRoute: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldTriggerCatalogFetchOnMount({
+      productCount: 0,
+      isLoading: false,
+      hasAttemptedForRoute: true,
+    }),
+    false
+  );
+});
+
 
 
