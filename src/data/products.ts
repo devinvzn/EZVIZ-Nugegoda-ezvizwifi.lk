@@ -83,15 +83,6 @@ export interface CompletedInstallation {
   image: string;
 }
 
-export interface CustomerReview {
-  id: string;
-  customerName: string;
-  roleLocation: string;
-  productPurchased: string;
-  rating: string;
-  quote: string;
-}
-
 export const STORE_INFO = {
   brandName: 'EZVIZWIFI Nugegoda',
   domain: 'ezvizwifi.lk',
@@ -1948,35 +1939,5 @@ export const COMPLETED_INSTALLATIONS: CompletedInstallation[] = [
     summary:
       'Discreet timber-eave mounting blending into architectural woodwork with active color night vision and solar coverage along the rear wall.',
     image: '/src/assets/images/official/features/h9c-dual-mounted.jpg',
-  },
-];
-
-export const CUSTOMER_REVIEWS: CustomerReview[] = [
-  {
-    id: 'rev-1',
-    customerName: 'Dinesh Jayawardena',
-    roleLocation: 'Homeowner · Pagoda Road, Nugegoda',
-    productPurchased: 'EZVIZ H8c Pro 4K & HP7 Video Phone',
-    rating: '5.0 / 5',
-    quote:
-      'We used to miss courier deliveries whenever nobody was downstairs. Ordered via WhatsApp in the morning, and their Nugegoda technician mounted both units cleanly before 4 PM with live phone notifications working immediately.',
-  },
-  {
-    id: 'rev-2',
-    customerName: 'Shanika Wijesekara',
-    roleLocation: 'Managing Partner · Ceylon Collections, Colombo 05',
-    productPurchased: '3 × EZVIZ H6c Pro 3MP Shop Setup',
-    rating: '5.0 / 5',
-    quote:
-      'We needed clean counter monitoring without tearing up our new showroom ceiling for DVR cables. EZVIZ Nugegoda supplied sealed original boxes, paired all three cameras to my phone, and two-way audio is crystal clear.',
-  },
-  {
-    id: 'rev-3',
-    customerName: 'Ruwan Bandara',
-    roleLocation: 'Property Owner · Thalawathugoda',
-    productPurchased: 'EZVIZ HB8c/SP 4G Solar Kit',
-    rating: '5.0 / 5',
-    quote:
-      'Our back boundary wall had no mains power and previous contractors quoted huge trenching costs. The solar 4G kit from ezvizwifi.lk stayed at 98% battery even through cloudy monsoon weeks.',
   },
 ];

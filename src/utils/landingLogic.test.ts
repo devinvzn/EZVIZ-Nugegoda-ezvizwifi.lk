@@ -4,10 +4,8 @@ import {
   ADVANTAGE_CARDS,
   getAdvantagePair,
   getShowcaseProductHref,
-  getVisibleReviewWindow,
   INTERACTIVE_FEATURES,
   isAccessoryOrStorageProduct,
-  LUXURY_BUYER_REVIEWS,
   resolveShowcaseProduct,
   SPOTLIGHT_MATCHERS,
   stepCircularIndex,
@@ -152,20 +150,6 @@ test('getAdvantagePair returns distinct 2-card pairs and wraps circularly', () =
   const wrappedPair = getAdvantagePair(2, ADVANTAGE_CARDS);
   assert.equal(wrappedPair[0].id, firstPair[0].id);
   assert.equal(wrappedPair[1].id, firstPair[1].id);
-});
-
-test('getVisibleReviewWindow returns left, center, right circular neighbors', () => {
-  const win0 = getVisibleReviewWindow(0, LUXURY_BUYER_REVIEWS);
-  assert.ok(win0);
-  assert.equal(win0.center.index, 0);
-  assert.equal(win0.left.index, LUXURY_BUYER_REVIEWS.length - 1);
-  assert.equal(win0.right.index, 1);
-
-  const win1 = getVisibleReviewWindow(1, LUXURY_BUYER_REVIEWS);
-  assert.ok(win1);
-  assert.equal(win1.left.index, 0);
-  assert.equal(win1.center.index, 1);
-  assert.equal(win1.right.index, 2);
 });
 
 test('validateNewsletterEmail rejects blank/invalid addresses and normalizes valid emails', () => {

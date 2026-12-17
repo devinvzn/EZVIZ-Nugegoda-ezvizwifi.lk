@@ -25,16 +25,6 @@ export interface AdvantageSlideItem {
   description: string;
 }
 
-export interface LuxuryBuyerReview {
-  id: string;
-  name: string;
-  city: string;
-  role: string;
-  avatarUrl: string;
-  modelName: string;
-  quote: string;
-}
-
 export interface InteractiveFeatureTab {
   id: 'video-clarity' | 'night-vision' | 'weatherproof' | 'smart-connectivity';
   label: string;
@@ -254,29 +244,6 @@ export function getAdvantagePair<T>(
 }
 
 /**
- * Returns a 3-item circular window [left, centerActive, right] for the
- * "Buyers On Our Products" testimonial carousel.
- */
-export function getVisibleReviewWindow<T>(
-  activeIndex: number,
-  items: readonly T[]
-): {
-  left: { item: T; index: number };
-  center: { item: T; index: number };
-  right: { item: T; index: number };
-} | null {
-  if (items.length === 0) return null;
-  const centerIdx = stepCircularIndex(activeIndex, 0, items.length);
-  const leftIdx = stepCircularIndex(centerIdx, -1, items.length);
-  const rightIdx = stepCircularIndex(centerIdx, 1, items.length);
-  return {
-    left: { item: items[leftIdx], index: leftIdx },
-    center: { item: items[centerIdx], index: centerIdx },
-    right: { item: items[rightIdx], index: rightIdx },
-  };
-}
-
-/**
  * Strict, user-friendly email validation for the Horizon Footer newsletter.
  */
 export function validateNewsletterEmail(
@@ -370,59 +337,6 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
     title: 'Auto-Zoom Tracking & Built-In Siren Defense',
     description:
       'Deter intruders before they approach with flashing dual spotlights, a loud acoustic siren, and crystal-clear two-way voice response from your phone.',
-  },
-];
-
-export const LUXURY_BUYER_REVIEWS: readonly LuxuryBuyerReview[] = [
-  {
-    id: 'rev-colombo',
-    name: 'Nadeesha Perera',
-    city: 'Colombo',
-    role: 'Homeowner · Cinnamon Gardens',
-    avatarUrl: '/src/assets/images/customer_avatar_four_1796373387437.jpg',
-    modelName: 'EZVIZ H8c Pro 4K',
-    quote:
-      'The 4K clarity at night genuinely surprised our whole family—we can read gate license plates clearly in full color, and their technician finished mounting two cameras cleanly in under two hours.',
-  },
-  {
-    id: 'rev-kandy',
-    name: 'Tharindu Senanayake',
-    city: 'Kandy',
-    role: 'Villa Proprietor · Peradeniya',
-    avatarUrl: '/src/assets/images/customer_avatar_one_1796372201062.jpg',
-    modelName: 'EZVIZ H9c Dual-Lens 3K',
-    quote:
-      'Covering both our driveway entrance and garden terrace with a single dual-lens unit saved us extra wiring. Instant phone alerts distinguish visitors from stray dogs with zero false alarms.',
-  },
-  {
-    id: 'rev-galle',
-    name: 'Kavindi Ratnayake',
-    city: 'Galle',
-    role: 'Boutique Hotel Manager · Fort',
-    avatarUrl: '/src/assets/images/customer_avatar_two_1796372201697.jpg',
-    modelName: 'EZVIZ H8 Pro 3K',
-    quote:
-      'Salt air and coastal rain ruined our older CCTV units within a year. These sealed EZVIZ cameras run effortlessly over Wi-Fi, and two-way talk lets our reception greet late arrivals right from the app.',
-  },
-  {
-    id: 'rev-nugegoda',
-    name: 'Dinesh Jayawardena',
-    city: 'Nugegoda',
-    role: 'Civil Engineer · Pagoda Road',
-    avatarUrl: '/src/assets/images/customer_avatar_five_1796373388280.jpg',
-    modelName: 'EZVIZ EB5 4K Solar',
-    quote:
-      'Ordered directly through ezvizwifi.lk and picked up sealed original stock at Mirihana Road the same afternoon. Setup on the EZVIZ mobile app took less than five minutes.',
-  },
-  {
-    id: 'rev-battaramulla',
-    name: 'Ruwan Bandara',
-    city: 'Battaramulla',
-    role: 'Architect · Pelawatte',
-    avatarUrl: '/src/assets/images/customer_avatar_three_1796372202367.jpg',
-    modelName: 'EZVIZ H90 Dual-Lens',
-    quote:
-      'Minimal matte-white hardware that disappears beneath our timber eaves while delivering sharp 360° perimeter coverage. Easily the cleanest smart security upgrade we have installed.',
   },
 ];
 
