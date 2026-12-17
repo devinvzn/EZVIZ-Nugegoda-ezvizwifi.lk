@@ -1,5 +1,6 @@
 import {
   ACCEPTED_PAYMENT_METHODS,
+  KOKO_LOGO_SRC,
   type PaymentMethodId,
 } from '../utils/paymentLogic';
 
@@ -67,14 +68,14 @@ function PaymentBadgeMark({ id, compact = false }: { id: PaymentMethodId; compac
 
     case 'koko':
       return (
-        <img
-          src="/images/koko-logo.png"
-          alt="KOKO"
-          draggable={false}
-          className={`${
-            compact ? 'h-[16px]' : 'h-[18px]'
-          } w-auto shrink-0 object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]`}
-        />
+        <span className="inline-flex shrink-0 items-center justify-center rounded bg-white/95 px-1.5 py-0.5">
+          <img
+            src={KOKO_LOGO_SRC}
+            alt="Koko"
+            draggable={false}
+            className="h-4 w-auto shrink-0 object-contain select-none"
+          />
+        </span>
       );
 
     case 'bank-transfer':
@@ -164,7 +165,9 @@ export function PaymentBadgesStrip({
             key={method.id}
             role="listitem"
             aria-label={method.ariaLabel}
-            className={`inline-flex shrink-0 cursor-default select-none items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] font-sans font-medium leading-none tracking-[0.01em] text-slate-300/90 backdrop-blur-md ${pillSizeClass}`}
+            className={`inline-flex shrink-0 cursor-default select-none items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] font-sans font-medium leading-none tracking-[0.01em] text-slate-300/90 backdrop-blur-md ${
+              isKoko ? (isPdp ? 'h-6.5 px-1' : 'h-7 px-1') : pillSizeClass
+            }`}
           >
             <PaymentBadgeMark id={method.id} compact={isPdp} />
             {isKoko ? null : isVisa ? (

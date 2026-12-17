@@ -19,7 +19,7 @@ import {
   LuxuryCartLine,
   shouldShowVariantLabel,
 } from '../utils/cartLogic';
-import { formatKokoInstallmentRs } from '../utils/paymentLogic';
+import { KokoInstallmentLine } from './KokoInstallmentLine';
 import { PaymentBadgesStrip } from './PaymentBadgesStrip';
 import { buildProductImageAltText } from '../utils/seoLogic';
 
@@ -548,25 +548,12 @@ export function CartDrawer({
                 </div>
 
                 {/* Dynamic KOKO 3x Installment Breakdown */}
-                <div
-                  data-testid="cart-koko-breakdown"
-                  className="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-slate-300 backdrop-blur-md"
-                >
-                  <span>or 3 ×</span>
-                  <span className="font-mono font-semibold text-white tabular-nums">
-                    {formatKokoInstallmentRs(subtotal)}
-                  </span>
-                  <span>with</span>
-                  <img
-                    src="/images/koko-logo.png"
-                    alt="KOKO"
-                    draggable={false}
-                    className="inline-block h-[15px] w-auto align-middle object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]"
-                  />
-                  <span className="text-[11px] text-slate-400">
-                    (incl. 12% Koko fee)
-                  </span>
-                </div>
+                <KokoInstallmentLine
+                  price={subtotal}
+                  size="hero"
+                  testId="cart-koko-breakdown"
+                  className="mt-2"
+                />
 
                 <p className="mt-2 text-[11.5px] text-slate-400">
                   Shipping &amp; taxes calculated at checkout • Islandwide

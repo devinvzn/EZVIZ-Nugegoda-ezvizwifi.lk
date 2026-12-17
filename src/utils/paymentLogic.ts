@@ -12,6 +12,10 @@ export interface PaymentMethodBadge {
   logoSrc?: string;
 }
 
+export const KOKO_LOGO_SRC = '/koko-logo.png';
+export const KOKO_CUSTOMER_EDUCATION_URL =
+  'https://paykoko.com/customer-education';
+
 export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
   {
     id: 'visa',
@@ -31,8 +35,8 @@ export const ACCEPTED_PAYMENT_METHODS: readonly PaymentMethodBadge[] = [
   {
     id: 'koko',
     label: 'KOKO',
-    ariaLabel: 'KOKO 3x installments accepted (includes 12% Koko fee)',
-    logoSrc: '/images/koko-logo.png',
+    ariaLabel: 'KOKO 3x installments accepted',
+    logoSrc: KOKO_LOGO_SRC,
   },
   {
     id: 'pay-at-store',
@@ -52,22 +56,26 @@ export const PAYMENT_BADGE_LABELS = [
 export const CART_PAYMENT_BADGES = PAYMENT_BADGE_LABELS;
 export const FOOTER_PAYMENT_BADGES = PAYMENT_BADGE_LABELS;
 
-export const KOKO_FEE_PERCENT = 12;
-export const KOKO_FEE_MULTIPLIER = 1 + KOKO_FEE_PERCENT / 100;
-
 /**
- * Calculates one-third of a Sri Lankan Rupee total for KOKO 3x installments,
- * including the 12% Koko convenience fee: Math.round((price * 1.12) / 3).
+ * Returns true when a selling price is positive and eligible for the Koko 3x display.
  */
-export function calculateKokoInstallment(totalAmountLkr: number): number {
-  if (!Number.isFinite(totalAmountLkr) || totalAmountLkr <= 0) {
-    return 0;
-  }
-  return Math.round((totalAmountLkr * KOKO_FEE_MULTIPLIER) / 3);
+export function shouldShowKokoInstallment(totalAmountLkr: number): boolean {
+  return Number.isFinite(totalAmountLkr) && totalAmountLkr > 0;
 }
 
 /**
- * Formats the KOKO 1/3 installment amount (incl. 12% Koko fee) in Sri Lankan Rupees.
+ * Calculates one-third of the current Sri Lankan Rupee selling price for KOKO
+ * 3x installments, rounded to the nearest whole rupee: Math.round(price / 3).
+ */
+export function calculateKokoInstallment(totalAmountLkr: number): number {
+  if (!shouldShowKokoInstallment(totalAmountLkr)) {
+    return 0;
+  }
+  return Math.round(totalAmountLkr / 3);
+}
+
+/**
+ * Formats the KOKO 1/3 installment amount in Sri Lankan Rupees with commas.
  */
 export function formatKokoInstallmentRs(totalAmountLkr: number): string {
   const installment = calculateKokoInstallment(totalAmountLkr);

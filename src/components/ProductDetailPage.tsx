@@ -29,7 +29,7 @@ import {
   ShopifyStoreStatus,
 } from '../shopify/shopifyUtils';
 import { formatShopRs, getShopCategoryTag } from '../utils/shopLogic';
-import { formatKokoInstallmentRs } from '../utils/paymentLogic';
+import { KokoInstallmentLine } from './KokoInstallmentLine';
 import {
   buildPdpMediaGallery,
   buildPdpSpecTable,
@@ -632,30 +632,21 @@ export function ProductDetailPage({
                       ) : null}
                     </div>
 
-                    {/* Dynamic KOKO 3x Installment Pill (incl. 12% Koko convenience fee) */}
+                    {/* Dynamic KOKO 3x Installment Line */}
                     <motion.div
                       key={`koko-${unitPrice}`}
-                      data-testid="pdp-koko-pill"
                       initial={
                         prefersReducedMotion ? false : { opacity: 0.7, y: 3 }
                       }
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.22 }}
-                      className="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md"
+                      className="mt-2.5"
                     >
-                      <span>or 3 ×</span>
-                      <span
-                        data-testid="pdp-koko-amount"
-                        className="font-mono font-semibold text-white tabular-nums"
-                      >
-                        {formatKokoInstallmentRs(unitPrice)}
-                      </span>
-                      <span>with</span>
-                      <img
-                        src="/images/koko-logo.png"
-                        alt="KOKO"
-                        draggable={false}
-                        className="inline-block h-[15px] w-auto align-middle object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.15)]"
+                      <KokoInstallmentLine
+                        price={unitPrice}
+                        size="pdp"
+                        testId="pdp-koko-pill"
+                        amountTestId="pdp-koko-amount"
                       />
                     </motion.div>
                   </>

@@ -6,22 +6,34 @@ import {
   CART_PAYMENT_BADGES,
   FOOTER_PAYMENT_BADGES,
   formatKokoInstallmentRs,
+  KOKO_CUSTOMER_EDUCATION_URL,
+  KOKO_LOGO_SRC,
+  shouldShowKokoInstallment,
 } from './paymentLogic';
 
 describe('paymentLogic KOKO calculator and badges', () => {
-  it('computes 1/3 KOKO installments including the 12% Koko convenience fee rounded to nearest LKR', () => {
-    // (24500 * 1.12) / 3 = 9146.666... -> 9147
-    assert.equal(calculateKokoInstallment(24500), 9147);
-    assert.equal(formatKokoInstallmentRs(24500), 'Rs. 9,147');
+  it('computes 1/3 KOKO installments as Math.round(price / 3) formatted with commas and hides for non-positive prices', () => {
+    // 7100 / 3 = 2366.666... -> 2367
+    assert.equal(calculateKokoInstallment(7100), 2367);
+    assert.equal(formatKokoInstallmentRs(7100), 'Rs. 2,367');
 
-    // (17020 * 1.12) / 3 = 6354.133... -> 6354
-    assert.equal(calculateKokoInstallment(17020), 6354);
-    assert.equal(formatKokoInstallmentRs(17020), 'Rs. 6,354');
+    // 24500 / 3 = 8166.666... -> 8167
+    assert.equal(calculateKokoInstallment(24500), 8167);
+    assert.equal(formatKokoInstallmentRs(24500), 'Rs. 8,167');
 
-    // (1000 * 1.12) / 3 = 373.333... -> 373
-    assert.equal(calculateKokoInstallment(1000), 373);
-    assert.equal(formatKokoInstallmentRs(1000), 'Rs. 373');
+    // 17020 / 3 = 5673.333... -> 5673
+    assert.equal(calculateKokoInstallment(17020), 5673);
+    assert.equal(formatKokoInstallmentRs(17020), 'Rs. 5,673');
 
+    // 18000 / 3 = 6000
+    assert.equal(calculateKokoInstallment(18000), 6000);
+    assert.equal(formatKokoInstallmentRs(18000), 'Rs. 6,000');
+
+    // Non-positive or invalid prices
+    assert.equal(shouldShowKokoInstallment(7100), true);
+    assert.equal(shouldShowKokoInstallment(0), false);
+    assert.equal(shouldShowKokoInstallment(-500), false);
+    assert.equal(shouldShowKokoInstallment(Number.NaN), false);
     assert.equal(calculateKokoInstallment(0), 0);
     assert.equal(calculateKokoInstallment(-500), 0);
     assert.equal(formatKokoInstallmentRs(0), 'Rs. 0');
@@ -50,9 +62,14 @@ describe('paymentLogic KOKO calculator and badges', () => {
       ACCEPTED_PAYMENT_METHODS.some((item) => /lanka[\s_-]?qr/i.test(item.label) || /lanka/i.test(item.id)),
       false
     );
+    assert.equal(KOKO_LOGO_SRC, '/koko-logo.png');
+    assert.equal(
+      KOKO_CUSTOMER_EDUCATION_URL,
+      'https://paykoko.com/customer-education'
+    );
     assert.equal(
       ACCEPTED_PAYMENT_METHODS.find((item) => item.id === 'koko')?.logoSrc,
-      '/images/koko-logo.png'
+      '/koko-logo.png'
     );
   });
 });

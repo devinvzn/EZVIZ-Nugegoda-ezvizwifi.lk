@@ -29,6 +29,7 @@ import {
   ENABLE_CHRISTMAS_SALE,
 } from '../../config/seasonal';
 import { resolveProductChristmasDeal } from '../../utils/christmasSaleLogic';
+import { KokoInstallmentLine } from '../KokoInstallmentLine';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from '../MotionPrimitives';
 
 interface LuxuryShopProductCardProps {
@@ -353,98 +354,110 @@ export function LuxuryShopProductCard({
           ) : null}
         </div>
 
-        {/* Bottom Price & Action Row */}
-        <div className="mt-4 flex items-end justify-between gap-3 border-t border-white/[0.07] pt-3.5">
-          <div className="min-w-0">
-            {deal.salePrice > 0 ? (
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <p
-                  data-testid="card-sale-price"
-                  className="text-[19px] sm:text-[20px] font-semibold tracking-[-0.015em] text-white tabular-nums"
-                >
-                  {formatShopRs(deal.salePrice)}
-                </p>
-                {deal.isDiscounted && deal.originalPrice ? (
-                  <span
-                    data-testid="card-original-price"
-                    className="text-xs font-medium text-slate-400 line-through tabular-nums sm:text-[13px]"
+        {/* Bottom Price, Savings, Koko Installment & Action Footer */}
+        <div className="mt-4 border-t border-white/[0.07] pt-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              {deal.salePrice > 0 ? (
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <p
+                    data-testid="card-sale-price"
+                    className="text-[19px] sm:text-[20px] font-semibold tracking-[-0.015em] text-white tabular-nums"
                   >
-                    {formatShopRs(deal.originalPrice)}
-                  </span>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-sm font-medium text-slate-400">
-                Currently Unavailable
-              </p>
-            )}
-            {available && showChristmasDeal && deal.savingsAmount > 0 ? (
-              <p
-                data-testid="card-savings-note"
-                className="mt-0.5 text-[11px] font-medium text-[#F5D08A] tabular-nums"
+                    {formatShopRs(deal.salePrice)}
+                  </p>
+                  {deal.isDiscounted && deal.originalPrice ? (
+                    <span
+                      data-testid="card-original-price"
+                      className="text-xs font-medium text-slate-400 line-through tabular-nums sm:text-[13px]"
+                    >
+                      {formatShopRs(deal.originalPrice)}
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-sm font-medium text-slate-400">
+                  Currently Unavailable
+                </p>
+              )}
+              {available && showChristmasDeal && deal.savingsAmount > 0 ? (
+                <p
+                  data-testid="card-savings-note"
+                  className="mt-0.5 text-[11px] font-medium text-[#F5D08A] tabular-nums"
+                >
+                  Save {formatShopRs(deal.savingsAmount)} ·{' '}
+                  {CHRISTMAS_SALE_CONFIG.shortValidityLabel}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {available ? '2-Yr Local Warranty' : 'Restocking Soon'}
+                </p>
+              )}
+            </div>
+
+            {available ? (
+              <motion.button
+                type="button"
+                onClick={handleAddClick}
+                whileHover={prefersReducedMotion ? undefined : { scale: 1.03 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.93 }}
+                transition={SPRING_SNAPPY}
+                aria-label={`Add ${product.name} to cart`}
+                className={`relative inline-flex h-10 min-w-[118px] shrink-0 items-center justify-center overflow-hidden rounded-full px-4 text-xs font-semibold tracking-[0.01em] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
+                  justAdded
+                    ? 'border border-emerald-400/55 bg-emerald-400/18 text-emerald-200 shadow-[0_0_24px_-4px_rgba(52,211,153,0.52)]'
+                    : 'border border-cyan-300/45 bg-cyan-400/12 text-white shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)] hover:border-cyan-200 hover:bg-cyan-300 hover:text-[#05080F]'
+                }`}
               >
-                Save {formatShopRs(deal.savingsAmount)} ·{' '}
-                {CHRISTMAS_SALE_CONFIG.shortValidityLabel}
-              </p>
+                <AnimatePresence mode="wait" initial={false}>
+                  {justAdded ? (
+                    <motion.span
+                      key="added-state"
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.85 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8, scale: 0.9 }}
+                      transition={SPRING_SNAPPY}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
+                      <span>Added</span>
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="default-state"
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+                      transition={{ duration: 0.16, ease: EASE_CINEMATIC }}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Add to Cart</span>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
             ) : (
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {available ? '2-Yr Local Warranty' : 'Restocking Soon'}
-              </p>
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="inline-flex h-10 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] px-4 text-xs font-medium text-slate-500 whitespace-nowrap"
+              >
+                Sold Out
+              </button>
             )}
           </div>
 
-          {available ? (
-            <motion.button
-              type="button"
-              onClick={handleAddClick}
-              whileHover={prefersReducedMotion ? undefined : { scale: 1.03 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.93 }}
-              transition={SPRING_SNAPPY}
-              aria-label={`Add ${product.name} to cart`}
-              className={`relative inline-flex h-10 min-w-[118px] shrink-0 items-center justify-center overflow-hidden rounded-full px-4 text-xs font-semibold tracking-[0.01em] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 whitespace-nowrap ${
-                justAdded
-                  ? 'border border-emerald-400/55 bg-emerald-400/18 text-emerald-200 shadow-[0_0_24px_-4px_rgba(52,211,153,0.52)]'
-                  : 'border border-cyan-300/45 bg-cyan-400/12 text-white shadow-[0_0_24px_-8px_rgba(34,211,238,0.45)] hover:border-cyan-200 hover:bg-cyan-300 hover:text-[#05080F]'
-              }`}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                {justAdded ? (
-                  <motion.span
-                    key="added-state"
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.85 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8, scale: 0.9 }}
-                    transition={SPRING_SNAPPY}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" aria-hidden="true" />
-                    <span>Added</span>
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="default-state"
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-                    transition={{ duration: 0.16, ease: EASE_CINEMATIC }}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Add to Cart</span>
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </motion.button>
-          ) : (
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="inline-flex h-10 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] px-4 text-xs font-medium text-slate-500 whitespace-nowrap"
-            >
-              Sold Out
-            </button>
-          )}
+          {deal.salePrice > 0 ? (
+            <KokoInstallmentLine
+              price={deal.salePrice}
+              size="card"
+              testId="card-koko-installment"
+              amountTestId="card-koko-amount"
+              className="mt-2"
+            />
+          ) : null}
         </div>
       </div>
     </motion.article>

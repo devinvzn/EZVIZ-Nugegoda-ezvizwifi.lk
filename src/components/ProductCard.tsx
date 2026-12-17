@@ -12,6 +12,7 @@ import {
   ENABLE_CHRISTMAS_SALE,
 } from '../config/seasonal';
 import { resolveProductChristmasDeal } from '../utils/christmasSaleLogic';
+import { KokoInstallmentLine } from './KokoInstallmentLine';
 import { SpecularGlassCard, SPRING_SNAPPY } from './MotionPrimitives';
 
 interface ProductCardProps {
@@ -112,6 +113,16 @@ export function ProductCard({
               </>
             )}
           </div>
+
+          {!isComingSoon && deal.salePrice > 0 ? (
+            <KokoInstallmentLine
+              price={deal.salePrice}
+              size="card"
+              theme="light"
+              testId="card-koko-installment"
+              className="mt-1.5"
+            />
+          ) : null}
 
           <div className="mt-3.5 flex items-center gap-2">
             {isComingSoon ? (

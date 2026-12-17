@@ -12,6 +12,7 @@ import {
   CHRISTMAS_SALE_CONFIG,
   ENABLE_CHRISTMAS_SALE,
 } from '../../config/seasonal';
+import { KokoInstallmentLine } from '../KokoInstallmentLine';
 import { EASE_CINEMATIC, SPRING_SNAPPY } from '../MotionPrimitives';
 
 interface FeaturedOfferHeroProps {
@@ -246,27 +247,12 @@ export function FeaturedOfferHero({
                       ) : null}
                     </div>
 
-                    {activeOffer.kokoInstallmentLkr > 0 ? (
-                      <div
-                        data-testid="featured-offer-koko"
-                        className="inline-flex cursor-default select-none flex-wrap items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] text-slate-300 backdrop-blur-md"
-                      >
-                        <span>
-                          or 3 ×{' '}
-                          <span className="font-medium text-white tabular-nums">
-                            {activeOffer.kokoInstallmentFormatted}
-                          </span>{' '}
-                          with
-                        </span>
-                        <img
-                          src="/images/koko-logo.png"
-                          alt="KOKO"
-                          className="inline-block h-[14px] w-auto object-contain align-middle drop-shadow-[0_0_2px_rgba(255,255,255,0.18)]"
-                        />
-                        <span className="text-[10.5px] text-slate-400">
-                          (incl. 12% Koko fee)
-                        </span>
-                      </div>
+                    {activeOffer.price > 0 ? (
+                      <KokoInstallmentLine
+                        price={activeOffer.price}
+                        size="hero"
+                        testId="featured-offer-koko"
+                      />
                     ) : null}
                   </div>
 
