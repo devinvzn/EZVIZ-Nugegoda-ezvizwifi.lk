@@ -175,3 +175,23 @@ export function resolveHeroSlide(
     inStock: matchedProduct ? matchedProduct.inStock : true,
   };
 }
+
+export type HeroPriceDisplayState = 'loading' | 'live' | 'fallback';
+
+/**
+ * Determines whether the Hero price slot should show a live Shopify price,
+ * a non-shifting shimmer placeholder while the catalog is still loading,
+ * or the curated fallback price only after loading finishes with no match.
+ */
+export function getHeroPriceDisplayState(params: {
+  isLoading: boolean;
+  isLiveShopifyPrice: boolean;
+}): HeroPriceDisplayState {
+  if (params.isLiveShopifyPrice) {
+    return 'live';
+  }
+  if (params.isLoading) {
+    return 'loading';
+  }
+  return 'fallback';
+}

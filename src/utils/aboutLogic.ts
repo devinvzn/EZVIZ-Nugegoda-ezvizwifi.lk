@@ -1,8 +1,10 @@
 /**
  * Replaceable high-resolution studio showcase image URL for the About page Brand Story frame.
  */
-export const ABOUT_SHOWCASE_IMAGE_URL =
-  '/src/assets/images/about_ezviz_studio_showcase_1796381416792.jpg';
+export const ABOUT_SHOWCASE_IMAGE_URL = new URL(
+  '../assets/images/about_ezviz_studio_showcase_1796381416792.jpg',
+  import.meta.url
+).pathname;
 
 export interface TrustMetricItem {
   id: string;

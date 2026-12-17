@@ -27,7 +27,7 @@ const SAMPLE_LINE: Omit<LuxuryCartLine, 'linePrice'> = {
   variantId: 'camera-only',
   variantTitle: 'Camera Only',
   sku: 'CS-H9C-R100-8H33WKFL',
-  image: '/src/assets/images/official/h9c-dual-lens.png',
+  image: new URL('../assets/images/official/h9c-dual-3k.png', import.meta.url).href,
   unitPrice: 24500,
   quantity: 1,
   availableForSale: true,

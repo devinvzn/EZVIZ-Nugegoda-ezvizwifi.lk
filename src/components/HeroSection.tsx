@@ -21,16 +21,24 @@ import {
 } from '../utils/christmasSaleLogic';
 import {
   computeHeroProgressRatio,
+  getHeroPriceDisplayState,
   HERO_AUTOPLAY_INTERVAL_MS,
   HeroCameraSlide,
   resolveHeroSlide,
   stepHeroSlideIndex,
 } from '../utils/heroShowcaseLogic';
 import { buildProductImageAltText } from '../utils/seoLogic';
+import h9cDual3kImg from '../assets/images/official/h9c-dual-3k.png';
+import h8cPro2kImg from '../assets/images/official/h8c-pro-2k.png';
+import h6cProImg from '../assets/images/official/h6c-pro.png';
+import hb8Lite4gImg from '../assets/images/official/hb8-lite-4g.png';
+import customerAvatarOneImg from '../assets/images/customer_avatar_one_1796372201062.jpg';
+import customerAvatarTwoImg from '../assets/images/customer_avatar_two_1796372201697.jpg';
+import customerAvatarThreeImg from '../assets/images/customer_avatar_three_1796372202367.jpg';
 
 /**
  * Curated flagship EZVIZ cameras featured in the rotating Hero showcase.
- * Easily editable: swap transparent PNG URLs, words, taglines, handles, or accent tints here.
+ * Easily editable: swap transparent PNG imports, words, taglines, handles, or accent tints here.
  * Live LKR prices, stock status, and PDP links automatically sync when a matching Shopify product exists.
  */
 export const HERO_CAMERAS: HeroCameraSlide[] = [
@@ -40,7 +48,7 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     model: 'EZVIZ H9c Pro 3K',
     tagline: 'Dual-Lens 360° Smart Outdoor Security',
     fallbackPrice: 24500,
-    image: '/src/assets/images/official/h9c-dual-3k.png',
+    image: h9cDual3kImg,
     handle: 'h9c-3mp-3mp',
     matchKeywords: ['h9c pro 3k', 'h9c 3mp', 'h9c dual 3k', 'h9c 3k', 'h9c'],
     hotspotPosition: {
@@ -72,7 +80,7 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     model: 'EZVIZ H8c Pro 2K+',
     tagline: 'Motorized Pan & Tilt Color Night Vision',
     fallbackPrice: 18900,
-    image: '/src/assets/images/official/h8c-pro-2k.png',
+    image: h8cPro2kImg,
     handle: 'h8c-pro-3mp',
     matchKeywords: ['h8c pro 2k', 'h8c pro 3mp', 'h8c pro 5mp', 'h8c pro', 'h8c'],
     hotspotPosition: {
@@ -104,7 +112,7 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     model: 'EZVIZ H6c Pro 2K+',
     tagline: 'Smart Indoor Patrol & Two-Way Call',
     fallbackPrice: 11500,
-    image: '/src/assets/images/official/h6c-pro.png',
+    image: h6cProImg,
     handle: 'h6c-pro-3mp',
     matchKeywords: ['h6c pro 2k', 'h6c pro 3mp', 'h6c pro', 'h6c'],
     hotspotPosition: {
@@ -136,7 +144,7 @@ export const HERO_CAMERAS: HeroCameraSlide[] = [
     model: 'EZVIZ EB8 4G',
     tagline: 'Wire-Free 4G LTE & Solar Battery Camera',
     fallbackPrice: 42000,
-    image: '/src/assets/images/official/hb8-lite-4g.png',
+    image: hb8Lite4gImg,
     handle: 'hb8c-sp-6mp-4g-wifi',
     matchKeywords: [
       'eb8 4g',
@@ -177,15 +185,15 @@ export const HERO_CAMERA_IMAGE_URL = HERO_CAMERAS[0].image;
 
 const REVIEWER_AVATARS = [
   {
-    src: '/src/assets/images/customer_avatar_one_1796372201062.jpg',
+    src: customerAvatarOneImg,
     alt: 'Verified EZVIZ homeowner customer in Nugegoda',
   },
   {
-    src: '/src/assets/images/customer_avatar_two_1796372201697.jpg',
+    src: customerAvatarTwoImg,
     alt: 'Verified EZVIZ architect client in Colombo',
   },
   {
-    src: '/src/assets/images/customer_avatar_three_1796372202367.jpg',
+    src: customerAvatarThreeImg,
     alt: 'Verified EZVIZ business owner customer in Sri Lanka',
   },
 ] as const;
@@ -199,6 +207,7 @@ function formatRs(amount: number): string {
 interface HeroSectionProps {
   products: Product[];
   isLoading?: boolean;
+  isActive?: boolean;
   onExploreProducts: () => void;
   onWhatsAppInquiry: () => void;
   onInspectProduct: (product: Product) => void;
@@ -208,6 +217,8 @@ interface HeroSectionProps {
 
 export function HeroSection({
   products,
+  isLoading = false,
+  isActive = true,
   onExploreProducts,
   onInspectProduct,
   onNavigateToHandle,
@@ -225,14 +236,15 @@ export function HeroSection({
   );
 
   useEffect(() => {
-    if (!ENABLE_CHRISTMAS_SALE) return;
+    if (!ENABLE_CHRISTMAS_SALE || !isActive) return;
+    setCountdown(computeChristmasCountdown(new Date(), ENABLE_CHRISTMAS_SALE));
     const interval = window.setInterval(() => {
       setCountdown(computeChristmasCountdown(new Date(), ENABLE_CHRISTMAS_SALE));
     }, 1000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [isActive]);
 
-  const isPaused = isHovered || isKeyboardFocused;
+  const isPaused = isHovered || isKeyboardFocused || !isActive;
 
   const isFocusVisible = (target: EventTarget | null): boolean => {
     if (!(target instanceof Element)) return false;
@@ -308,8 +320,16 @@ export function HeroSection({
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      lastFrameTimeRef.current = null;
+    };
   }, [isPaused, activeIndex]);
+
+  const priceDisplayState = getHeroPriceDisplayState({
+    isLoading,
+    isLiveShopifyPrice: current.isLiveShopifyPrice,
+  });
 
   const activeProductHref = `/products/${encodeURIComponent(current.targetHandle)}`;
 
@@ -571,13 +591,13 @@ export function HeroSection({
                 >
                     <motion.div
                       animate={
-                        prefersReducedMotion
-                          ? undefined
+                        prefersReducedMotion || !isActive
+                          ? { y: 0 }
                           : { y: [0, -10, 0] }
                       }
                       transition={
-                        prefersReducedMotion
-                          ? undefined
+                        prefersReducedMotion || !isActive
+                          ? { duration: 0.2 }
                           : {
                               duration: 5.4,
                               repeat: Infinity,
@@ -1045,22 +1065,33 @@ export function HeroSection({
                           </span>
                         ) : null}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
-                        <p
-                          data-testid="hero-card-price"
-                          className="font-mono text-lg font-semibold tracking-tight text-white tabular-nums"
-                        >
-                          {formatRs(current.displayPrice)}
-                        </p>
-                        {current.compareAtPrice &&
-                        current.compareAtPrice > current.displayPrice ? (
-                          <span
-                            data-testid="hero-card-compare-price"
-                            className="font-mono text-xs text-slate-400 line-through tabular-nums"
-                          >
-                            {formatRs(current.compareAtPrice)}
-                          </span>
-                        ) : null}
+                      <div className="mt-0.5 flex min-h-[28px] flex-wrap items-baseline gap-2">
+                        {priceDisplayState === 'loading' ? (
+                          <div
+                            data-testid="hero-card-price-skeleton"
+                            aria-busy="true"
+                            aria-label="Loading live price"
+                            className="luxury-glass-shimmer h-[22px] w-28 self-center rounded-md border border-white/[0.08] bg-white/[0.07]"
+                          />
+                        ) : (
+                          <>
+                            <p
+                              data-testid="hero-card-price"
+                              className="font-mono text-lg font-semibold tracking-tight text-white tabular-nums"
+                            >
+                              {formatRs(current.displayPrice)}
+                            </p>
+                            {current.compareAtPrice &&
+                            current.compareAtPrice > current.displayPrice ? (
+                              <span
+                                data-testid="hero-card-compare-price"
+                                className="font-mono text-xs text-slate-400 line-through tabular-nums"
+                              >
+                                {formatRs(current.compareAtPrice)}
+                              </span>
+                            ) : null}
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

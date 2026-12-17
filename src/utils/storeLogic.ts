@@ -513,5 +513,5 @@ export function scrollToTopInstant(
     typeof window !== 'undefined' ? window : null
 ): void {
   if (!win || typeof win.scrollTo !== 'function') return;
-  win.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  win.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
 }

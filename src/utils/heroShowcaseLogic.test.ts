@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeHeroProgressRatio,
   findMatchingShopifyProductForSlide,
+  getHeroPriceDisplayState,
   HERO_AUTOPLAY_INTERVAL_MS,
   HeroCameraSlide,
   resolveHeroSlide,
@@ -30,7 +31,7 @@ const SAMPLE_SLIDE: HeroCameraSlide = {
   model: 'EZVIZ H9c Pro 3K',
   tagline: 'Dual-Lens 360° Smart Outdoor Security',
   fallbackPrice: 24500,
-  image: '/src/assets/images/official/h9c-dual-3k.png',
+  image: new URL('../assets/images/official/h9c-dual-3k.png', import.meta.url).href,
   handle: 'ezviz-h9c-pro-3k',
   matchKeywords: ['h9c pro 3k', 'h9c 3k', 'h9c'],
   accent: MOCK_ACCENT,
@@ -123,4 +124,23 @@ test('findMatchingShopifyProductForSlide excludes NVRs and memory cards even on 
   ];
   const matched = findMatchingShopifyProductForSlide(slide4g, productsWithNvrFirst);
   assert.equal(matched?.shopifyHandle, 'hb8c-sp-6mp-4g-wifi');
+});
+
+test('getHeroPriceDisplayState suppresses fallback price while Shopify catalog is loading', () => {
+  assert.equal(
+    getHeroPriceDisplayState({ isLoading: true, isLiveShopifyPrice: false }),
+    'loading'
+  );
+  assert.equal(
+    getHeroPriceDisplayState({ isLoading: true, isLiveShopifyPrice: true }),
+    'live'
+  );
+  assert.equal(
+    getHeroPriceDisplayState({ isLoading: false, isLiveShopifyPrice: true }),
+    'live'
+  );
+  assert.equal(
+    getHeroPriceDisplayState({ isLoading: false, isLiveShopifyPrice: false }),
+    'fallback'
+  );
 });

@@ -8,14 +8,14 @@ import {
   SPOTLIGHT_MATCHERS,
 } from '../../utils/landingLogic';
 import { EASE_CINEMATIC, ScrollReveal } from '../MotionPrimitives';
+import spotlightCameraLeftImg from '../../assets/images/official/h90-dual.png';
+import spotlightCameraRightImg from '../../assets/images/official/h8c-pro-4k.png';
 
 /**
- * Easy-to-replace transparent studio camera URLs for the Spotlight Banner.
+ * Easy-to-replace transparent studio camera imports for the Spotlight Banner.
  */
-export const SPOTLIGHT_CAMERA_LEFT_URL =
-  '/src/assets/images/official/h90-dual.png';
-export const SPOTLIGHT_CAMERA_RIGHT_URL =
-  '/src/assets/images/official/h8c-pro-4k.png';
+export const SPOTLIGHT_CAMERA_LEFT_URL = spotlightCameraLeftImg;
+export const SPOTLIGHT_CAMERA_RIGHT_URL = spotlightCameraRightImg;
 
 interface ProductSpotlightBannerProps {
   products: Product[];

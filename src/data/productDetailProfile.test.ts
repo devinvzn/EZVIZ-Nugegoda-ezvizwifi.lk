@@ -5,8 +5,9 @@ import { getProductDetailProfile } from './productDetailProfile';
 
 test('getProductDetailProfile populates complete EZVIZ detail sections for every catalog product', () => {
   for (const product of PRODUCTS) {
-    assert.ok(
-      product.image.startsWith('/src/assets/images/official/'),
+    assert.match(
+      product.image,
+      /\/official\/.+\.(png|jpg|jpeg|webp)$/i,
       `Expected official EZVIZ image for ${product.id}, got ${product.image}`
     );
     const profile = getProductDetailProfile(product);

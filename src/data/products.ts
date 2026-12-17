@@ -1,3 +1,58 @@
+const IMG_FEATURES_OUTDOOR_MOUNTED = new URL('../assets/images/official/features/outdoor-mounted.jpg', import.meta.url).pathname;
+const IMG_H8C_PRO_4K = new URL('../assets/images/official/h8c-pro-4k.png', import.meta.url).pathname;
+const IMG_H9C_DUAL_3K = new URL('../assets/images/official/h9c-dual-3k.png', import.meta.url).pathname;
+const IMG_H5_4G = new URL('../assets/images/official/h5-4g.png', import.meta.url).pathname;
+const IMG_HB8_LITE_4G_KIT = new URL('../assets/images/official/hb8-lite-4g-kit.png', import.meta.url).pathname;
+const IMG_DL50FVS = new URL('../assets/images/official/dl50fvs.png', import.meta.url).pathname;
+const IMG_H8C_PRO_2K = new URL('../assets/images/official/h8c-pro-2k.png', import.meta.url).pathname;
+const IMG_H8_PRO_3K = new URL('../assets/images/official/h8-pro-3k.png', import.meta.url).pathname;
+const IMG_HB8 = new URL('../assets/images/official/hb8.png', import.meta.url).pathname;
+const IMG_H6C_PRO = new URL('../assets/images/official/h6c-pro.png', import.meta.url).pathname;
+const IMG_TY1_PRO = new URL('../assets/images/official/ty1-pro.png', import.meta.url).pathname;
+const IMG_H1C = new URL('../assets/images/official/h1c.png', import.meta.url).pathname;
+const IMG_BM1 = new URL('../assets/images/official/bm1.png', import.meta.url).pathname;
+const IMG_H6C_G1 = new URL('../assets/images/official/h6c-g1.png', import.meta.url).pathname;
+const IMG_H6_5MP = new URL('../assets/images/official/h6-5mp.png', import.meta.url).pathname;
+const IMG_H8C_POE = new URL('../assets/images/official/h8c-poe.png', import.meta.url).pathname;
+const IMG_H4_POE = new URL('../assets/images/official/h4-poe.png', import.meta.url).pathname;
+const IMG_H8C_4G = new URL('../assets/images/official/h8c-4g.png', import.meta.url).pathname;
+const IMG_H8C_PRO_4G = new URL('../assets/images/official/h8c-pro-4g.png', import.meta.url).pathname;
+const IMG_H9C_DUAL_4G = new URL('../assets/images/official/h9c-dual-4g.png', import.meta.url).pathname;
+const IMG_EB3_4G = new URL('../assets/images/official/eb3-4g.png', import.meta.url).pathname;
+const IMG_CB2_4G = new URL('../assets/images/official/cb2-4g.png', import.meta.url).pathname;
+const IMG_H7C_DUAL = new URL('../assets/images/official/h7c-dual.png', import.meta.url).pathname;
+const IMG_H90_DUAL = new URL('../assets/images/official/h90-dual.png', import.meta.url).pathname;
+const IMG_H90F_TRIPLE = new URL('../assets/images/official/h90f-triple.png', import.meta.url).pathname;
+const IMG_H80X_DUAL = new URL('../assets/images/official/h80x-dual.png', import.meta.url).pathname;
+const IMG_H3C_2K = new URL('../assets/images/official/h3c-2k.png', import.meta.url).pathname;
+const IMG_H3C_COLOR = new URL('../assets/images/official/h3c-color.png', import.meta.url).pathname;
+const IMG_E4P = new URL('../assets/images/official/e4p.png', import.meta.url).pathname;
+const IMG_EL3 = new URL('../assets/images/official/el3.png', import.meta.url).pathname;
+const IMG_HB8_LITE = new URL('../assets/images/official/hb8-lite.png', import.meta.url).pathname;
+const IMG_HB8_LITE_4G = new URL('../assets/images/official/hb8-lite-4g.png', import.meta.url).pathname;
+const IMG_HB9C_4G_KIT = new URL('../assets/images/official/hb9c-4g-kit.png', import.meta.url).pathname;
+const IMG_HB90X_4G_KIT = new URL('../assets/images/official/hb90x-4g-kit.png', import.meta.url).pathname;
+const IMG_CB60_4G_KIT = new URL('../assets/images/official/cb60-4g-kit.png', import.meta.url).pathname;
+const IMG_EB5_4K = new URL('../assets/images/official/eb5-4k.png', import.meta.url).pathname;
+const IMG_DL03_PRO = new URL('../assets/images/official/dl03-pro.png', import.meta.url).pathname;
+const IMG_DL05 = new URL('../assets/images/official/dl05.png', import.meta.url).pathname;
+const IMG_DL06 = new URL('../assets/images/official/dl06.png', import.meta.url).pathname;
+const IMG_DL10 = new URL('../assets/images/official/dl10.png', import.meta.url).pathname;
+const IMG_DL20FVS = new URL('../assets/images/official/dl20fvs.png', import.meta.url).pathname;
+const IMG_DL_IC_CARD = new URL('../assets/images/official/dl-ic-card.png', import.meta.url).pathname;
+const IMG_T4C = new URL('../assets/images/official/t4c.png', import.meta.url).pathname;
+const IMG_A3_GATEWAY = new URL('../assets/images/official/a3-gateway.png', import.meta.url).pathname;
+const IMG_EP3X_PRO = new URL('../assets/images/official/ep3x-pro.png', import.meta.url).pathname;
+const IMG_S10 = new URL('../assets/images/official/s10.png', import.meta.url).pathname;
+const IMG_HP5 = new URL('../assets/images/official/hp5.png', import.meta.url).pathname;
+const IMG_HP7 = new URL('../assets/images/official/hp7.png', import.meta.url).pathname;
+const IMG_DB2_PRO = new URL('../assets/images/official/db2-pro.png', import.meta.url).pathname;
+const IMG_X5S_NVR = new URL('../assets/images/official/x5s-nvr.png', import.meta.url).pathname;
+const IMG_X6_NVR = new URL('../assets/images/official/x6-nvr.png', import.meta.url).pathname;
+const IMG_MICROSD_PRO = new URL('../assets/images/official/microsd-pro.png', import.meta.url).pathname;
+const IMG_FEATURES_TWILIGHT_MOUNTED = new URL('../assets/images/official/features/twilight-mounted.jpg', import.meta.url).pathname;
+const IMG_FEATURES_H9C_DUAL_MOUNTED = new URL('../assets/images/official/features/h9c-dual-mounted.jpg', import.meta.url).pathname;
+
 export type ProductCategory =
   | 'outdoor-ptz'
   | 'dual-bullet'
@@ -107,7 +162,7 @@ export const STORE_INFO = {
 } as const;
 
 export const HERO_IMAGE =
-  '/src/assets/images/official/features/outdoor-mounted.jpg';
+  IMG_FEATURES_OUTDOOR_MOUNTED;
 
 export const CATEGORY_OPTIONS: Array<{
   id: 'all' | ProductCategory;
@@ -135,7 +190,7 @@ export const CATEGORY_SHOWCASES: CategoryShowcase[] = [
     description: '360° motorized tracking with active spotlight & siren defense.',
     startingPrice: 17020,
     modelCountLabel: 'H8c Pro 3MP · 5MP · 4K',
-    image: '/src/assets/images/official/h8c-pro-4k.png',
+    image: IMG_H8C_PRO_4K,
   },
   {
     id: 'dual-bullet',
@@ -143,7 +198,7 @@ export const CATEGORY_SHOWCASES: CategoryShowcase[] = [
     description: 'Synchronized multi-lens PTZ, IP67 bullets, fisheye & LPR.',
     startingPrice: 12351,
     modelCountLabel: 'H9c · H90 · H90f · H3c',
-    image: '/src/assets/images/official/h9c-dual-3k.png',
+    image: IMG_H9C_DUAL_3K,
   },
   {
     id: 'poe-4g',
@@ -151,7 +206,7 @@ export const CATEGORY_SHOWCASES: CategoryShowcase[] = [
     description: 'SIM-card 4G cameras for estates & single-cable PoE units.',
     startingPrice: 16347,
     modelCountLabel: 'H8c 4G · H9c 4G · H4 PoE',
-    image: '/src/assets/images/official/h5-4g.png',
+    image: IMG_H5_4G,
   },
   {
     id: 'solar-battery',
@@ -159,7 +214,7 @@ export const CATEGORY_SHOWCASES: CategoryShowcase[] = [
     description: '100% wire-free 4G+Wi-Fi solar kits & integrated 4K solar cams.',
     startingPrice: 33421,
     modelCountLabel: 'HB8c/SP · HB9c · EB5 4K',
-    image: '/src/assets/images/official/hb8-lite-4g-kit.png',
+    image: IMG_HB8_LITE_4G_KIT,
   },
   {
     id: 'smart-locks',
@@ -167,7 +222,7 @@ export const CATEGORY_SHOWCASES: CategoryShowcase[] = [
     description: 'Biometric fingerprint, 3D face/vein locks, gateways & smoke alarms.',
     startingPrice: 3120,
     modelCountLabel: 'DL03 · DL06 · DL50FVS',
-    image: '/src/assets/images/official/dl50fvs.png',
+    image: IMG_DL50FVS,
   },
 ];
 
@@ -250,7 +305,7 @@ export const PRODUCTS: Product[] = [
       'Upgrade to true 4K 8MP outdoor clarity. The H8c Pro 4K captures razor-sharp facial and vehicle details across wide entrances, featuring one-click return to preset points and active light-and-siren defense.',
     basePrice: 25857,
     compareAtPrice: 28500,
-    image: '/src/assets/images/official/h8c-pro-4k.png',
+    image: IMG_H8C_PRO_4K,
     inStock: true,
     isBestSeller: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
@@ -279,7 +334,7 @@ export const PRODUCTS: Product[] = [
       'EZVIZ flagship dual-lens security architecture. The upper fixed wide-angle lens continuously monitors your driveway while the lower motorized 360° lens automatically locks onto and tracks vehicles or people.',
     basePrice: 25531,
     compareAtPrice: 28900,
-    image: '/src/assets/images/official/h9c-dual-3k.png',
+    image: IMG_H9C_DUAL_3K,
     inStock: true,
     isBestSeller: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
@@ -308,7 +363,7 @@ export const PRODUCTS: Product[] = [
       'Engineered for Sri Lankan gates, driveways, and garden perimeters. The H8c Pro 3MP eliminates blind spots with smooth 350° pan and 80° tilt motion, active strobe siren defense, and dual external Wi-Fi antennas.',
     basePrice: 17020,
     compareAtPrice: 19200,
-    image: '/src/assets/images/official/h8c-pro-2k.png',
+    image: IMG_H8C_PRO_2K,
     inStock: true,
     isBestSeller: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
@@ -337,7 +392,7 @@ export const PRODUCTS: Product[] = [
       'Step up to 3K 5MP clarity with on-device AI that distinguishes people and cars from swaying foliage. Features one-click preset return, smooth 360° coverage, and active spotlight deterrence.',
     basePrice: 20631,
     compareAtPrice: 22900,
-    image: '/src/assets/images/official/h8-pro-3k.png',
+    image: IMG_H8_PRO_3K,
     inStock: true,
     isBestSeller: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
@@ -366,7 +421,7 @@ export const PRODUCTS: Product[] = [
       'Full 360-degree motorized pan-and-tilt security without running a single power cable. Features an ultra-large 10,400 mAh battery, free built-in 32 GB eMMC storage, and compatibility with EZVIZ solar panels.',
     basePrice: 36900,
     compareAtPrice: 39500,
-    image: '/src/assets/images/official/hb8.png',
+    image: IMG_HB8,
     inStock: true,
     isBestSeller: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
@@ -412,7 +467,7 @@ export const PRODUCTS: Product[] = [
       'Clean matte dome footprint with whisper-quiet motorized rotation, smart human-shape auto-tracking, loud-noise alerts, and a one-tap call button on the base so elders or children can ring your phone instantly.',
     basePrice: 10444,
     compareAtPrice: 11800,
-    image: '/src/assets/images/official/h6c-pro.png',
+    image: IMG_H6C_PRO,
     inStock: true,
     isBestSeller: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
@@ -440,7 +495,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Reliable, value-priced indoor motorized pan-and-tilt camera with Full HD 1080p video, Smart IR night vision without overexposure, two-way talk, and patrol mode.',
     basePrice: 8511,
-    image: '/src/assets/images/official/ty1-pro.png',
+    image: IMG_TY1_PRO,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 7,
@@ -467,7 +522,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Effortless indoor monitoring with a snap-on magnetic stand, wide 108° viewing angle, crisp 10m night vision, and three customizable sound-alert modes.',
     basePrice: 9155,
-    image: '/src/assets/images/official/h1c.png',
+    image: IMG_H1C,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 8,
@@ -494,7 +549,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Designed specifically for infant safety with non-toxic baby-safe silicone housing, zero dangling power cords around the crib, invisible infrared night vision, and auto-soothing lullabies.',
     basePrice: 30624,
-    image: '/src/assets/images/official/bm1.png',
+    image: IMG_BM1,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 9,
@@ -521,7 +576,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Refined H6c G1 series combining 2K 3MP resolution with enhanced low-light imaging, smart auto-tracking, loud noise detection, and one-touch privacy sleep.',
     basePrice: 10444,
-    image: '/src/assets/images/official/h6c-g1.png',
+    image: IMG_H6C_G1,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 10,
@@ -548,7 +603,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Higher-definition 5MP (3K) G1 indoor pan-and-tilt dome delivering sharp currency and facial detail across wider rooms, with built-in touch-call button and patrol points.',
     basePrice: 13263,
-    image: '/src/assets/images/official/h6c-g1.png',
+    image: IMG_H6C_G1,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 11,
@@ -575,7 +630,7 @@ export const PRODUCTS: Product[] = [
     description:
       'True 4K 8MP indoor surveillance in a sleek desktop/ceiling pan-and-tilt dome. Zoom in smoothly on documents, tills, or entrances without losing clarity.',
     basePrice: 18889,
-    image: '/src/assets/images/official/h6c-g1.png',
+    image: IMG_H6C_G1,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 12,
@@ -602,7 +657,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Upcoming flagship EZVIZ H6 5MP indoor camera with Starlight color low-light sensor, pet & human AI recognition, 4× auto-zoom tracking, and Apple HomeKit / Alexa / Google integration.',
     basePrice: 0,
-    image: '/src/assets/images/official/h6-5mp.png',
+    image: IMG_H6_5MP,
     inStock: false,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 58,
@@ -633,7 +688,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Combines EZVIZ 360° outdoor pan-and-tilt flexibility with enterprise Power-over-Ethernet (PoE) reliability—ideal for NVR networks and areas with weak Wi-Fi.',
     basePrice: 18164,
-    image: '/src/assets/images/official/h8c-poe.png',
+    image: IMG_H8C_POE,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 13,
@@ -660,7 +715,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Clean architectural dome built for concrete eaves, offices, warehouses, and retail entrances. Powered over single-cable PoE with AI human/vehicle alerts and long-range color night vision.',
     basePrice: 16347,
-    image: '/src/assets/images/official/h4-poe.png',
+    image: IMG_H4_POE,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 14,
@@ -687,7 +742,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Built for construction sites, estates, coconut lands, and remote warehouses without broadband. Runs directly on 4G LTE mobile data with full 360° motorized pan-and-tilt and AI tracking.',
     basePrice: 20115,
-    image: '/src/assets/images/official/h8c-4g.png',
+    image: IMG_H8C_4G,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 15,
@@ -714,7 +769,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Connect via Wi-Fi at home or switch seamlessly to 4G SIM failover whenever fibre broadband drops. Delivers crisp 5MP 3K footage, AI human/vehicle tracking, and active defense.',
     basePrice: 22615,
-    image: '/src/assets/images/official/h8c-pro-4g.png',
+    image: IMG_H8C_PRO_4G,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 16,
@@ -741,7 +796,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Watch two directions simultaneously in 3K + 3K clarity even without fixed internet. Combines a fixed wide upper lens with a 360° lower auto-tracking lens over 4G LTE or Wi-Fi.',
     basePrice: 32041,
-    image: '/src/assets/images/official/h9c-dual-4g.png',
+    image: IMG_H9C_DUAL_4G,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 17,
@@ -768,7 +823,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Deploy security anywhere in Sri Lanka in 5 minutes. Powered by a rechargeable high-capacity battery (solar-panel ready) and 4G LTE cellular network with AI person/vehicle alerts.',
     basePrice: 35950,
-    image: '/src/assets/images/official/eb3-4g.png',
+    image: IMG_EB3_4G,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 18,
@@ -795,7 +850,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Purpose-built fixed outdoor 4G camera for highway gates, farm entrances, and construction perimeters. Dual external LTE antennas lock onto rural signal towers with color night vision and active siren.',
     basePrice: 23672,
-    image: '/src/assets/images/official/h5-4g.png',
+    image: IMG_H5_4G,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 19,
@@ -822,7 +877,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Fits in the palm of your hand and requires neither Wi-Fi nor power outlets. Snap it onto any metal surface with its magnetic base and monitor live over 4G LTE.',
     basePrice: 30616,
-    image: '/src/assets/images/official/cb2-4g.png',
+    image: IMG_CB2_4G,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 20,
@@ -853,7 +908,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Eliminate indoor blind spots with a fixed wide-angle lower lens paired with a motorized 360° upper pan-and-tilt lens. Supports dual-band Wi-Fi 6, loud noise detection, and one-touch calling.',
     basePrice: 18789,
-    image: '/src/assets/images/official/h7c-dual.png',
+    image: IMG_H7C_DUAL,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 21,
@@ -880,7 +935,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Next-generation dual-rotation PTZ architecture: set the upper lens on your street gate while the lower 360° lens patrols the courtyard and auto-tracks people or vehicles.',
     basePrice: 31168,
-    image: '/src/assets/images/official/h90-dual.png',
+    image: IMG_H90_DUAL,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 22,
@@ -907,7 +962,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Double the 3K resolution across two independently motorized lenses. Ideal for corner houses, wide commercial compounds, and car parks requiring simultaneous overview and zoom tracking.',
     basePrice: 34160,
-    image: '/src/assets/images/official/h90-dual.png',
+    image: IMG_H90_DUAL,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 23,
@@ -934,7 +989,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Three precision lenses work in harmony to deliver ultra-wide perimeter monitoring plus crystal-clear 12× mixed zoom tracking at long distance.',
     basePrice: 50257,
-    image: '/src/assets/images/official/h90f-triple.png',
+    image: IMG_H90F_TRIPLE,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 24,
@@ -961,7 +1016,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Combines an ultra-large F1.0 aperture brightness lens with a 4K color sensor to deliver full-color night footage without blinding floodlights—perfect for serene residential streets.',
     basePrice: 32207,
-    image: '/src/assets/images/official/h80x-dual.png',
+    image: IMG_H80X_DUAL,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 25,
@@ -988,7 +1043,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Rock-solid fixed-angle outdoor Wi-Fi camera engineered for Sri Lankan rain and sun, featuring 30m infrared night vision, AI human detection, and built-in noise-canceling mic.',
     basePrice: 12351,
-    image: '/src/assets/images/official/h3c-2k.png',
+    image: IMG_H3C_2K,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 26,
@@ -1015,7 +1070,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Upgrades the classic H3c bullet with two built-in spotlights for vivid color night vision and active intruder deterrence across gates and storefronts.',
     basePrice: 13539,
-    image: '/src/assets/images/official/h3c-color.png',
+    image: IMG_H3C_COLOR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 27,
@@ -1042,7 +1097,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Our sharpest fixed outdoor bullet camera for gates and shopfronts. Combines 3K 5MP clarity, IP67 storm sealing, AI human/vehicle alerts, and waving-hand recognition.',
     basePrice: 20473,
-    image: '/src/assets/images/official/h3c-color.png',
+    image: IMG_H3C_COLOR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 28,
@@ -1069,7 +1124,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Delivers seamless 360-degree panoramic viewing with in-app quad-split dewarping so you inspect all four corners of a showroom or warehouse simultaneously without moving parts.',
     basePrice: 42865,
-    image: '/src/assets/images/official/e4p.png',
+    image: IMG_E4P,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 29,
@@ -1096,7 +1151,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Elevates modern Sri Lankan home facades while guarding the driveway. Features customizable warm/cool architectural up-and-down lighting, 2K 2.8mm wide optics, and instant siren defense.',
     basePrice: 41413,
-    image: '/src/assets/images/official/el3.png',
+    image: IMG_EL3,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 30,
@@ -1127,7 +1182,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Next-generation EZVIZ HB8c supports Always-On Video time-lapse + instant motion wake-up so you never miss an event along boundary walls without mains wiring.',
     basePrice: 33421,
-    image: '/src/assets/images/official/hb8-lite.png',
+    image: IMG_HB8_LITE,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 31,
@@ -1154,7 +1209,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Mount anywhere under the Sri Lankan sun with zero power cables and zero broadband needed. Includes the weatherproof solar panel, 4G LTE + Wi-Fi dual radio, and 360° AI tracking.',
     basePrice: 44099,
-    image: '/src/assets/images/official/hb8-lite-4g.png',
+    image: IMG_HB8_LITE_4G,
     inStock: true,
     warranty: '2-Year Camera · 1-Year Solar Panel',
     featuredRank: 32,
@@ -1181,7 +1236,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Upgraded 6MP sensor in a fully self-sustaining solar + 4G + Wi-Fi 360° package. Captures crisp distant detail across lands, villas, and perimeter fences.',
     basePrice: 44099,
-    image: '/src/assets/images/official/hb8-lite-4g-kit.png',
+    image: IMG_HB8_LITE_4G_KIT,
     inStock: true,
     warranty: '2-Year Camera · 1-Year Solar Panel',
     featuredRank: 33,
@@ -1208,7 +1263,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Brings EZVIZ dual-lens co-tracking completely off the grid. Includes a high-efficiency monocrystalline solar panel to keep both 5MP lenses charged continuously.',
     basePrice: 46326,
-    image: '/src/assets/images/official/hb9c-4g-kit.png',
+    image: IMG_HB9C_4G_KIT,
     inStock: true,
     warranty: '2-Year Camera · 1-Year Solar Panel',
     featuredRank: 34,
@@ -1235,7 +1290,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Flagship wire-free estate guardian featuring dual independently motorized 4MP lenses, large solar charging kit, 4G+Wi-Fi connectivity, and AOV 2.0 continuous protection.',
     basePrice: 76287,
-    image: '/src/assets/images/official/hb90x-4g-kit.png',
+    image: IMG_HB90X_4G_KIT,
     inStock: true,
     warranty: '2-Year Camera · 1-Year Solar Panel',
     featuredRank: 35,
@@ -1262,7 +1317,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Discreet portable security kit for vehicles, vacation cabins, and temporary sites—combines the 4G CB2 2K cube with a matching rechargeable power bank for multi-month standby.',
     basePrice: 37423,
-    image: '/src/assets/images/official/cb2-4g.png',
+    image: IMG_CB2_4G,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 36,
@@ -1289,7 +1344,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Easy-mount 5MP solar bullet kit designed for boundary walls, gates, and holiday bungalows without mains cabling. Ships complete with the EZVIZ solar panel.',
     basePrice: 42763,
-    image: '/src/assets/images/official/cb60-4g-kit.png',
+    image: IMG_CB60_4G_KIT,
     inStock: true,
     warranty: '2-Year Camera · 1-Year Solar Panel',
     featuredRank: 37,
@@ -1316,7 +1371,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Zero separate solar panel wiring. The EB5 integrates a high-efficiency solar panel directly into its sleek matte-black 4K weatherproof body with Always-On Video and Wi-Fi 6.',
     basePrice: 45612,
-    image: '/src/assets/images/official/eb5-4k.png',
+    image: IMG_EB5_4K,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 38,
@@ -1347,7 +1402,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Upgrade your apartment or office door without heavy mortise cutting. Connects directly to Wi-Fi (no hub required) so you manage family access, view unlock logs, and issue one-time visitor PINs in the EZVIZ App.',
     basePrice: 29062,
-    image: '/src/assets/images/official/dl03-pro.png',
+    image: IMG_DL03_PRO,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 39,
@@ -1374,7 +1429,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Built for main timber or metal entrance doors in Sri Lankan homes. Features an integrated fingerprint reader inside the handle, IP65 front-panel weather protection, mechanical backup keys, and child safety lock.',
     basePrice: 45772,
-    image: '/src/assets/images/official/dl05.png',
+    image: IMG_DL05,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 40,
@@ -1401,7 +1456,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Engineered with a refined narrow chassis that fits modern aluminium sliding/hinged doors as well as standard wooden doors, with instant handle-mounted biometric unlock.',
     basePrice: 53454,
-    image: '/src/assets/images/official/dl06.png',
+    image: IMG_DL06,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 41,
@@ -1428,7 +1483,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Clean architectural black handle design with reliable biometric fingerprint access, keypad PIN codes, encrypted proximity cards, and EZVIZ App guest code generation.',
     basePrice: 39199,
-    image: '/src/assets/images/official/dl10.png',
+    image: IMG_DL10,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 42,
@@ -1455,7 +1510,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Step up to luxury hands-free entry. The DL20FVS unlocks automatically as you approach using 3D structured-light Face ID or palm-vein scanning, while its integrated camera lets you inspect visitors from your phone.',
     basePrice: 99780,
-    image: '/src/assets/images/official/dl20fvs.png',
+    image: IMG_DL20FVS,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 43,
@@ -1482,7 +1537,7 @@ export const PRODUCTS: Product[] = [
     description:
       'EZVIZ’s pinnacle smart entrance system. Combines an ultra-wide smart video doorbell, a crisp 4-inch indoor IPS viewer screen, hands-free 3D Face & palm-vein unlocking, and full automatic deadbolt locking.',
     basePrice: 123511,
-    image: '/src/assets/images/official/dl50fvs.png',
+    image: IMG_DL50FVS,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 44,
@@ -1509,7 +1564,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Compact keychain CPU-encrypted proximity card compatible with DL03, DL05, DL06, DL10, DL20FVS, and DL50FVS EZVIZ smart locks. Instantly revoke lost tags in the EZVIZ App.',
     basePrice: 3120,
-    image: '/src/assets/images/official/dl-ic-card.png',
+    image: IMG_DL_IC_CARD,
     inStock: true,
     warranty: '1-Year EZVIZ Nugegoda Warranty',
     featuredRank: 45,
@@ -1534,7 +1589,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Protects kitchens, bedrooms, server rooms, and shops 24/7. Pairs with the EZVIZ A3 Gateway to trigger immediate mobile push notifications and link nearby EZVIZ cameras to record.',
     basePrice: 14322,
-    image: '/src/assets/images/official/t4c.png',
+    image: IMG_T4C,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 46,
@@ -1560,7 +1615,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Unifies your EZVIZ sensors and security cameras into one instant alarm system. Supports wired Ethernet or Wi-Fi connection with 20 customizable alert tones.',
     basePrice: 19140,
-    image: '/src/assets/images/official/a3-gateway.png',
+    image: IMG_A3_GATEWAY,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 47,
@@ -1590,7 +1645,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Revolutionary dual-camera doorbell featuring a 2K forward lens for visitors plus a downward 1080p parcel lens, 32GB built-in eMMC storage, and an included solar charging option.',
     basePrice: 38971,
-    image: '/src/assets/images/official/ep3x-pro.png',
+    image: IMG_EP3X_PRO,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 48,
@@ -1617,7 +1672,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Ideal for staying connected with elderly parents or children at home. Combines a 2K+ 4MP smart indoor camera with a vibrant 4-inch touchscreen, Bluetooth speaker mode, and digital clock.',
     basePrice: 47224,
-    image: '/src/assets/images/official/s10.png',
+    image: IMG_S10,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 49,
@@ -1644,7 +1699,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Replace legacy intercoms cleanly with EZVIZ HP5. See and talk to visitors at your gate on the 7-inch indoor touchscreen or your smartphone, and unlock electric gates or doors with one tap or RFID tags.',
     basePrice: 52416,
-    image: '/src/assets/images/official/hp5.png',
+    image: IMG_HP5,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 50,
@@ -1671,7 +1726,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Designed for modern Colombo residences and villas. The HP7 pairs a weatherproof 2K 162° outdoor gate station with a luxury 7-inch indoor touch monitor and smartphone remote gate control.',
     basePrice: 53248,
-    image: '/src/assets/images/official/hp7.png',
+    image: IMG_HP7,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 51,
@@ -1699,7 +1754,7 @@ export const PRODUCTS: Product[] = [
       'Wire-free 5200 mAh smart video doorbell with 176-degree head-to-toe viewing angle so parcels on the doorstep are never cut off. Includes the indoor Wi-Fi chime unit with local MicroSD slot.',
     basePrice: 24900,
     compareAtPrice: 27000,
-    image: '/src/assets/images/official/db2-pro.png',
+    image: IMG_DB2_PRO,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 52,
@@ -1730,7 +1785,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Record up to 4 EZVIZ Wi-Fi cameras continuously onto a single internal hard drive (up to 8TB) and view all feeds on a TV or monitor via HDMI/VGA with strong dual-antenna wireless reach.',
     basePrice: 15364,
-    image: '/src/assets/images/official/x5s-nvr.png',
+    image: IMG_X5S_NVR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 53,
@@ -1757,7 +1812,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Connect up to 8 EZVIZ Wi-Fi or ONVIF cameras simultaneously with H.265 storage efficiency, dual external Wi-Fi antennas (up to 100m open range), and instant HDMI monitor output.',
     basePrice: 17403,
-    image: '/src/assets/images/official/x5s-nvr.png',
+    image: IMG_X5S_NVR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 54,
@@ -1784,7 +1839,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Next-generation EZVIZ X6 series NVR engineered for 4K Ultra-HD and dual-lens EZVIZ camera fleets, with higher decoding bandwidth and rock-solid multi-antenna wireless stability.',
     basePrice: 42524,
-    image: '/src/assets/images/official/x6-nvr.png',
+    image: IMG_X6_NVR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 55,
@@ -1811,7 +1866,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Manage up to 16 EZVIZ cameras from a single dashboard with crisp 4K HDMI output, H.265 storage optimization, and remote playback through the EZVIZ App.',
     basePrice: 62995,
-    image: '/src/assets/images/official/x6-nvr.png',
+    image: IMG_X6_NVR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 56,
@@ -1838,7 +1893,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Insert a Dialog or Mobitel 4G SIM directly into the X6-8W 4G NVR to stream and archive up to 8 site cameras remotely without installing a separate 4G router.',
     basePrice: 62995,
-    image: '/src/assets/images/official/x6-nvr.png',
+    image: IMG_X6_NVR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 57,
@@ -1865,7 +1920,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Complete 16-camera recording and remote viewing hub with integrated 4G LTE cellular uplink, Wi-Fi bridge for cameras, and 4K HDMI monitoring.',
     basePrice: 77484,
-    image: '/src/assets/images/official/x6-nvr.png',
+    image: IMG_X6_NVR,
     inStock: true,
     warranty: '2-Year EZVIZ Nugegoda Warranty',
     featuredRank: 59,
@@ -1892,7 +1947,7 @@ export const PRODUCTS: Product[] = [
     description:
       'Standard phone SD cards wear out quickly in security cameras. Official EZVIZ Pro Series MicroSD cards are built for non-stop 2K/4K surveillance writing, tropical heat resistance, and in-app health monitoring.',
     basePrice: 2600,
-    image: '/src/assets/images/official/microsd-pro.png',
+    image: IMG_MICROSD_PRO,
     inStock: true,
     warranty: '1-Year Replacement Warranty',
     featuredRank: 60,
@@ -1918,7 +1973,7 @@ export const COMPLETED_INSTALLATIONS: CompletedInstallation[] = [
     modelsUsed: '2 × EZVIZ H8c Pro 3MP · 1 × HP7 Video Doorphone',
     summary:
       'Concealed power conduit under the concrete soffit with 360° driveway coverage and multi-phone alerts configured in under 3 hours.',
-    image: '/src/assets/images/official/features/outdoor-mounted.jpg',
+    image: IMG_FEATURES_OUTDOOR_MOUNTED,
   },
   {
     id: 'inst-colombo-retail',
@@ -1928,7 +1983,7 @@ export const COMPLETED_INSTALLATIONS: CompletedInstallation[] = [
     modelsUsed: '3 × EZVIZ H6c G1 5MP · 1 × X5S-4W NVR',
     summary:
       'Ceiling-mounted 360° indoor domes covering checkout counter and display aisles with remote owner live-view on iOS and Android.',
-    image: '/src/assets/images/official/features/twilight-mounted.jpg',
+    image: IMG_FEATURES_TWILIGHT_MOUNTED,
   },
   {
     id: 'inst-pelawatte-veranda',
@@ -1938,6 +1993,6 @@ export const COMPLETED_INSTALLATIONS: CompletedInstallation[] = [
     modelsUsed: '2 × EZVIZ H9c Dual-Lens · 1 × HB8c/SP Solar Kit',
     summary:
       'Discreet timber-eave mounting blending into architectural woodwork with active color night vision and solar coverage along the rear wall.',
-    image: '/src/assets/images/official/features/h9c-dual-mounted.jpg',
+    image: IMG_FEATURES_H9C_DUAL_MOUNTED,
   },
 ];

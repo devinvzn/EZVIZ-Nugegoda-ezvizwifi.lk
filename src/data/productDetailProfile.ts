@@ -97,17 +97,50 @@ export interface ProductDetailProfile {
 }
 
 export const DETAIL_STORY_IMAGES = {
-  panoramicYard: '/src/assets/images/official/features/panoramic-360.png',
-  aiTracking: '/src/assets/images/official/features/ai-tracking.png',
-  nightVisionColor: '/src/assets/images/official/features/night-vision-color.jpg',
-  nightVisionIr: '/src/assets/images/official/features/night-vision-ir.jpg',
-  activeDefense: '/src/assets/images/official/features/active-defense.jpg',
-  outdoorMounted: '/src/assets/images/official/features/outdoor-mounted.jpg',
-  twilightMounted: '/src/assets/images/official/features/twilight-mounted.jpg',
-  h9cDualMounted: '/src/assets/images/official/features/h9c-dual-mounted.jpg',
-  h9cDualNight: '/src/assets/images/official/features/h9c-dual-night.png',
-  nightSpotlight: '/src/assets/images/official/features/night-spotlight.jpg',
-  weatherproofRain: '/src/assets/images/official/features/weatherproof-rain.jpg',
+  panoramicYard: new URL(
+    '../assets/images/official/features/panoramic-360.png',
+    import.meta.url
+  ).pathname,
+  aiTracking: new URL(
+    '../assets/images/official/features/ai-tracking.png',
+    import.meta.url
+  ).pathname,
+  nightVisionColor: new URL(
+    '../assets/images/official/features/night-vision-color.jpg',
+    import.meta.url
+  ).pathname,
+  nightVisionIr: new URL(
+    '../assets/images/official/features/night-vision-ir.jpg',
+    import.meta.url
+  ).pathname,
+  activeDefense: new URL(
+    '../assets/images/official/features/active-defense.jpg',
+    import.meta.url
+  ).pathname,
+  outdoorMounted: new URL(
+    '../assets/images/official/features/outdoor-mounted.jpg',
+    import.meta.url
+  ).pathname,
+  twilightMounted: new URL(
+    '../assets/images/official/features/twilight-mounted.jpg',
+    import.meta.url
+  ).pathname,
+  h9cDualMounted: new URL(
+    '../assets/images/official/features/h9c-dual-mounted.jpg',
+    import.meta.url
+  ).pathname,
+  h9cDualNight: new URL(
+    '../assets/images/official/features/h9c-dual-night.png',
+    import.meta.url
+  ).pathname,
+  nightSpotlight: new URL(
+    '../assets/images/official/features/night-spotlight.jpg',
+    import.meta.url
+  ).pathname,
+  weatherproofRain: new URL(
+    '../assets/images/official/features/weatherproof-rain.jpg',
+    import.meta.url
+  ).pathname,
 } as const;
 
 const DEFAULT_PRESET_POINTS: PresetPointView[] = [

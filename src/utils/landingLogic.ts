@@ -1,6 +1,27 @@
 import { Product, ProductCategory } from '../data/products';
 import { getProductHandle } from './pdpLogic';
 
+const h8cPro4kImg = new URL(
+  '../assets/images/official/h8c-pro-4k.png',
+  import.meta.url
+).pathname;
+const h90DualImg = new URL(
+  '../assets/images/official/h90-dual.png',
+  import.meta.url
+).pathname;
+const eb54kImg = new URL(
+  '../assets/images/official/eb5-4k.png',
+  import.meta.url
+).pathname;
+const h8Pro3kImg = new URL(
+  '../assets/images/official/h8-pro-3k.png',
+  import.meta.url
+).pathname;
+const h80xDualImg = new URL(
+  '../assets/images/official/h80x-dual.png',
+  import.meta.url
+).pathname;
+
 export interface ShowcaseProductMatcher {
   preferredHandles?: readonly string[];
   matchKeywords: readonly string[];
@@ -280,7 +301,7 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
     fallbackCategory: 'outdoor-ptz',
     theme: 'cyan',
     imageSide: 'left',
-    imageUrl: '/src/assets/images/official/h8c-pro-4k.png',
+    imageUrl: h8cPro4kImg,
     imageAlt: 'EZVIZ H8c Pro 4K Outdoor Pan & Tilt studio camera',
     eyebrow: 'Panoramic Coverage',
     headlineStat: '360° View',
@@ -296,7 +317,7 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
     fallbackCategory: 'dual-bullet',
     theme: 'indigo',
     imageSide: 'right',
-    imageUrl: '/src/assets/images/official/h90-dual.png',
+    imageUrl: h90DualImg,
     imageAlt: 'EZVIZ H90 Dual-Lens Outdoor PTZ tilted studio camera',
     tilted: true,
     eyebrow: 'Dual-Lens Intelligence',
@@ -313,7 +334,7 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
     fallbackCategory: 'solar-battery',
     theme: 'cyan',
     imageSide: 'left',
-    imageUrl: '/src/assets/images/official/eb5-4k.png',
+    imageUrl: eb54kImg,
     imageAlt: 'EZVIZ EB5 4K Integrated Solar Wi-Fi Security Camera',
     eyebrow: 'Wire-Free Autonomy',
     headlineStat: '24/7 Guard',
@@ -329,7 +350,7 @@ export const ADVANTAGE_CARDS: readonly AdvantageSlideItem[] = [
     fallbackCategory: 'outdoor-ptz',
     theme: 'indigo',
     imageSide: 'right',
-    imageUrl: '/src/assets/images/official/h8-pro-3k.png',
+    imageUrl: h8Pro3kImg,
     imageAlt: 'EZVIZ H8 Pro 3K Outdoor Smart Camera',
     tilted: true,
     eyebrow: 'Instant Deterrence',
@@ -349,7 +370,7 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     secondarySpec: 'F1.6 Large-Aperture Glass Lens · H.265',
     description:
       'Capture license plates, facial details, and perimeter movement with crisp high-dynamic-range imaging while H.265 compression cuts storage usage in half.',
-    cameraImageUrl: '/src/assets/images/official/h8c-pro-4k.png',
+    cameraImageUrl: h8cPro4kImg,
     productId: 'h8c-pro-8mp',
     preferredHandles: ['h8c-pro-8mp', 'ezviz-h8c-pro-4k', 'h8c-pro-5mp', 'h8c-pro-3mp'],
     matchKeywords: ['h8c pro 8mp', 'h8c pro 4k', 'h8c pro 5mp', 'h8c pro 3mp', 'h8c pro'],
@@ -364,7 +385,7 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     secondarySpec: 'Smart Dual-Spotlight & Starlight Sensor',
     description:
       'Built-in warm spotlights and sensitive low-light optics switch automatically from stealth infrared to vivid full-color recording the moment motion is detected.',
-    cameraImageUrl: '/src/assets/images/official/h80x-dual.png',
+    cameraImageUrl: h80xDualImg,
     productId: 'h80x',
     preferredHandles: ['h80x', 'ezviz-h80x-dual', 'h3c-2mp-color'],
     matchKeywords: ['h80x', 'h3c 5mp color', 'h3c 2mp color', 'color night'],
@@ -379,7 +400,7 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     secondarySpec: 'Sealed Outdoor Housing · -30°C to 50°C',
     description:
       'Precision-gasketed enclosures resist driving rain, coastal humidity, and dust storms across Colombo, Kandy, and Galle without fogging or corrosion.',
-    cameraImageUrl: '/src/assets/images/official/h90-dual.png',
+    cameraImageUrl: h90DualImg,
     productId: 'h90-5mp-5mp',
     preferredHandles: ['h90-5mp-5mp', 'h904mp-4mp', 'h90f-3k', 'h8c-pro-3mp'],
     matchKeywords: ['h90 5mp', 'h90 4mp', 'h90f', 'h90', 'h8c pro 3mp', 'h8c pro'],
@@ -394,7 +415,7 @@ export const INTERACTIVE_FEATURES: readonly InteractiveFeatureTab[] = [
     secondarySpec: 'Up to 512GB MicroSD · EZVIZ CloudPlay · Alexa & Google',
     description:
       'Stream live feeds from anywhere with ultra-low latency, speak through crisp two-way audio, and pair effortlessly with Google Assistant, Alexa, or standalone 4G SIM cards.',
-    cameraImageUrl: '/src/assets/images/official/eb5-4k.png',
+    cameraImageUrl: eb54kImg,
     productId: 'eb5-4k-black',
     preferredHandles: [
       'eb5-4k-black',

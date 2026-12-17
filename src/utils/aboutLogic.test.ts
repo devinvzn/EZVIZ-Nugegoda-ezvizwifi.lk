@@ -24,7 +24,10 @@ describe('aboutLogic data and animated metric formatting', () => {
         'Fast Islandwide Shipping',
       ]
     );
-    assert.ok(ABOUT_SHOWCASE_IMAGE_URL.startsWith('/src/assets/images/'));
+    assert.match(
+      ABOUT_SHOWCASE_IMAGE_URL,
+      /about_ezviz_studio_showcase_1796381416792(?:-[\w-]+)?\.jpg$/
+    );
   });
 
   it('interpolates trust metrics cleanly from 0 to final display string', () => {

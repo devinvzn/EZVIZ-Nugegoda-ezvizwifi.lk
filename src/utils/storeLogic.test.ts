@@ -305,7 +305,7 @@ test('parseStoreHash and buildStoreHash route cleanly between Home and Products 
   });
 });
 
-test('scrollToTopInstant invokes window.scrollTo with top 0 and instant behavior', () => {
+test('scrollToTopInstant invokes window.scrollTo with top 0, left 0, and instant behavior', () => {
   const calls: Array<ScrollToOptions | undefined> = [];
   const fakeWindow = {
     scrollTo: (options?: ScrollToOptions) => {
@@ -314,7 +314,7 @@ test('scrollToTopInstant invokes window.scrollTo with top 0 and instant behavior
   };
 
   scrollToTopInstant(fakeWindow);
-  assert.deepEqual(calls, [{ top: 0, behavior: 'instant' }]);
+  assert.deepEqual(calls, [{ top: 0, left: 0, behavior: 'instant' }]);
 
   // Safe no-op when window is unavailable (SSR / node tests)
   assert.doesNotThrow(() => scrollToTopInstant(null));
