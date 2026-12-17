@@ -55,8 +55,6 @@ export function KokoInstallmentLine({
         ? 'font-semibold text-slate-200'
         : 'font-semibold text-white';
 
-  const logoHeightClass = size === 'pdp' ? 'h-[17px]' : 'h-4';
-
   const infoIconClass =
     theme === 'light'
       ? 'text-slate-500 hover:text-[#0F52BA] focus-visible:outline-[#0F52BA]'
@@ -75,14 +73,12 @@ export function KokoInstallmentLine({
         {formattedInstallment}
       </span>
       <span className="whitespace-nowrap">with</span>
-      <span className="inline-flex shrink-0 items-center justify-center rounded bg-white/95 px-1.5 py-0.5 shadow-[0_1px_4px_rgba(0,0,0,0.35)]">
-        <img
-          src={KOKO_LOGO_SRC}
-          alt="Koko"
-          draggable={false}
-          className={`${logoHeightClass} w-auto object-contain select-none`}
-        />
-      </span>
+      <img
+        src={KOKO_LOGO_SRC}
+        alt="Koko"
+        draggable={false}
+        className="inline-block h-[18px] w-auto shrink-0 bg-transparent object-contain align-middle brightness-110 select-none"
+      />
       <a
         href={KOKO_CUSTOMER_EDUCATION_URL}
         target="_blank"
