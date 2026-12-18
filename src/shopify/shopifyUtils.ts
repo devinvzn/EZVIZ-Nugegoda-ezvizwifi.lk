@@ -104,6 +104,52 @@ export function extractServiceChargeVariantId(
   return null;
 }
 
+const TRANSIENT_FETCH_ERROR_PATTERN =
+  /failed to fetch|networkerror|load failed|network request failed|fetch failed|err_network|econnreset|etimedout|aborted/i;
+
+/**
+ * Returns true when a browser fetch exception indicates a transient network,
+ * TLS, timeout, or connection-reset failure that should be retried automatically.
+ */
+export function isTransientShopifyFetchError(err: unknown): boolean {
+  if (!err) return false;
+  if (err instanceof Error) {
+    if (err.name === 'AbortError') return true;
+    if (TRANSIENT_FETCH_ERROR_PATTERN.test(err.message)) return true;
+    if (err.name === 'TypeError' && /fetch/i.test(err.message)) return true;
+  }
+  if (typeof err === 'string') {
+    return TRANSIENT_FETCH_ERROR_PATTERN.test(err);
+  }
+  return false;
+}
+
+/**
+ * Returns true for transient HTTP statuses that warrant automatic retry.
+ */
+export function isRetryableShopifyHttpStatus(status: number): boolean {
+  return (
+    status === 408 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504
+  );
+}
+
+/**
+ * Returns a bounded exponential backoff delay (in ms) before retrying a
+ * transient Shopify Storefront API request.
+ */
+export function getShopifyRetryDelayMs(attemptIndex: number): number {
+  const safeAttempt = Number.isFinite(attemptIndex)
+    ? Math.max(0, Math.floor(attemptIndex))
+    : 0;
+  const delays = [400, 1000, 2000];
+  return delays[Math.min(safeAttempt, delays.length - 1)];
+}
+
 export interface ShopifyRawProductNode {
   id: string;
   handle: string;

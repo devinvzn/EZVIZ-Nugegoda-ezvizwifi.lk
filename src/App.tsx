@@ -703,6 +703,17 @@ export default function App() {
     return loadShopifyCatalog();
   }, [loadShopifyCatalog]);
 
+  // Automatically recover catalog sync if the browser comes back online after a transient drop
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (shopifyStatus.connected || isCatalogLoading) return;
+    const handleOnline = () => {
+      ensureCatalogLoaded();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [shopifyStatus.connected, isCatalogLoading, ensureCatalogLoaded]);
+
   return (
     <MotionConfig reducedMotion="user">
       <CartProvider

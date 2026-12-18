@@ -3,9 +3,12 @@ import {
   buildShopifyCartLines,
   extractServiceChargeVariantId,
   filterOutInternalFeeProducts,
+  getShopifyRetryDelayMs,
   isInternalFeeProduct,
   isQuantityAvailableAccessError,
+  isRetryableShopifyHttpStatus,
   isSafeImageUrl,
+  isTransientShopifyFetchError,
   isValidShopifyCartGid,
   isValidShopifyCartLineGid,
   isValidShopifyHandle,
@@ -585,7 +588,11 @@ export async function fetchServiceChargeVariantId(
       const res = await shopifyGraphql<ServiceChargeVariantQueryData>(
         SERVICE_CHARGE_VARIANT_QUERY,
         { handle: SERVICE_CHARGE_PRODUCT_HANDLE },
-        { operationName: 'StorefrontServiceChargeVariant' }
+        {
+          operationName: 'StorefrontServiceChargeVariant',
+          maxRetries: 2,
+          warnOnNetworkFailure: true,
+        }
       );
       const node = res.data?.product;
       const resolvedId = node ? extractServiceChargeVariantId([node]) : null;
@@ -641,15 +648,76 @@ function logConfigDiagnosticOnce(
   }
 }
 
+const SHOPIFY_CATALOG_FALLBACK_CACHE_KEY = 'ezviz_shopify_catalog_cache_v1';
+const SHOPIFY_CATALOG_FALLBACK_TTL_MS = 10 * 60 * 1000;
+let lastSuccessfulCatalogResponse: ShopifyCatalogResponse | null = null;
+
+function saveCatalogFallbackCache(catalog: ShopifyCatalogResponse): void {
+  lastSuccessfulCatalogResponse = catalog;
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(
+      SHOPIFY_CATALOG_FALLBACK_CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), catalog })
+    );
+  } catch {
+    // Ignore sessionStorage quota/privacy errors
+  }
+}
+
+function readCatalogFallbackCache(): ShopifyCatalogResponse | null {
+  if (lastSuccessfulCatalogResponse && lastSuccessfulCatalogResponse.products.length > 0) {
+    return lastSuccessfulCatalogResponse;
+  }
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SHOPIFY_CATALOG_FALLBACK_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      savedAt?: number;
+      catalog?: ShopifyCatalogResponse;
+    };
+    if (
+      typeof parsed?.savedAt !== 'number' ||
+      Date.now() - parsed.savedAt > SHOPIFY_CATALOG_FALLBACK_TTL_MS ||
+      !parsed.catalog ||
+      !Array.isArray(parsed.catalog.products) ||
+      parsed.catalog.products.length === 0
+    ) {
+      return null;
+    }
+    const sanitizedProducts = filterOutInternalFeeProducts(parsed.catalog.products);
+    if (sanitizedProducts.length === 0) return null;
+    const restored: ShopifyCatalogResponse = {
+      ...parsed.catalog,
+      products: sanitizedProducts,
+    };
+    lastSuccessfulCatalogResponse = restored;
+    return restored;
+  } catch {
+    return null;
+  }
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
 async function shopifyGraphql<T>(
   query: string,
   variables?: Record<string, unknown>,
   options?: {
     operationName?: string;
     suppressQuantityAccessErrorLog?: boolean;
+    maxRetries?: number;
+    warnOnNetworkFailure?: boolean;
   }
 ): Promise<ShopifyGraphqlResult<T>> {
   const operationName = options?.operationName ?? 'StorefrontRequest';
+  const maxRetries =
+    typeof options?.maxRetries === 'number' ? Math.max(0, options.maxRetries) : 2;
   const config = getClientShopifyConfig();
   if (!config.configured || !config.endpoint || !config.token) {
     logConfigDiagnosticOnce(config, operationName);
@@ -660,74 +728,99 @@ async function shopifyGraphql<T>(
     );
   }
 
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 14_000);
+  let lastError: unknown = null;
 
-  try {
-    const response = await fetch(config.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Shopify-Storefront-Access-Token': config.token,
-      },
-      body: JSON.stringify({ query, variables }),
-      signal: controller.signal,
-    });
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 14_000);
 
-    if (!response.ok) {
-      const responseText = await response.text().catch(() => '');
-      const snippet = responseText.trim().slice(0, 400);
-      console.error('[Shopify Storefront] HTTP error response:', {
-        operation: operationName,
-        status: response.status,
-        statusText: response.statusText,
-        endpoint: config.endpoint,
-        body: snippet || '(empty body)',
+    try {
+      const response = await fetch(config.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Shopify-Storefront-Access-Token': config.token,
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: controller.signal,
       });
-      throw new Error(
-        `Shopify Storefront API HTTP ${response.status}${
-          response.statusText ? ` ${response.statusText}` : ''
-        }${snippet ? `: ${snippet}` : ''}`
-      );
-    }
 
-    const payload = (await response.json()) as ShopifyGraphqlResult<T>;
-    if (payload.errors && payload.errors.length > 0) {
-      const isRetryableInventoryError =
-        options?.suppressQuantityAccessErrorLog &&
-        isQuantityAvailableAccessError(payload.errors);
-      if (!isRetryableInventoryError) {
-        console.error('[Shopify Storefront] GraphQL errors:', {
+      if (!response.ok) {
+        const responseText = await response.text().catch(() => '');
+        const snippet = responseText.trim().slice(0, 400);
+        if (attempt < maxRetries && isRetryableShopifyHttpStatus(response.status)) {
+          await waitMs(getShopifyRetryDelayMs(attempt));
+          continue;
+        }
+        console.error('[Shopify Storefront] HTTP error response:', {
+          operation: operationName,
+          status: response.status,
+          statusText: response.statusText,
+          endpoint: config.endpoint,
+          body: snippet || '(empty body)',
+        });
+        throw new Error(
+          `Shopify Storefront API HTTP ${response.status}${
+            response.statusText ? ` ${response.statusText}` : ''
+          }${snippet ? `: ${snippet}` : ''}`
+        );
+      }
+
+      const payload = (await response.json()) as ShopifyGraphqlResult<T>;
+      if (payload.errors && payload.errors.length > 0) {
+        const isRetryableInventoryError =
+          options?.suppressQuantityAccessErrorLog &&
+          isQuantityAvailableAccessError(payload.errors);
+        if (!isRetryableInventoryError) {
+          console.error('[Shopify Storefront] GraphQL errors:', {
+            operation: operationName,
+            endpoint: config.endpoint,
+            errors: payload.errors.map((e) => ({
+              message: e.message,
+              code: e.extensions?.code,
+            })),
+          });
+        }
+      }
+      return payload;
+    } catch (err) {
+      lastError = err;
+      const isHttpError =
+        err instanceof Error && err.message.startsWith('Shopify Storefront API HTTP');
+
+      if (!isHttpError && attempt < maxRetries && isTransientShopifyFetchError(err)) {
+        await waitMs(getShopifyRetryDelayMs(attempt));
+        continue;
+      }
+
+      if (!isHttpError) {
+        const logFn = options?.warnOnNetworkFailure ? console.warn : console.error;
+        logFn('[Shopify Storefront] Request failed:', {
           operation: operationName,
           endpoint: config.endpoint,
-          errors: payload.errors.map((e) => ({
-            message: e.message,
-            code: e.extensions?.code,
-          })),
+          attempts: attempt + 1,
+          error: err instanceof Error ? err.message : String(err),
         });
       }
+      throw err;
+    } finally {
+      window.clearTimeout(timeoutId);
     }
-    return payload;
-  } catch (err) {
-    if (
-      !(err instanceof Error && err.message.startsWith('Shopify Storefront API HTTP'))
-    ) {
-      console.error('[Shopify Storefront] Request failed:', {
-        operation: operationName,
-        endpoint: config.endpoint,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-    throw err;
-  } finally {
-    window.clearTimeout(timeoutId);
   }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Shopify Storefront request failed.');
 }
 
 async function shopifyGraphqlWithInventoryFallback<T>(
   operationName: string,
   buildQuery: (includeQuantityAvailable: boolean) => string,
-  variables?: Record<string, unknown>
+  variables?: Record<string, unknown>,
+  options?: {
+    maxRetries?: number;
+    warnOnNetworkFailure?: boolean;
+  }
 ): Promise<ShopifyGraphqlResult<T>> {
   const tryWithInventory = !quantityAvailableRestricted;
   const firstResult = await shopifyGraphql<T>(
@@ -736,6 +829,8 @@ async function shopifyGraphqlWithInventoryFallback<T>(
     {
       operationName,
       suppressQuantityAccessErrorLog: tryWithInventory,
+      maxRetries: options?.maxRetries,
+      warnOnNetworkFailure: options?.warnOnNetworkFailure,
     }
   );
 
@@ -751,6 +846,8 @@ async function shopifyGraphqlWithInventoryFallback<T>(
     );
     return shopifyGraphql<T>(buildQuery(false), variables, {
       operationName: `${operationName}Fallback`,
+      maxRetries: options?.maxRetries,
+      warnOnNetworkFailure: options?.warnOnNetworkFailure,
     });
   }
 
@@ -774,6 +871,10 @@ async function fetchAllShopifyProductNodes(): Promise<{
         {
           first: 100,
           after: cursor,
+        },
+        {
+          maxRetries: 2,
+          warnOnNetworkFailure: true,
         }
       );
 
@@ -961,7 +1062,7 @@ export async function fetchShopifyProducts(): Promise<ShopifyCatalogResponse> {
       mapShopifyProductToStoreProduct(node, idx + 1)
     );
 
-    return {
+    const catalogResponse: ShopifyCatalogResponse = {
       configured: true,
       connected: true,
       storeDomain: config.domain ?? undefined,
@@ -971,7 +1072,13 @@ export async function fetchShopifyProducts(): Promise<ShopifyCatalogResponse> {
       shopUrl: catalogResult.shop?.primaryDomain?.url,
       products: mappedProducts,
     };
+    saveCatalogFallbackCache(catalogResponse);
+    return catalogResponse;
   } catch (err) {
+    const cachedFallback = readCatalogFallbackCache();
+    if (cachedFallback) {
+      return cachedFallback;
+    }
     return {
       configured: true,
       connected: false,

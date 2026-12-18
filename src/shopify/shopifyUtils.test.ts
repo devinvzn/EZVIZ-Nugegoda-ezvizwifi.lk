@@ -7,10 +7,13 @@ import {
   DEFAULT_SHOPIFY_STORE_DOMAIN,
   extractServiceChargeVariantId,
   filterOutInternalFeeProducts,
+  getShopifyRetryDelayMs,
   isInternalFeeProduct,
   isPrivateShopifyToken,
   isQuantityAvailableAccessError,
+  isRetryableShopifyHttpStatus,
   isSafeCheckoutUrl,
+  isTransientShopifyFetchError,
   isValidPublicStorefrontToken,
   isValidShopifyVariantGid,
   mapShopifyCartResponse,
@@ -634,5 +637,35 @@ test('isInternalFeeProduct, filterOutInternalFeeProducts, and extractServiceChar
   );
   assert.ok(mappedCart);
   assert.equal(mappedCart.lines[0].quantity, 2940);
+});
+
+test('transient Shopify fetch error detection and exponential backoff behave predictably', () => {
+  assert.equal(
+    isTransientShopifyFetchError(new TypeError('Failed to fetch')),
+    true
+  );
+  assert.equal(
+    isTransientShopifyFetchError(new Error('NetworkError when attempting to fetch resource.')),
+    true
+  );
+  const abortErr = new Error('The user aborted a request.');
+  abortErr.name = 'AbortError';
+  assert.equal(isTransientShopifyFetchError(abortErr), true);
+  assert.equal(
+    isTransientShopifyFetchError(new Error('Shopify Storefront API HTTP 401 Unauthorized')),
+    false
+  );
+  assert.equal(isTransientShopifyFetchError(null), false);
+
+  assert.equal(isRetryableShopifyHttpStatus(429), true);
+  assert.equal(isRetryableShopifyHttpStatus(503), true);
+  assert.equal(isRetryableShopifyHttpStatus(502), true);
+  assert.equal(isRetryableShopifyHttpStatus(401), false);
+  assert.equal(isRetryableShopifyHttpStatus(404), false);
+
+  assert.equal(getShopifyRetryDelayMs(0), 400);
+  assert.equal(getShopifyRetryDelayMs(1), 1000);
+  assert.equal(getShopifyRetryDelayMs(2), 2000);
+  assert.equal(getShopifyRetryDelayMs(99), 2000);
 });
 
