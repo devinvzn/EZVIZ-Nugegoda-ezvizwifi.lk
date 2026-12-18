@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { Product } from '../data/products';
 import {
-  buildValidatedCartCreateLines,
   DEFAULT_SHOPIFY_STORE_DOMAIN,
   isValidShopifyCartGid,
   isValidShopifyCartLineGid,
@@ -20,16 +19,22 @@ import {
 import {
   addShopifyCartLines,
   createShopifyCart,
+  fetchServiceChargeVariantId,
   fetchShopifyCart,
+  getCachedServiceChargeVariantId,
   removeShopifyCartLines,
   updateShopifyCartLines,
 } from '../utils/shopifyClient';
 import { getProductHandle } from '../utils/pdpLogic';
 import {
   buildLuxuryCartWhatsAppMessage,
-  calculateLuxuryCartSummary,
+  buildShopifyCheckoutPayload,
+  calculateCartTotalsByPaymentMethod,
+  CartPaymentMethod,
   clampCartQuantity,
+  filterMerchandiseCartLines,
   LuxuryCartLine,
+  parseStoredCartPaymentMethod,
   removeLocalCartLine,
   updateLocalCartLineQty,
   upsertLocalCartLine,
@@ -41,6 +46,7 @@ import {
 
 const SHOPIFY_CART_ID_KEY = 'ezviz_shopify_cart_id_v1';
 const LOCAL_CART_LINES_KEY = 'ezviz_luxury_cart_lines_v1';
+const CART_PAYMENT_METHOD_KEY = 'ezviz_cart_payment_method_v1';
 
 export interface AddCartItemParams {
   product: Product;
@@ -64,6 +70,12 @@ interface CartContextValue {
   lines: LuxuryCartLine[];
   totalQuantity: number;
   subtotal: number;
+  merchandiseSubtotal: number;
+  serviceChargeAmount: number;
+  finalTotal: number;
+  kokoInstallmentAmount: number;
+  paymentMethod: CartPaymentMethod;
+  setPaymentMethod: (method: CartPaymentMethod) => void;
   currencyCode: string;
   checkoutUrl: string | null;
   shopifyConnected: boolean;
@@ -108,7 +120,7 @@ function loadLocalLines(): LuxuryCartLine[] {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
+    const validLines = parsed.filter(
       (item): item is LuxuryCartLine =>
         Boolean(item) &&
         typeof item === 'object' &&
@@ -118,13 +130,21 @@ function loadLocalLines(): LuxuryCartLine[] {
         typeof item.quantity === 'number' &&
         item.quantity >= 1
     );
+    return filterMerchandiseCartLines(validLines);
   } catch {
     return [];
   }
 }
 
-function mapShopifyCartToLuxuryLines(cart: ShopifyCartData): LuxuryCartLine[] {
-  return cart.lines.map((line) => ({
+function loadStoredPaymentMethod(): CartPaymentMethod {
+  return parseStoredCartPaymentMethod(readStorageString(CART_PAYMENT_METHOD_KEY));
+}
+
+function mapShopifyCartToLuxuryLines(
+  cart: ShopifyCartData,
+  serviceChargeVariantId?: string | null
+): LuxuryCartLine[] {
+  const mapped: LuxuryCartLine[] = cart.lines.map((line) => ({
     id: line.id,
     productId: line.productId,
     productHandle: line.productHandle,
@@ -141,6 +161,7 @@ function mapShopifyCartToLuxuryLines(cart: ShopifyCartData): LuxuryCartLine[] {
     quantityAvailable: line.quantityAvailable,
     currencyCode: line.currencyCode || cart.currencyCode || 'LKR',
   }));
+  return filterMerchandiseCartLines(mapped, serviceChargeVariantId);
 }
 
 interface CartProviderProps {
@@ -160,6 +181,12 @@ export function CartProvider({
     return stored && isValidShopifyCartGid(stored) ? stored : null;
   });
   const [lines, setLines] = useState<LuxuryCartLine[]>(() => loadLocalLines());
+  const [paymentMethod, setPaymentMethodState] = useState<CartPaymentMethod>(
+    () => loadStoredPaymentMethod()
+  );
+  const [serviceChargeVariantId, setServiceChargeVariantId] = useState<
+    string | null
+  >(() => getCachedServiceChargeVariantId());
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [currencyCode, setCurrencyCode] = useState<string>('LKR');
   const [isHydrating, setIsHydrating] = useState(false);
@@ -171,25 +198,53 @@ export function CartProvider({
 
   const hydratedCartIdRef = useRef<string | null>(null);
 
-  const applyShopifyCart = useCallback((cart: ShopifyCartData | null) => {
-    if (!cart) {
-      setCartId(null);
-      writeStorageString(SHOPIFY_CART_ID_KEY, null);
-      setCheckoutUrl(null);
-      setLines([]);
-      return;
-    }
-    setCartId(cart.id);
-    writeStorageString(SHOPIFY_CART_ID_KEY, cart.id);
-    setCheckoutUrl(cart.checkoutUrl);
-    setCurrencyCode(cart.currencyCode || 'LKR');
-    setLines(mapShopifyCartToLuxuryLines(cart));
+  const setPaymentMethod = useCallback((method: CartPaymentMethod) => {
+    const safeMethod = parseStoredCartPaymentMethod(method);
+    setPaymentMethodState(safeMethod);
+    writeStorageString(CART_PAYMENT_METHOD_KEY, safeMethod);
   }, []);
+
+  const applyShopifyCart = useCallback(
+    (cart: ShopifyCartData | null) => {
+      if (!cart) {
+        setCartId(null);
+        writeStorageString(SHOPIFY_CART_ID_KEY, null);
+        setCheckoutUrl(null);
+        setLines([]);
+        return;
+      }
+      setCartId(cart.id);
+      writeStorageString(SHOPIFY_CART_ID_KEY, cart.id);
+      setCheckoutUrl(cart.checkoutUrl);
+      setCurrencyCode(cart.currencyCode || 'LKR');
+      const currentServiceChargeId =
+        serviceChargeVariantId ?? getCachedServiceChargeVariantId();
+      setLines(mapShopifyCartToLuxuryLines(cart, currentServiceChargeId));
+    },
+    [serviceChargeVariantId]
+  );
 
   // Persist local lines whenever they change so reloads always retain the cart
   useEffect(() => {
-    writeStorageString(LOCAL_CART_LINES_KEY, JSON.stringify(lines));
-  }, [lines]);
+    writeStorageString(
+      LOCAL_CART_LINES_KEY,
+      JSON.stringify(filterMerchandiseCartLines(lines, serviceChargeVariantId))
+    );
+  }, [lines, serviceChargeVariantId]);
+
+  // Eagerly fetch & cache the internal `service-charge` variantId when Shopify is connected
+  useEffect(() => {
+    if (!shopifyConnected) return;
+    let cancelled = false;
+    fetchServiceChargeVariantId().then((variantId) => {
+      if (!cancelled && variantId) {
+        setServiceChargeVariantId(variantId);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [shopifyConnected]);
 
   // Hydrate existing Shopify cartId from Storefront API on mount when connected
   useEffect(() => {
@@ -448,15 +503,28 @@ export function CartProvider({
     [shopifyConnected, cartId, applyShopifyCart, setLinePending]
   );
 
-  const summary = useMemo(() => calculateLuxuryCartSummary(lines), [lines]);
+  const merchandiseLines = useMemo(
+    () => filterMerchandiseCartLines(lines, serviceChargeVariantId),
+    [lines, serviceChargeVariantId]
+  );
+
+  const totals = useMemo(
+    () =>
+      calculateCartTotalsByPaymentMethod(
+        merchandiseLines,
+        paymentMethod,
+        serviceChargeVariantId
+      ),
+    [merchandiseLines, paymentMethod, serviceChargeVariantId]
+  );
 
   const proceedToCheckout = useCallback(async (): Promise<CheckoutActionResult> => {
-    if (lines.length === 0) {
+    if (merchandiseLines.length === 0) {
       return { redirected: false };
     }
 
     trackMetaInitiateCheckout({
-      items: lines.map((l) => ({
+      items: merchandiseLines.map((l) => ({
         id: l.sku || l.productId,
         quantity: l.quantity,
         unitPrice: l.unitPrice,
@@ -470,17 +538,37 @@ export function CartProvider({
       // Create a fresh Shopify checkout session via the Storefront API `cartCreate`
       // mutation using strictly validated ProductVariant GIDs and integer quantities.
       if (shopifyConnected) {
-        const validatedLines = buildValidatedCartCreateLines(
-          lines.map((l) => ({
-            merchandiseId: l.shopifyVariantId,
-            quantity: l.quantity,
-          }))
+        let resolvedServiceChargeVariantId: string | null = null;
+        if (paymentMethod === 'koko') {
+          resolvedServiceChargeVariantId =
+            serviceChargeVariantId ??
+            getCachedServiceChargeVariantId() ??
+            (await fetchServiceChargeVariantId());
+          if (resolvedServiceChargeVariantId && !serviceChargeVariantId) {
+            setServiceChargeVariantId(resolvedServiceChargeVariantId);
+          }
+        }
+
+        const checkoutPayload = buildShopifyCheckoutPayload(
+          merchandiseLines,
+          paymentMethod,
+          resolvedServiceChargeVariantId
         );
 
-        if (validatedLines.length > 0) {
+        if (checkoutPayload.missingServiceChargeVariant) {
+          console.warn(
+            '[Shopify Checkout] Could not resolve Shopify variant for internal handle "service-charge". Proceeding to checkout without the service charge line item.'
+          );
+        }
+
+        if (checkoutPayload.lines.length > 0) {
           setIsMutating(true);
           try {
-            const created = await createShopifyCart(validatedLines);
+            const created = await createShopifyCart(checkoutPayload.lines, {
+              note: checkoutPayload.note,
+              attributes: checkoutPayload.attributes,
+              serviceChargeVariantId: resolvedServiceChargeVariantId,
+            });
             const safeCheckoutUrl = created.ok
               ? normalizeShopifyCheckoutUrl(
                   created.cart?.checkoutUrl,
@@ -489,10 +577,15 @@ export function CartProvider({
               : null;
 
             if (created.ok && created.cart && safeCheckoutUrl) {
-              applyShopifyCart({
-                ...created.cart,
-                checkoutUrl: safeCheckoutUrl,
-              });
+              // Keep the browsing cart free of any internal service-charge line item
+              if (!checkoutPayload.includedServiceChargeLine) {
+                applyShopifyCart({
+                  ...created.cart,
+                  checkoutUrl: safeCheckoutUrl,
+                });
+              } else {
+                setCheckoutUrl(safeCheckoutUrl);
+              }
               window.location.assign(safeCheckoutUrl);
               return { redirected: true };
             }
@@ -529,7 +622,15 @@ export function CartProvider({
         redirected: false,
         notice:
           'Add your public Shopify Storefront access token (VITE_SHOPIFY_STOREFRONT_TOKEN) to redirect directly to Shopify Checkout, or complete this order via WhatsApp.',
-        whatsAppMessage: buildLuxuryCartWhatsAppMessage(lines, summary.subtotal),
+        whatsAppMessage: buildLuxuryCartWhatsAppMessage(
+          merchandiseLines,
+          totals.merchandiseSubtotal,
+          {
+            paymentMethod,
+            serviceChargeAmount: totals.serviceChargeAmount,
+            finalTotal: totals.finalTotal,
+          }
+        ),
       };
     } catch (err) {
       console.error('[Shopify Checkout] Unexpected error during proceedToCheckout:', err);
@@ -541,12 +642,17 @@ export function CartProvider({
       return { redirected: false };
     }
   }, [
-    lines,
+    merchandiseLines,
+    currencyCode,
     checkoutUrl,
     shopifyStoreDomain,
     shopifyConnected,
+    paymentMethod,
+    serviceChargeVariantId,
     applyShopifyCart,
-    summary.subtotal,
+    totals.merchandiseSubtotal,
+    totals.serviceChargeAmount,
+    totals.finalTotal,
   ]);
 
   const value = useMemo<CartContextValue>(
@@ -555,9 +661,15 @@ export function CartProvider({
       openCart,
       closeCart,
       cartId,
-      lines,
-      totalQuantity: summary.totalQuantity,
-      subtotal: summary.subtotal,
+      lines: merchandiseLines,
+      totalQuantity: totals.totalQuantity,
+      subtotal: totals.merchandiseSubtotal,
+      merchandiseSubtotal: totals.merchandiseSubtotal,
+      serviceChargeAmount: totals.serviceChargeAmount,
+      finalTotal: totals.finalTotal,
+      kokoInstallmentAmount: totals.kokoInstallmentAmount,
+      paymentMethod,
+      setPaymentMethod,
       currencyCode,
       checkoutUrl,
       shopifyConnected,
@@ -576,9 +688,14 @@ export function CartProvider({
       openCart,
       closeCart,
       cartId,
-      lines,
-      summary.totalQuantity,
-      summary.subtotal,
+      merchandiseLines,
+      totals.totalQuantity,
+      totals.merchandiseSubtotal,
+      totals.serviceChargeAmount,
+      totals.finalTotal,
+      totals.kokoInstallmentAmount,
+      paymentMethod,
+      setPaymentMethod,
       currencyCode,
       checkoutUrl,
       shopifyConnected,

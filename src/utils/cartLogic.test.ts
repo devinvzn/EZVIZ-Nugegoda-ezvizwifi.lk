@@ -2,12 +2,16 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildLuxuryCartWhatsAppMessage,
+  buildShopifyCheckoutPayload,
+  calculateCartTotalsByPaymentMethod,
   calculateLuxuryCartSummary,
   clampCartQuantity,
+  filterMerchandiseCartLines,
   formatCartItemCount,
   formatCartLkr,
   getEffectiveMaxQuantity,
   LuxuryCartLine,
+  parseStoredCartPaymentMethod,
   removeLocalCartLine,
   shouldShowVariantLabel,
   updateLocalCartLineQty,
@@ -190,5 +194,156 @@ describe('Shopify Cart GID validators and mapper', () => {
       'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com'
     );
     assert.equal(unsafe, null);
+  });
+});
+
+describe('Payment-method-based Service Charge (Koko 12%) and checkout payload', () => {
+  const SERVICE_CHARGE_VARIANT_GID =
+    'gid://shopify/ProductVariant/999000111222';
+  const CAMERA_LINE: LuxuryCartLine = {
+    ...SAMPLE_LINE,
+    shopifyVariantId: 'gid://shopify/ProductVariant/123456789',
+    unitPrice: 24500,
+    quantity: 1,
+    linePrice: 24500,
+  };
+  const STALE_SERVICE_CHARGE_LINE: LuxuryCartLine = {
+    id: 'service-charge-line',
+    productId: 'gid://shopify/Product/999000',
+    productHandle: 'service-charge',
+    title: 'Service Charge',
+    variantId: SERVICE_CHARGE_VARIANT_GID,
+    variantTitle: 'Default Title',
+    shopifyVariantId: SERVICE_CHARGE_VARIANT_GID,
+    sku: 'SERVICE-CHARGE',
+    image: '',
+    unitPrice: 1,
+    quantity: 2940,
+    linePrice: 2940,
+    availableForSale: true,
+    quantityAvailable: null,
+    currencyCode: 'LKR',
+  };
+
+  it('parses stored payment method safely and defaults to standard', () => {
+    assert.equal(parseStoredCartPaymentMethod('koko'), 'koko');
+    assert.equal(parseStoredCartPaymentMethod('standard'), 'standard');
+    assert.equal(parseStoredCartPaymentMethod(null), 'standard');
+    assert.equal(parseStoredCartPaymentMethod('unknown'), 'standard');
+  });
+
+  it('computes 0 service charge for standard and 12% rounded service charge + ceil/3 installment for Koko', () => {
+    const standardTotals = calculateCartTotalsByPaymentMethod(
+      [CAMERA_LINE],
+      'standard',
+      SERVICE_CHARGE_VARIANT_GID
+    );
+    assert.deepEqual(standardTotals, {
+      totalQuantity: 1,
+      merchandiseSubtotal: 24500,
+      serviceChargeAmount: 0,
+      finalTotal: 24500,
+      kokoInstallmentAmount: 8167,
+    });
+
+    const kokoTotals = calculateCartTotalsByPaymentMethod(
+      [CAMERA_LINE],
+      'koko',
+      SERVICE_CHARGE_VARIANT_GID
+    );
+    // 24500 * 0.12 = 2940; total = 27440; Math.ceil(27440 / 3) = 9147
+    assert.deepEqual(kokoTotals, {
+      totalQuantity: 1,
+      merchandiseSubtotal: 24500,
+      serviceChargeAmount: 2940,
+      finalTotal: 27440,
+      kokoInstallmentAmount: 9147,
+    });
+  });
+
+  it('strictly excludes internal service-charge lines from merchandiseSubtotal so charges never compound', () => {
+    const filtered = filterMerchandiseCartLines(
+      [CAMERA_LINE, STALE_SERVICE_CHARGE_LINE],
+      SERVICE_CHARGE_VARIANT_GID
+    );
+    assert.equal(filtered.length, 1);
+    assert.equal(filtered[0].productHandle, 'ezviz-h9c-dual-lens');
+
+    const totals = calculateCartTotalsByPaymentMethod(
+      [CAMERA_LINE, STALE_SERVICE_CHARGE_LINE],
+      'koko',
+      SERVICE_CHARGE_VARIANT_GID
+    );
+    assert.equal(totals.totalQuantity, 1);
+    assert.equal(totals.merchandiseSubtotal, 24500);
+    assert.equal(totals.serviceChargeAmount, 2940);
+    assert.equal(totals.finalTotal, 27440);
+  });
+
+  it('builds Shopify checkout payload with service charge line + Koko attribute/note only when Koko is selected', () => {
+    const standardPayload = buildShopifyCheckoutPayload(
+      [CAMERA_LINE],
+      'standard',
+      SERVICE_CHARGE_VARIANT_GID
+    );
+    assert.deepEqual(standardPayload.lines, [
+      {
+        merchandiseId: 'gid://shopify/ProductVariant/123456789',
+        quantity: 1,
+      },
+    ]);
+    assert.equal(standardPayload.serviceChargeAmount, 0);
+    assert.equal(standardPayload.includedServiceChargeLine, false);
+    assert.equal(standardPayload.missingServiceChargeVariant, false);
+    assert.equal(standardPayload.note, undefined);
+    assert.equal(standardPayload.attributes, undefined);
+
+    const kokoPayload = buildShopifyCheckoutPayload(
+      [CAMERA_LINE],
+      'koko',
+      SERVICE_CHARGE_VARIANT_GID
+    );
+    assert.deepEqual(kokoPayload.lines, [
+      {
+        merchandiseId: 'gid://shopify/ProductVariant/123456789',
+        quantity: 1,
+      },
+      {
+        merchandiseId: SERVICE_CHARGE_VARIANT_GID,
+        quantity: 2940,
+      },
+    ]);
+    assert.equal(kokoPayload.serviceChargeAmount, 2940);
+    assert.equal(kokoPayload.finalTotal, 27440);
+    assert.equal(kokoPayload.includedServiceChargeLine, true);
+    assert.equal(kokoPayload.missingServiceChargeVariant, false);
+    assert.equal(kokoPayload.note, 'Payment Preference: Koko');
+    assert.deepEqual(kokoPayload.attributes, [
+      { key: 'Payment Preference', value: 'Koko' },
+    ]);
+
+    // Graceful fallback when service-charge variantId is missing (does not crash checkout)
+    const missingVariantPayload = buildShopifyCheckoutPayload(
+      [CAMERA_LINE],
+      'koko',
+      null
+    );
+    assert.equal(missingVariantPayload.lines.length, 1);
+    assert.equal(missingVariantPayload.includedServiceChargeLine, false);
+    assert.equal(missingVariantPayload.missingServiceChargeVariant, true);
+    assert.equal(missingVariantPayload.note, 'Payment Preference: Koko');
+  });
+
+  it('formats WhatsApp fallback message with Service Charge and Total when Koko is selected', () => {
+    const msg = buildLuxuryCartWhatsAppMessage([CAMERA_LINE], 24500, {
+      paymentMethod: 'koko',
+      serviceChargeAmount: 2940,
+      finalTotal: 27440,
+    });
+    assert.match(msg, /Subtotal: Rs\. 24,500/);
+    assert.match(msg, /Service Charge: Rs\. 2,940/);
+    assert.match(msg, /Total: Rs\. 27,440/);
+    assert.match(msg, /Payment Preference: Koko/);
+    assert.doesNotMatch(msg, /12%/);
   });
 });

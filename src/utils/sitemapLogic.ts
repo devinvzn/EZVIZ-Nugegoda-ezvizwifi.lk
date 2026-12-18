@@ -122,6 +122,7 @@ export function buildSitemapEntries(
     const cleanHandle = (item.handle || '').trim();
     if (!cleanHandle) continue;
     const normalizedKey = cleanHandle.toLowerCase();
+    if (normalizedKey === 'service-charge') continue;
     if (seenHandles.has(normalizedKey)) continue;
     seenHandles.add(normalizedKey);
 

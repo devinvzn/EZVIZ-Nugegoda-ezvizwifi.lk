@@ -1,6 +1,9 @@
 import { Product } from '../data/products';
 import {
   buildShopifyCartLines,
+  extractServiceChargeVariantId,
+  filterOutInternalFeeProducts,
+  isInternalFeeProduct,
   isQuantityAvailableAccessError,
   isSafeImageUrl,
   isValidShopifyCartGid,
@@ -9,10 +12,12 @@ import {
   isValidShopifyVariantGid,
   mapShopifyCartResponse,
   mapShopifyProductToStoreProduct,
+  MAX_SERVICE_CHARGE_LINE_QTY,
   normalizeSafeVideoEmbedUrl,
   normalizeShopifyCheckoutUrl,
   normalizeSkuKey,
   resolveBrowserShopifyConfig,
+  SERVICE_CHARGE_PRODUCT_HANDLE,
   ShopifyCartApiResponse,
   ShopifyCheckoutRequest,
   ShopifyCheckoutResponse,
@@ -24,6 +29,12 @@ import {
   ShopifyStoreStatus,
   validateCheckoutRequestBody,
 } from '../shopify/shopifyUtils';
+
+export interface CreateShopifyCartOptions {
+  note?: string;
+  attributes?: Array<{ key: string; value: string }>;
+  serviceChargeVariantId?: string | null;
+}
 
 export interface ShopifyCatalogResponse extends ShopifyStoreStatus {
   products: Product[];
@@ -126,6 +137,26 @@ const SHOP_INFO_QUERY = `#graphql
       }
       paymentSettings {
         currencyCode
+      }
+    }
+  }
+`;
+
+const SERVICE_CHARGE_VARIANT_QUERY = `#graphql
+  query StorefrontServiceChargeVariant($handle: String!) {
+    product(handle: $handle) {
+      id
+      handle
+      tags
+      variants(first: 5) {
+        nodes {
+          id
+          availableForSale
+          price {
+            amount
+            currencyCode
+          }
+        }
       }
     }
   }
@@ -506,6 +537,70 @@ interface ShopifyGraphqlResult<T> {
 
 let quantityAvailableRestricted = false;
 let loggedMissingConfigDiagnostic = false;
+let cachedServiceChargeVariantId: string | null | undefined = undefined;
+let serviceChargeFetchPromise: Promise<string | null> | null = null;
+
+interface ServiceChargeVariantQueryData {
+  product?: {
+    id: string;
+    handle: string;
+    tags?: string[] | null;
+    variants?: {
+      nodes: Array<{
+        id: string;
+        availableForSale: boolean;
+        price?: { amount: string; currencyCode: string };
+      }>;
+    };
+  } | null;
+}
+
+export function getCachedServiceChargeVariantId(): string | null {
+  return typeof cachedServiceChargeVariantId === 'string'
+    ? cachedServiceChargeVariantId
+    : null;
+}
+
+/**
+ * Fetches and caches the Shopify ProductVariant GID for the hidden `service-charge`
+ * product (Rs. 1.00 per unit). Returns `null` if unavailable or not found.
+ */
+export async function fetchServiceChargeVariantId(
+  forceRefresh = false
+): Promise<string | null> {
+  if (!forceRefresh && cachedServiceChargeVariantId !== undefined) {
+    return cachedServiceChargeVariantId;
+  }
+  if (!forceRefresh && serviceChargeFetchPromise) {
+    return serviceChargeFetchPromise;
+  }
+
+  const config = getClientShopifyConfig();
+  if (!config.configured) {
+    return null;
+  }
+
+  const promise = (async () => {
+    try {
+      const res = await shopifyGraphql<ServiceChargeVariantQueryData>(
+        SERVICE_CHARGE_VARIANT_QUERY,
+        { handle: SERVICE_CHARGE_PRODUCT_HANDLE },
+        { operationName: 'StorefrontServiceChargeVariant' }
+      );
+      const node = res.data?.product;
+      const resolvedId = node ? extractServiceChargeVariantId([node]) : null;
+      cachedServiceChargeVariantId = resolvedId;
+      return resolvedId;
+    } catch {
+      return null;
+    } finally {
+      serviceChargeFetchPromise = null;
+    }
+  })();
+
+  serviceChargeFetchPromise = promise;
+  return promise;
+}
 
 function getClientShopifyConfig() {
   const env = import.meta.env as Record<string, string | undefined>;
@@ -713,23 +808,28 @@ async function fetchAllShopifyProductNodes(): Promise<{
 }
 
 function sanitizeAddLines(
-  rawLines: Array<{ merchandiseId: string; quantity: number }>
+  rawLines: Array<{ merchandiseId: string; quantity: number }>,
+  serviceChargeVariantId?: string | null
 ): Array<{ merchandiseId: string; quantity: number }> | null {
   if (!Array.isArray(rawLines) || rawLines.length === 0 || rawLines.length > 50) {
     return null;
   }
+  const normalizedServiceChargeId = serviceChargeVariantId?.trim() || null;
   const clean: Array<{ merchandiseId: string; quantity: number }> = [];
   for (const item of rawLines) {
     const qty = Number(item?.quantity);
-    if (
-      !isValidShopifyVariantGid(item?.merchandiseId) ||
-      !Number.isInteger(qty) ||
-      qty < 1 ||
-      qty > 20
-    ) {
+    if (!isValidShopifyVariantGid(item?.merchandiseId)) {
       return null;
     }
-    clean.push({ merchandiseId: item.merchandiseId.trim(), quantity: qty });
+    const trimmedId = item.merchandiseId.trim();
+    const isServiceChargeLine =
+      normalizedServiceChargeId !== null &&
+      trimmedId === normalizedServiceChargeId;
+    const maxQty = isServiceChargeLine ? MAX_SERVICE_CHARGE_LINE_QTY : 20;
+    if (!Number.isInteger(qty) || qty < 1 || qty > maxQty) {
+      return null;
+    }
+    clean.push({ merchandiseId: trimmedId, quantity: qty });
   }
   return clean;
 }
@@ -845,7 +945,19 @@ export async function fetchShopifyProducts(): Promise<ShopifyCatalogResponse> {
       };
     }
 
-    const mappedProducts = catalogResult.nodes.map((node, idx) =>
+    // Cache the hidden `service-charge` variantId (Rs. 1.00 per unit) before filtering
+    // internal fee products out of the public storefront catalog.
+    const discoveredServiceChargeId = extractServiceChargeVariantId(
+      catalogResult.nodes
+    );
+    if (discoveredServiceChargeId) {
+      cachedServiceChargeVariantId = discoveredServiceChargeId;
+    }
+
+    const visibleProductNodes = filterOutInternalFeeProducts(
+      catalogResult.nodes
+    );
+    const mappedProducts = visibleProductNodes.map((node, idx) =>
       mapShopifyProductToStoreProduct(node, idx + 1)
     );
 
@@ -909,6 +1021,18 @@ export async function fetchShopifyProductByHandle(
 
     const node = detailRes.data?.product;
     if (!node) {
+      return {
+        configured: true,
+        connected: true,
+        found: false,
+      };
+    }
+
+    if (isInternalFeeProduct(node)) {
+      const hiddenVariantId = extractServiceChargeVariantId([node]);
+      if (hiddenVariantId) {
+        cachedServiceChargeVariantId = hiddenVariantId;
+      }
       return {
         configured: true,
         connected: true,
@@ -1015,7 +1139,9 @@ export async function fetchShopifyProductByHandle(
         { productId: node.id },
         { operationName: 'StorefrontProductRecommendations' }
       );
-      const recNodes = recRes.data?.productRecommendations ?? [];
+      const recNodes = filterOutInternalFeeProducts(
+        recRes.data?.productRecommendations ?? []
+      );
       relatedProducts = recNodes
         .slice(0, 6)
         .map((recNode, idx) => mapShopifyProductToStoreProduct(recNode, idx + 1));
@@ -1270,7 +1396,8 @@ export async function fetchShopifyCart(
 }
 
 export async function createShopifyCart(
-  lines: Array<{ merchandiseId: string; quantity: number }>
+  lines: Array<{ merchandiseId: string; quantity: number }>,
+  options?: CreateShopifyCartOptions
 ): Promise<ShopifyCartApiResponse> {
   const config = getClientShopifyConfig();
   if (!config.configured) {
@@ -1282,15 +1409,31 @@ export async function createShopifyCart(
     };
   }
 
-  const sanitized = sanitizeAddLines(lines);
+  const sanitized = sanitizeAddLines(lines, options?.serviceChargeVariantId);
   if (!sanitized) {
     return {
       ok: false,
       configured: true,
       connected: true,
       code: 'INVALID_PAYLOAD',
-      message: 'Valid Shopify variant IDs and quantities (1-20) are required.',
+      message: 'Valid Shopify variant IDs and quantities are required.',
     };
+  }
+
+  const cartInput: Record<string, unknown> = { lines: sanitized };
+  if (typeof options?.note === 'string' && options.note.trim()) {
+    cartInput.note = options.note.trim().slice(0, 500);
+  }
+  if (Array.isArray(options?.attributes) && options.attributes.length > 0) {
+    const cleanAttributes = options.attributes
+      .filter((attr) => attr?.key?.trim() && attr?.value?.trim())
+      .map((attr) => ({
+        key: attr.key.trim().slice(0, 100),
+        value: attr.value.trim().slice(0, 255),
+      }));
+    if (cleanAttributes.length > 0) {
+      cartInput.attributes = cleanAttributes;
+    }
   }
 
   try {
@@ -1300,7 +1443,7 @@ export async function createShopifyCart(
         userErrors: Array<{ field?: string[]; message: string }>;
       };
     }>('LuxuryCartCreate', buildCartCreateFullMutation, {
-      input: { lines: sanitized },
+      input: cartInput,
     });
 
     const userErrors = gqlRes.data?.cartCreate?.userErrors ?? [];

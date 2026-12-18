@@ -18,6 +18,91 @@ export interface ShopifyRawVariantNode {
 export const DEFAULT_SHOPIFY_STORE_DOMAIN =
   'ezviz-wifi-hub-s54mx-bbz82ev0.myshopify.com';
 export const DEFAULT_SHOPIFY_API_VERSION = '2026-10';
+export const SERVICE_CHARGE_PRODUCT_HANDLE = 'service-charge';
+export const INTERNAL_FEE_PRODUCT_TAG = 'internal-fee';
+export const MAX_SERVICE_CHARGE_LINE_QTY = 1_000_000;
+
+export interface InternalFeeCheckableProduct {
+  handle?: string | null;
+  shopifyHandle?: string | null;
+  productHandle?: string | null;
+  tags?: ReadonlyArray<string> | null;
+  shopifyTags?: ReadonlyArray<string> | null;
+}
+
+/**
+ * Returns true if a Shopify product (raw node, mapped Product, or cart line)
+ * represents an internal fee item that must stay hidden across the storefront.
+ */
+export function isInternalFeeProduct(
+  product: InternalFeeCheckableProduct | null | undefined
+): boolean {
+  if (!product) return false;
+  const handle = (
+    product.handle ??
+    product.shopifyHandle ??
+    product.productHandle ??
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  if (handle === SERVICE_CHARGE_PRODUCT_HANDLE) {
+    return true;
+  }
+
+  const tagList = [
+    ...(Array.isArray(product.tags) ? product.tags : []),
+    ...(Array.isArray(product.shopifyTags) ? product.shopifyTags : []),
+  ];
+  return tagList.some(
+    (tag) =>
+      typeof tag === 'string' &&
+      tag.trim().toLowerCase() === INTERNAL_FEE_PRODUCT_TAG
+  );
+}
+
+/**
+ * Excludes any internal fee / service-charge products from storefront listings,
+ * search results, related products, and catalog counts.
+ */
+export function filterOutInternalFeeProducts<
+  T extends InternalFeeCheckableProduct,
+>(products: readonly T[]): T[] {
+  return products.filter((item) => !isInternalFeeProduct(item));
+}
+
+/**
+ * Extracts the valid Shopify ProductVariant GID for the internal `service-charge`
+ * product (Rs. 1.00 per unit) from raw Storefront product nodes.
+ */
+export function extractServiceChargeVariantId(
+  nodes: ReadonlyArray<{
+    handle?: string | null;
+    variants?: {
+      nodes?: ReadonlyArray<{
+        id?: string | null;
+        availableForSale?: boolean;
+      }>;
+    } | null;
+  }>
+): string | null {
+  for (const node of nodes) {
+    const handle = (node?.handle ?? '').trim().toLowerCase();
+    if (handle !== SERVICE_CHARGE_PRODUCT_HANDLE) continue;
+    const variantNodes = node.variants?.nodes ?? [];
+    const available = variantNodes.find(
+      (v) => v?.availableForSale !== false && isValidShopifyVariantGid(v?.id)
+    );
+    if (available && isValidShopifyVariantGid(available.id)) {
+      return available.id.trim();
+    }
+    const fallback = variantNodes.find((v) => isValidShopifyVariantGid(v?.id));
+    if (fallback && isValidShopifyVariantGid(fallback.id)) {
+      return fallback.id.trim();
+    }
+  }
+  return null;
+}
 
 export interface ShopifyRawProductNode {
   id: string;
@@ -1079,8 +1164,13 @@ export function mapShopifyCartResponse(
     if (!node || !isValidShopifyCartLineGid(node.id)) continue;
     const merch = node.merchandise;
     const merchId = merch?.id ?? '';
+    const lineHandle = (merch?.product?.handle ?? '').trim().toLowerCase();
+    const maxLineQty =
+      lineHandle === SERVICE_CHARGE_PRODUCT_HANDLE
+        ? MAX_SERVICE_CHARGE_LINE_QTY
+        : 99;
     const qty = Number.isFinite(node.quantity)
-      ? Math.max(1, Math.min(99, Math.round(node.quantity)))
+      ? Math.max(1, Math.min(maxLineQty, Math.round(node.quantity)))
       : 1;
     const unitPrice =
       parseMoneyAmount(node.cost?.amountPerQuantity?.amount) ||

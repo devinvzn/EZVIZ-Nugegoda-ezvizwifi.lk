@@ -5,11 +5,15 @@ import {
   buildValidatedCartCreateLines,
   DEFAULT_SHOPIFY_API_VERSION,
   DEFAULT_SHOPIFY_STORE_DOMAIN,
+  extractServiceChargeVariantId,
+  filterOutInternalFeeProducts,
+  isInternalFeeProduct,
   isPrivateShopifyToken,
   isQuantityAvailableAccessError,
   isSafeCheckoutUrl,
   isValidPublicStorefrontToken,
   isValidShopifyVariantGid,
+  mapShopifyCartResponse,
   mapShopifyProductToStoreProduct,
   mergeCatalogWithShopify,
   normalizeShopifyApiVersion,
@@ -513,5 +517,122 @@ test('mapShopifyProductToStoreProduct maps Kingston, Lexar, and Memory Cards col
   assert.equal(mappedLexar.category, 'memory-cards');
   assert.equal(mappedLexar.categoryLabel, 'Memory Cards');
   assert.equal(mappedLexar.installationEligible, false);
+});
+
+test('isInternalFeeProduct, filterOutInternalFeeProducts, and extractServiceChargeVariantId hide service-charge/internal-fee products and cache variantId', () => {
+  const serviceChargeNode: ShopifyRawProductNode = {
+    id: 'gid://shopify/Product/900001',
+    handle: 'service-charge',
+    title: 'Service Charge',
+    description: 'Internal service charge line item (Rs. 1.00 per unit).',
+    productType: 'Internal',
+    tags: ['internal-fee'],
+    availableForSale: true,
+    variants: {
+      nodes: [
+        {
+          id: 'gid://shopify/ProductVariant/900001001',
+          title: 'Default Title',
+          sku: 'SERVICE-CHARGE-1LKR',
+          availableForSale: true,
+          price: { amount: '1.00', currencyCode: 'LKR' },
+        },
+      ],
+    },
+  };
+
+  const taggedInternalNode: ShopifyRawProductNode = {
+    id: 'gid://shopify/Product/900002',
+    handle: 'hidden-processing-item',
+    title: 'Hidden Processing Fee',
+    description: 'Internal fee item.',
+    tags: ['Internal-Fee'],
+    availableForSale: true,
+    variants: {
+      nodes: [
+        {
+          id: 'gid://shopify/ProductVariant/900002001',
+          title: 'Default Title',
+          availableForSale: true,
+          price: { amount: '1.00', currencyCode: 'LKR' },
+        },
+      ],
+    },
+  };
+
+  const cameraNode: ShopifyRawProductNode = {
+    id: 'gid://shopify/Product/900003',
+    handle: 'ezviz-h8c-pro-2k',
+    title: 'EZVIZ H8c Pro 2K+',
+    description: 'Outdoor Pan & Tilt camera.',
+    tags: ['Outdoor', 'WiFi'],
+    availableForSale: true,
+    variants: {
+      nodes: [
+        {
+          id: 'gid://shopify/ProductVariant/900003001',
+          title: 'Default Title',
+          availableForSale: true,
+          price: { amount: '18500.00', currencyCode: 'LKR' },
+        },
+      ],
+    },
+  };
+
+  assert.equal(isInternalFeeProduct(serviceChargeNode), true);
+  assert.equal(isInternalFeeProduct(taggedInternalNode), true);
+  assert.equal(isInternalFeeProduct(cameraNode), false);
+
+  const visible = filterOutInternalFeeProducts([
+    serviceChargeNode,
+    taggedInternalNode,
+    cameraNode,
+  ]);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].handle, 'ezviz-h8c-pro-2k');
+
+  assert.equal(
+    extractServiceChargeVariantId([cameraNode, taggedInternalNode, serviceChargeNode]),
+    'gid://shopify/ProductVariant/900001001'
+  );
+  assert.equal(extractServiceChargeVariantId([cameraNode]), null);
+
+  // Verify mapShopifyCartResponse preserves high quantity on service-charge checkout lines
+  const mappedCart = mapShopifyCartResponse(
+    {
+      id: 'gid://shopify/Cart/Z2NwLXVzLWNlbnRyYWwxOjAxSjEyMw?key=tok999',
+      checkoutUrl: 'https://checkout.ezvizwifi.lk/cart/c/tok999',
+      totalQuantity: 2941,
+      cost: {
+        subtotalAmount: { amount: '27440.00', currencyCode: 'LKR' },
+      },
+      lines: {
+        nodes: [
+          {
+            id: 'gid://shopify/CartLine/line-fee?cart=tok999',
+            quantity: 2940,
+            cost: {
+              amountPerQuantity: { amount: '1.00', currencyCode: 'LKR' },
+              totalAmount: { amount: '2940.00', currencyCode: 'LKR' },
+            },
+            merchandise: {
+              id: 'gid://shopify/ProductVariant/900001001',
+              title: 'Default Title',
+              availableForSale: true,
+              price: { amount: '1.00', currencyCode: 'LKR' },
+              product: {
+                id: 'gid://shopify/Product/900001',
+                handle: 'service-charge',
+                title: 'Service Charge',
+              },
+            },
+          },
+        ],
+      },
+    },
+    DEFAULT_SHOPIFY_STORE_DOMAIN
+  );
+  assert.ok(mappedCart);
+  assert.equal(mappedCart.lines[0].quantity, 2940);
 });
 

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
+  CreditCard,
+  Info,
   Loader2,
   MessageCircle,
   Minus,
@@ -19,7 +21,10 @@ import {
   LuxuryCartLine,
   shouldShowVariantLabel,
 } from '../utils/cartLogic';
-import { KokoInstallmentLine } from './KokoInstallmentLine';
+import {
+  KOKO_CUSTOMER_EDUCATION_URL,
+  KOKO_LOGO_SRC,
+} from '../utils/paymentLogic';
 import { PaymentBadgesStrip } from './PaymentBadgesStrip';
 import { buildProductImageAltText } from '../utils/seoLogic';
 
@@ -221,6 +226,11 @@ export function CartDrawer({
     lines,
     totalQuantity,
     subtotal,
+    serviceChargeAmount,
+    finalTotal,
+    kokoInstallmentAmount,
+    paymentMethod,
+    setPaymentMethod,
     isHydrating,
     isMutating,
     pendingLineIds,
@@ -497,11 +507,11 @@ export function CartDrawer({
 
             {/* 6. STICKY GLASSMORPHISM FOOTER & SHOPIFY CHECKOUT */}
             {lines.length > 0 ? (
-              <footer className="relative z-10 border-t border-white/[0.08] bg-[#060B16]/90 px-6 pb-6 pt-5 backdrop-blur-2xl">
-                {/* Subtle cyan top hairline divider glow */}
+              <footer className="relative z-10 max-h-[62vh] overflow-y-auto border-t border-white/[0.08] bg-[#060B16]/94 px-6 pb-5 pt-4 backdrop-blur-2xl">
+                {/* Subtle luxury gold & cyan top hairline divider */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/45 to-transparent"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#D4AF37]/45 to-transparent"
                 />
 
                 {/* Preview fallback notice when Shopify env vars are not yet set */}
@@ -512,7 +522,7 @@ export function CartDrawer({
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 6 }}
                       data-testid="cart-checkout-preview-notice"
-                      className="mb-4 rounded-xl border border-cyan-300/25 bg-cyan-400/[0.07] p-3 text-xs leading-relaxed text-slate-200"
+                      className="mb-3.5 rounded-xl border border-cyan-300/25 bg-cyan-400/[0.07] p-3 text-xs leading-relaxed text-slate-200"
                     >
                       <p>{checkoutNotice.message}</p>
                       {checkoutNotice.whatsAppMessage ? (
@@ -535,27 +545,174 @@ export function CartDrawer({
                   ) : null}
                 </AnimatePresence>
 
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-sm font-medium text-slate-300">
-                    Subtotal
-                  </span>
-                  <span
-                    data-testid="cart-drawer-subtotal"
-                    className="font-mono text-xl font-semibold tracking-tight text-white tabular-nums"
+                {/* Payment Method Selector */}
+                <div className="mb-3.5">
+                  <p
+                    id="cart-payment-method-label"
+                    className="mb-2 text-[10.5px] font-medium uppercase tracking-[0.14em] text-slate-400"
                   >
-                    {formatCartLkr(subtotal)}
-                  </span>
+                    Payment Method
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="cart-payment-method-label"
+                    data-testid="cart-payment-method-selector"
+                    className="grid grid-cols-1 gap-2"
+                  >
+                    {/* Option A: Card / Bank Transfer / COD (default) */}
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={paymentMethod === 'standard'}
+                      data-testid="payment-option-standard"
+                      onClick={() => setPaymentMethod('standard')}
+                      className={`group flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37] ${
+                        paymentMethod === 'standard'
+                          ? 'border-[#D4AF37]/65 bg-[#D4AF37]/[0.08] shadow-[inset_0_1px_0_rgba(212,175,55,0.18)]'
+                          : 'border-white/[0.09] bg-[#0A1120]/75 hover:border-white/20 hover:bg-[#0D1528]/85'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                            paymentMethod === 'standard'
+                              ? 'border-[#D4AF37] bg-[#D4AF37]/15'
+                              : 'border-slate-500/80 bg-transparent'
+                          }`}
+                        >
+                          {paymentMethod === 'standard' ? (
+                            <span className="h-2 w-2 rounded-full bg-[#D4AF37]" />
+                          ) : null}
+                        </span>
+                        <span className="truncate text-[12.5px] font-medium text-white">
+                          Card / Bank Transfer / COD
+                        </span>
+                      </div>
+                      <CreditCard
+                        className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                          paymentMethod === 'standard'
+                            ? 'text-[#E5C76B]'
+                            : 'text-slate-500'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {/* Option B: Koko (Pay in 3 Installments) */}
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={paymentMethod === 'koko'}
+                      data-testid="payment-option-koko"
+                      onClick={() => setPaymentMethod('koko')}
+                      className={`group flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37] ${
+                        paymentMethod === 'koko'
+                          ? 'border-[#D4AF37]/65 bg-[#D4AF37]/[0.08] shadow-[inset_0_1px_0_rgba(212,175,55,0.18)]'
+                          : 'border-white/[0.09] bg-[#0A1120]/75 hover:border-white/20 hover:bg-[#0D1528]/85'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                            paymentMethod === 'koko'
+                              ? 'border-[#D4AF37] bg-[#D4AF37]/15'
+                              : 'border-slate-500/80 bg-transparent'
+                          }`}
+                        >
+                          {paymentMethod === 'koko' ? (
+                            <span className="h-2 w-2 rounded-full bg-[#D4AF37]" />
+                          ) : null}
+                        </span>
+                        <span className="truncate text-[12.5px] font-medium text-white">
+                          Koko (Pay in 3 Installments)
+                        </span>
+                      </div>
+                      <img
+                        src={KOKO_LOGO_SRC}
+                        alt="Koko"
+                        draggable={false}
+                        className="h-4 w-auto shrink-0 bg-transparent object-contain brightness-110 select-none"
+                      />
+                    </button>
+                  </div>
                 </div>
 
-                {/* Dynamic KOKO 3x Installment Breakdown */}
-                <KokoInstallmentLine
-                  price={subtotal}
-                  size="hero"
-                  testId="cart-koko-breakdown"
-                  className="mt-2"
-                />
+                {/* Order Summary Breakdown */}
+                <div className="space-y-1.5 rounded-xl border border-white/[0.07] bg-[#0A1120]/60 px-3.5 py-3">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-xs text-slate-400">Subtotal</span>
+                    <span
+                      data-testid="cart-drawer-subtotal"
+                      className="font-mono text-sm font-medium text-slate-200 tabular-nums"
+                    >
+                      {formatCartLkr(subtotal)}
+                    </span>
+                  </div>
 
-                <p className="mt-2 text-[11.5px] text-slate-400">
+                  {paymentMethod === 'koko' && serviceChargeAmount > 0 ? (
+                    <div
+                      data-testid="cart-drawer-service-charge-row"
+                      className="flex items-baseline justify-between gap-4"
+                    >
+                      <span className="text-xs text-[#E5C76B]/90">
+                        Service Charge
+                      </span>
+                      <span
+                        data-testid="cart-drawer-service-charge"
+                        className="font-mono text-sm font-medium text-[#E5C76B] tabular-nums"
+                      >
+                        {formatCartLkr(serviceChargeAmount)}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <div className="flex items-baseline justify-between gap-4 border-t border-white/[0.08] pt-2">
+                    <span className="text-sm font-medium text-white">Total</span>
+                    <span
+                      data-testid="cart-drawer-total"
+                      className="font-mono text-lg font-semibold tracking-tight text-white tabular-nums"
+                    >
+                      {formatCartLkr(finalTotal)}
+                    </span>
+                  </div>
+
+                  {/* Updated 3x Installment Preview when Koko is selected */}
+                  {paymentMethod === 'koko' && kokoInstallmentAmount > 0 ? (
+                    <div
+                      data-testid="cart-koko-breakdown"
+                      className="flex flex-wrap items-center gap-1.5 pt-1 text-xs leading-snug text-slate-300"
+                    >
+                      <span className="whitespace-nowrap">Pay in</span>
+                      <span
+                        data-testid="cart-koko-installment-amount"
+                        className="whitespace-nowrap font-semibold text-[#F3DFA2] tabular-nums"
+                      >
+                        3 × {formatCartLkr(kokoInstallmentAmount)}
+                      </span>
+                      <span className="whitespace-nowrap">with</span>
+                      <img
+                        src={KOKO_LOGO_SRC}
+                        alt="Koko"
+                        draggable={false}
+                        className="inline-block h-[16px] w-auto shrink-0 bg-transparent object-contain align-middle brightness-110 select-none"
+                      />
+                      <a
+                        href={KOKO_CUSTOMER_EDUCATION_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Learn how Koko 3-installment payments work"
+                        title="Learn about Koko 3-installment payments"
+                        className="inline-flex shrink-0 items-center justify-center rounded-full p-0.5 text-slate-300/75 transition-colors duration-150 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#D4AF37]"
+                      >
+                        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  ) : null}
+                </div>
+
+                <p className="mt-2 text-[11px] text-slate-400">
                   Shipping &amp; taxes calculated at checkout • Islandwide
                   Delivery
                 </p>
@@ -570,12 +727,12 @@ export function CartDrawer({
                   whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
                   transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                   onClick={handleCheckoutClick}
-                  className="group mt-4 inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-cyan-300/55 bg-gradient-to-r from-cyan-400/25 via-sky-400/25 to-cyan-300/25 px-6 py-3.5 text-sm font-medium tracking-[0.02em] text-white shadow-[0_0_32px_rgba(34,211,238,0.28),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all duration-200 hover:border-cyan-200/80 hover:from-cyan-400/35 hover:via-sky-400/35 hover:to-cyan-300/35 hover:shadow-[0_0_40px_rgba(34,211,238,0.4)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                  className="group mt-3.5 inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-[#D4AF37]/60 bg-gradient-to-r from-[#D4AF37]/25 via-[#E5C76B]/20 to-[#D4AF37]/25 px-6 py-3.5 text-sm font-medium tracking-[0.02em] text-white shadow-[0_0_28px_rgba(212,175,55,0.2),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-200 hover:border-[#E5C76B]/85 hover:from-[#D4AF37]/35 hover:via-[#E5C76B]/30 hover:to-[#D4AF37]/35 hover:shadow-[0_0_36px_rgba(212,175,55,0.32)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
                 >
                   {checkoutBusy || isMutating ? (
                     <>
                       <Loader2
-                        className="h-4 w-4 animate-spin text-cyan-200"
+                        className="h-4 w-4 animate-spin text-[#F3DFA2]"
                         aria-hidden="true"
                       />
                       <span>Preparing Checkout...</span>
@@ -584,7 +741,7 @@ export function CartDrawer({
                     <>
                       <span>Proceed to Checkout</span>
                       <ArrowRight
-                        className="h-4 w-4 text-cyan-200 transition-transform duration-200 group-hover:translate-x-1"
+                        className="h-4 w-4 text-[#F3DFA2] transition-transform duration-200 group-hover:translate-x-1"
                         aria-hidden="true"
                       />
                     </>
@@ -596,7 +753,7 @@ export function CartDrawer({
                   variant="cart"
                   testId="cart-payment-badges"
                   ariaLabel="Accepted payment and delivery methods"
-                  className="mt-3.5"
+                  className="mt-3"
                 />
               </footer>
             ) : null}
